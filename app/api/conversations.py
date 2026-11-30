@@ -63,7 +63,12 @@ def _run_action(user_id, thread_id, text, action):
             if exc.status_code not in {400, 404, 409, 413, 415, 422, 429} or not isinstance(exc.detail, str):
                 raise
             reply, data = exc.detail, None
-        return _storage(conversations.finish, thread, text, reply, data, state)
+        result=_storage(conversations.finish, thread, text, reply, data, state)
+        # This runs after the business transaction has committed; failure cannot undo it.
+        from app.services.context_index import drain
+        from app.services.tenant_metadata import tenant_context
+        drain(tenant_context.get(),limit=10)
+        return result
     except Exception:
         conversations.release(thread)
         raise

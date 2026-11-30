@@ -15,6 +15,7 @@ from app.schemas.employee import EmployeeInput
 log = logging.getLogger(__name__)
 # Exact application tables only. The reset ledger is deliberately excluded.
 TABLES = (
+    "search_index_outbox",
     "employee_requests",
     "document_uploads",
     "documents",
@@ -57,6 +58,7 @@ def _configuration():
     indexes = {
         os.getenv("QDRANT_COLLECTION", "aido_employee_directory_v1"),
         os.getenv("QDRANT_CHAT_COLLECTION", "aido_private_chat_potion64_v1"),
+        os.getenv("QDRANT_CONTEXT_COLLECTION", "aido_business_context_v2"),
     }
     if (
         not database

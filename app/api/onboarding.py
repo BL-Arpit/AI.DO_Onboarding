@@ -172,6 +172,8 @@ def create_account(db, name, email, role, password, tenant_id="default"):
         "INSERT INTO users(id,email,name,role,password,must_change,temp_expires,tenant_id) VALUES(?,?,?,?,?,1,?,?)",
         (uid, email, name, role, hasher.hash(password), time.time() + 86400, tenant_id),
     )
+    from app.services.context_index import enqueue
+    enqueue(db,'account',uid,tenant_id)
     return uid
 
 

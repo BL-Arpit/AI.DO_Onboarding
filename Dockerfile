@@ -18,6 +18,8 @@ COPY --from=frontend /app/static/react/index.html ./app/static/workspace.html
 COPY config ./config
 COPY model/doc_classifier.onnx model/labels.json ./model/
 COPY run.py ./
+COPY scripts/reindex_context.py ./scripts/reindex_context.py
+COPY scripts/clear_legacy_vectors.py ./scripts/clear_legacy_vectors.py
 COPY scripts/check_groq_model.py ./scripts/check_groq_model.py
 COPY scripts/fetch_memory_model.py ./scripts/fetch_memory_model.py
 RUN python scripts/fetch_memory_model.py /project/model/memory

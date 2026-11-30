@@ -115,29 +115,11 @@ def _point(person: dict) -> dict:
 
 
 def index_employee(employee_id: str) -> bool:
-    """Refresh an index candidate after its SQL mutation commits."""
-    settings = _client()
-    if settings is None:
-        return False
-    client, path = settings
-    try:
-        with client, connection() as db:
-            row = db.execute(_DIRECTORY + " AND id=?", (tenant_context.get(), employee_id)).fetchone()
-            _ensure_collection(client, path)
-            points = path + "/points"
-            if row:
-                response = client.put(points, params={"wait": "true"}, json={"points": [_point(dict(row))]})
-            else:
-                response = client.post(
-                    points + "/delete",
-                    params={"wait": "true"},
-                    json={"points": [_point_id(employee_id)]},
-                )
-            response.raise_for_status()
-    except _QDRANT_ERRORS:
-        log.warning("Employee search index refresh failed")
-        return False
-    return True
+    from app.services.context_index import enqueue,drain
+    tid=tenant_context.get()
+    with connection() as db:
+        enqueue(db,'employee',employee_id,tid)
+    return bool(drain(tid))
 
 
 def reindex_employees() -> int:
@@ -164,29 +146,8 @@ def reindex_employees() -> int:
 
 
 def _read_index(tokens: list[str], limit: int) -> list[dict]:
-    settings = _client()
-    if settings is None or not tokens:
-        return []
-    client, path = settings
-    try:
-        with client:
-            response = client.post(
-                path + "/points/query",
-                json={
-                    "query": _vector(tokens),
-                    "filter":{"must":[{"key":"tenant_id","match":{"value":tenant_context.get()}}]},
-                    "limit": limit,
-                    "score_threshold": _MIN_SCORE,
-                    "with_payload": ["employee_id", "signature"],
-                },
-            )
-            if response.status_code == 404:
-                return []
-            response.raise_for_status()
-            return response.json()["result"]["points"]
-    except _QDRANT_ERRORS:
-        log.warning("Employee search index query unavailable")
-        return []
+    # Old vectors are not a source of current names. Context search uses context_index.
+    return []
 
 
 def exact_employee_matches(query: str, user: dict) -> list[dict]:

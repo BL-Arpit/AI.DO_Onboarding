@@ -40,8 +40,12 @@ def create_app():
             yield
             return
         initialize()
+        from app.services.context_index import initialize as initialize_context_index
+
+        initialize_context_index()
         from app.api.administration import initialize as initialize_administration
         from app.services.data_reset import reset_if_requested
+
         reset_mode = reset_if_requested()
         if reset_mode:
             # Restore the default tenant after its configuration has been purged.
@@ -54,7 +58,18 @@ def create_app():
         initialize_administration()
         app.state.pipeline = DocumentPipeline(settings)
         app.state.pipeline.ready()
-        yield
+        import asyncio
+        from contextlib import suppress
+        from app.services.context_index import worker
+
+        indexing = asyncio.create_task(worker()) if os.getenv("QDRANT_URL", "").strip() else None
+        try:
+            yield
+        finally:
+            if indexing:
+                indexing.cancel()
+                with suppress(asyncio.CancelledError):
+                    await indexing
 
     app = FastAPI(
         title="AI.DO Onboarding",
@@ -80,7 +95,9 @@ def create_app():
             if request.url.path == "/":
                 return FileResponse(ROOT / "app/static/server_setup.html", status_code=503)
             return JSONResponse(
-                {"detail": "Server setup required. Configure DATABASE_URL in Render Environment and redeploy."},
+                {
+                    "detail": "Server setup required. Configure DATABASE_URL in Render Environment and redeploy."
+                },
                 status_code=503,
             )
         return await call_next(request)
@@ -91,9 +108,16 @@ def create_app():
         www_redirect=False,
     )
     app.add_middleware(RequestSecurity, settings=settings)
-    from app.api import auth, conversations, onboarding, organizations, administration
+    from app.api import auth, conversations, onboarding, organizations, administration, identity
 
-    for router in (auth.router, onboarding.router, conversations.router, organizations.router, administration.router):
+    for router in (
+        auth.router,
+        onboarding.router,
+        conversations.router,
+        organizations.router,
+        administration.router,
+        identity.router,
+    ):
         app.include_router(router)
 
     @app.exception_handler(HTTPException)
@@ -136,7 +160,8 @@ def create_app():
 
     @app.get("/", include_in_schema=False)
     def index():
-        return FileResponse(ROOT / "app/static/workspace.html")
+        built = ROOT / "app/static/react/index.html"
+        return FileResponse(built if built.is_file() else ROOT / "app/static/workspace.html")
 
     @app.get("/favicon.svg", include_in_schema=False)
     def favicon():

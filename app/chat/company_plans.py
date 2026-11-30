@@ -31,6 +31,19 @@ def execute_plan(thread, state, decision, user):
             {"type": "company_configuration", "configuration": config},
         )
     organizations.super_admin(user)
+    if tool == "register_company":
+        from app.chat.onboarding_agent import _proposal
+
+        if user["tenant_id"] != "default":
+            return "Your company is already registered. Only its name can be changed.", None
+        if not args.organization_name:
+            return "What is your company name?", None
+        return _proposal(
+            state,
+            "register_company",
+            {"name": args.organization_name},
+            f"Register {args.organization_name} as your company?",
+        )
     if tool == "rename_company":
         from app.api import administration as admin
         from app.chat.onboarding_agent import _proposal
@@ -38,16 +51,24 @@ def execute_plan(thread, state, decision, user):
         from fastapi import HTTPException
 
         if user["tenant_id"] == "default":
-            raise HTTPException(409, "Finish the owner invitation first. The company name can be corrected in that draft.")
+            raise HTTPException(
+                409,
+                "Finish the owner invitation first. The company name can be corrected in that draft.",
+            )
         config = configuration(user["tenant_id"])
         if not args.organization_name or not args.organization_name.strip():
             return "What should your company be called?", None
         values = {"name": args.organization_name.strip(), "expected_version": config["version"]}
         if args.name:
             with connection() as db:
-                owners = db.execute("SELECT * FROM users WHERE tenant_id=? AND role='owner'", (user["tenant_id"],)).fetchall()
+                owners = db.execute(
+                    "SELECT * FROM users WHERE tenant_id=? AND role='owner'", (user["tenant_id"],)
+                ).fetchall()
             if len(owners) != 1:
-                raise HTTPException(409, "Your company must have exactly one owner before correcting the owner name.")
+                raise HTTPException(
+                    409,
+                    "Your company must have exactly one owner before correcting the owner name.",
+                )
             values.update(owner_name=args.name, owner_revision=admin.revision(owners[0]))
         # An unrelated unfinished invitation must not capture later confirmations.
         for key in ("task_draft", "setup", "schema_chat"):
@@ -57,9 +78,20 @@ def execute_plan(thread, state, decision, user):
             summary += f" Also correct the owner's name to {args.name}."
         return _proposal(state, "company_rename", values, summary)
     if tool == "invite_owner":
-        if user["tenant_id"] != "default":
+        from app.repositories.database import connection
+
+        with connection() as db:
+            has_owner = bool(
+                db.execute(
+                    "SELECT 1 FROM users WHERE tenant_id=? AND role='owner'", (user["tenant_id"],)
+                ).fetchone()
+            )
+        if user["tenant_id"] != "default" and has_owner:
             state.pop("task_draft", None)
-            return "Your company already has its owner. You can rename the company or correct that owner's details; another company or owner cannot be added.", None
+            return (
+                "Your company already has its owner. You can rename the company or correct that owner's details; another company or owner cannot be added.",
+                None,
+            )
         task = state.get("task_draft", {})
         values = (
             dict(task.get("values", {}))
@@ -71,7 +103,11 @@ def execute_plan(thread, state, decision, user):
         )
         state["task_draft"] = {"tool": tool, "values": values}
         state.pop("pending", None)
-        missing = [k for k in ("organization_name", "name", "email") if not values.get(k)]
+        if user["tenant_id"] != "default":
+            values["organization_name"] = configuration(user["tenant_id"])["name"]
+        else:
+            return "First register your company. What is its name?", None
+        missing = [k for k in ("name", "email") if not values.get(k)]
         if missing:
             labels = {
                 "organization_name": "company name",
@@ -86,20 +122,13 @@ def execute_plan(thread, state, decision, user):
                 "known": values,
                 "missing": missing,
             }
-        key = secrets.token_hex(16)
-        state["setup"] = {"id": key, "schema": {}, "organization": None}
-        return customer_setup.respond(
-            thread,
+        from app.chat.onboarding_agent import _proposal
+
+        return _proposal(
             state,
-            Turn(
-                text="Review owner invitation",
-                draft_id=key,
-                setup={
-                    "name": values["organization_name"],
-                    "owner": {"name": values["name"], "email": values["email"]},
-                },
-            ),
-            user,
+            "assign_owner",
+            {"owner": {"name": values["name"], "email": values["email"]}},
+            f"Invite {values['name']} at {values['email']} as your company's one owner?",
         )
     config = configuration(user.get("tenant_id"))
     org = {"id": user["tenant_id"], "name": config["name"], "version": config["version"]}

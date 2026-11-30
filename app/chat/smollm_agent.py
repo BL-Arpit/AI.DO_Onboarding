@@ -16,6 +16,21 @@ log = logging.getLogger(__name__)
 # Tool metadata is shared by the prompt and validation; handlers below enforce it again.
 # The model cannot manufacture a new command or confirmation operation.
 TOOL_CATALOG = {
+    "search_context": (
+        "Search role-filtered committed business context, then hydrate current SQL records. Not for identity or exact counts.",
+        ("super_admin", "owner", "hr_admin", "employee"),
+        ("target",),
+    ),
+    "register_company": (
+        "FIRST STEP: register this super admin's single company. Ask only the company name; do not ask owner details yet.",
+        ("super_admin",),
+        ("organization_name",),
+    ),
+    "read_identity": (
+        "Read CURRENT signed-in identity or company accounts from SQL. REQUIRED for who am I, my name, who is owner, HR name or account details; never infer identity from history or editable-account lists.",
+        ("super_admin", "owner", "hr_admin", "employee"),
+        ("subject", "target"),
+    ),
     "missing_government": ("Employees missing government IDs", ("owner", "hr_admin"), ()),
     "missing_bank": ("Employees missing bank proof", ("owner", "hr_admin"), ()),
     "query_fields": (
@@ -29,7 +44,11 @@ TOOL_CATALOG = {
         ("target", "name", "email", "phone"),
     ),
     "requests": ("Read employee requests", ("owner", "hr_admin", "employee"), ()),
-    "accounts": ("List the accounts you can manage", ("super_admin", "owner", "hr_admin"), ()),
+    "accounts": (
+        "List editable accounts only; not the caller identity. Use read_identity for self/owner facts.",
+        ("super_admin", "owner", "hr_admin"),
+        ("target",),
+    ),
     "request_hr": (
         "Request HR permission or a contact correction",
         ("employee",),
@@ -88,7 +107,7 @@ TOOL_CATALOG.update(
             ("organization_name", "name"),
         ),
         "invite_owner": (
-            "FIRST SETUP ONLY: collect this company's single owner, never an HR admin. Unavailable once company_assigned is true",
+            "After company registration only: collect its single owner, never an HR admin. Unavailable once owner_assigned is true",
             ("super_admin",),
             ("organization_name", "name", "email"),
         ),
@@ -120,6 +139,9 @@ TOOLS = tuple(TOOL_CATALOG)
 
 
 class Arguments(BaseModel):
+    subject: str = Field(
+        default="self", pattern="^(self|owner|hr_admin|employee|super_admin|account)$"
+    )
     model_config = ConfigDict(extra="forbid")
     metadata: dict[str, str | bool | int | float] = Field(default_factory=dict, max_length=100)
     organization_name: str | None = Field(default=None, max_length=160)
@@ -246,12 +268,21 @@ def _validate_evidence(decision, thread, state, text, context):
         + json.dumps(state.get("task_draft", {}).get("values", {}))
         + " "
         + json.dumps(context.get("business", {}).get("selected_employee", {}))
-        + " " + json.dumps(context.get("business", {}).get("company_accounts", []))
+        + " "
+        + json.dumps(context.get("business", {}).get("company_accounts", []))
     )
     normalize = lambda value: " ".join(str(value).casefold().split())
     for key in ("name", "email", "phone", "organization_name", "target"):
+        field_evidence = evidence
+        if key == "target":
+            field_evidence += (
+                " "
+                + json.dumps(context.get("business", {}).get("current_accounts", []))
+                + " "
+                + json.dumps(state.get("recent_results", []))
+            )
         value = getattr(decision.arguments, key, None)
-        if value and normalize(value) not in normalize(evidence):
+        if value and normalize(value) not in normalize(field_evidence):
             raise ValueError("Contact/target has no user or selected-record evidence")
 
 
@@ -271,8 +302,11 @@ def choose(thread, state, text, role):
         "planner_context",
         {k: state[k] for k in ("task_draft", "draft", "pending", "employee_id") if k in state},
     )
-    if context.get("business", {}).get("company_assigned"):
+    business = context.get("business", {})
+    if business.get("owner_assigned", business.get("company_assigned")):
         tools.pop("invite_owner", None)
+    if business.get("company_assigned"):
+        tools.pop("register_company", None)
     from app.chat.provider_settings import provider
 
     if provider() == "groq":
@@ -300,7 +334,7 @@ def choose(thread, state, text, role):
         name + "(" + ", ".join(spec[2]) + "): " + spec[0] for name, spec in tools.items()
     )
     system = (
-        "Current database business context overrides historical messages, recalled text and abandoned drafts for names, company and roles. A draft is not a saved account. Super admin is exclusive to one company and one owner: after setup use rename_company for company name changes (even if phrased as change Arpit company), correct_account for owner contact changes, and accounts to look up current people. Never claim a rename or correction happened before confirmation. HR appointment is the OWNER role only: tell super admin to ask the owner; never reinterpret an HR request as invite_owner or start an owner draft for it. Do not guess corrected spellings from old chat. You are AI.DO, the conversational onboarding agent. Understand the latest request using saved task state and conversation. "
+        "Current database business context overrides historical messages, recalled text and abandoned drafts for names, company and roles. A draft is not a saved account. Super admin is exclusive to one company and one owner: after setup use rename_company for company name changes (even if phrased as change Arpit company), correct_account for owner contact changes, and accounts to look up current people. Never claim a rename or correction happened before confirmation. HR appointment is the OWNER role only: tell super admin to ask the owner; never reinterpret an HR request as invite_owner or start an owner draft for it. Do not guess corrected spellings from old chat. You are AI.DO, the conversational onboarding agent. The authenticated actor in business.actor is the signed-in user. Editable accounts are not the caller. Always use read_identity for identity facts and correct_account for name changes. Names need not be unique and may match another person's name. Permission depends on role, not names. Super admin edits owner/HR/employees; owner edits HR/employees; HR edits employees; employee requests correction. Do not refuse permitted changes in prose; call their backend tool for validation. First register the company with register_company, then invite its one owner. Understand the latest request using saved task state and conversation. "
         "Keep replies brief by default: 1 to 3 short sentences, normally under 60 words. Answer only the current question and give at most one next step. Do not repeat instructions already explained in the conversation unless the user asks to repeat or needs clarification. Expand only when explicitly asked for detail. Do not restate every field already shown in a card. You have these backend tools:\n"
         + catalog
         + "\n"
@@ -329,8 +363,8 @@ def choose(thread, state, text, role):
         ],
         "super_admin": [
             (
-                "Set up Acme with Nila as owner",
-                "<action>invite_owner(organization_name='Acme', name='Nila', new_task=True)</action>",
+                "Register Acme as my company",
+                "<action>register_company(organization_name='Acme')</action>",
             ),
             ("make bank proof optional", "<action>configure_schema(bank_minimum=0)</action>"),
         ],
@@ -412,6 +446,25 @@ def choose(thread, state, text, role):
 def grounded_reply(thread, text, result):
     """Generate natural language from the executed tool's result, keeping cards authoritative."""
     summary, data = result
+    if data and data.get("type") in {
+        "accounts",
+        "hr_admins",
+        "employees",
+        "employee",
+        "profile",
+        "invitations",
+        "requests",
+    }:
+        rows = data.get("accounts") or data.get("admins") or data.get("employees") or []
+        if rows:
+            return (
+                "\n".join(
+                    f"{p.get('name',p.get('email','Account'))} — {p.get('email','')}"
+                    for p in rows[:25]
+                ),
+                data,
+            )
+        return summary, data
     evidence = {"summary": summary, "result": data}
     encoded = json.dumps(evidence, ensure_ascii=False)
     # Preserve full results in UI cards, but avoid overloading a small context.
@@ -476,6 +529,20 @@ def run(thread, state, turn, user):
     )
     tool = d.tool
     state["last_plan"] = {"tool": tool, "arguments": args.model_dump(exclude_unset=True)}
+    if tool == "search_context":
+        from app.services.context_index import search
+
+        rows = search(args.target, user)
+        state["recent_results"] = rows
+        return (
+            "\n".join(f"{r['name']} — {r['role']}" for r in rows)
+            if rows
+            else "No matching current records found."
+        ), None
+    if tool == "read_identity":
+        from app.services.identity import reply
+
+        return reply(user, args.subject, args.target)
     if tool in {
         "requests",
         "accounts",
@@ -504,8 +571,26 @@ def run(thread, state, turn, user):
             else grounded_reply(thread, turn.text, result)
         )
     if tool == "chat":
+        import re
+
+        if re.search(
+            r"\b(name|owner|hr|employee|company|change|update|edit|delete|add|invite|record|approve|submission)\b",
+            turn.text,
+            re.I,
+        ):
+            return (
+                "I couldn't prepare a verified record lookup or change. No records were changed; please specify the person and action.",
+                None,
+            )
         return d.reply, None
-    if tool in {"invite_owner", "rename_company", "configure_schema", "company_overview", "help"}:
+    if tool in {
+        "register_company",
+        "invite_owner",
+        "rename_company",
+        "configure_schema",
+        "company_overview",
+        "help",
+    }:
         from app.chat.company_plans import execute_plan
 
         result = execute_plan(thread, state, d, user)

@@ -48,7 +48,7 @@ def request(messages, tools=None):
         payload["reasoning_effort"] = os.getenv("GROQ_REASONING_EFFORT", "none")
         payload["reasoning_format"] = "hidden"
     if tools:
-        payload.update(tools=tools, tool_choice="auto", parallel_tool_calls=False)
+        payload.update(tools=tools, tool_choice="required", parallel_tool_calls=False)
     try:
         with httpx.Client(timeout=httpx.Timeout(60, connect=10)) as client:
             response = client.post(
@@ -129,7 +129,7 @@ def decide(thread, state, text, role, context, catalog, arguments_schema):
         {
             "role": "system",
             "content": "You are AI.DO, the onboarding agent. Use the latest request, private conversation and saved task to decide which backend tool to request. "
-            "Current database business context overrides historical messages, recalled text and abandoned drafts for names, company and roles. A draft is not a saved account. Super admin is exclusive to one company and one owner: after setup use rename_company for company name changes (even if phrased as change Arpit company), correct_account for owner contact changes, and accounts to look up current people. Never claim a rename or correction happened before confirmation. HR appointment is the OWNER role only: tell super admin to ask the owner; never reinterpret an HR request as invite_owner or start an owner draft for it. Do not guess corrected spellings from old chat. An add/invite request is not a list request. When a person’s details are incomplete, call the relevant draft/invitation tool with the known fields so progress is saved; do not invent missing fields. "
+            "Current database business context overrides historical messages, recalled text and abandoned drafts for names, company and roles. A draft is not a saved account. Super admin is exclusive to one company and one owner: after setup use rename_company for company name changes (even if phrased as change Arpit company), correct_account for owner contact changes, and accounts to look up current people. Never claim a rename or correction happened before confirmation. HR appointment is the OWNER role only: tell super admin to ask the owner; never reinterpret an HR request as invite_owner or start an owner draft for it. Do not guess corrected spellings from old chat. The authenticated actor in business.actor is the signed-in user. Editable accounts are not the caller. Always use read_identity for identity facts and correct_account for name changes. Names need not be unique and may match another person's name. Permission depends on role, not names. Super admin edits owner/HR/employees; owner edits HR/employees; HR edits employees; employee requests correction. Do not refuse permitted changes in prose; call their backend tool for validation. First register the company with register_company, then invite its one owner. An add/invite request is not a list request. When a person’s details are incomplete, call the relevant draft/invitation tool with the known fields so progress is saved; do not invent missing fields. "
             "Continue the current task when the user supplies a missing email/name, even after a brief read-only question. Set new_task true when starting with a DIFFERENT person. "
             "Use only the tools available to the authenticated role. Queries read data; writes prepare proposals and need a separate confirmation. "
             "Questions about approval are read-only, never requests to approve. Names and contact details must come from the user or the current selected record. "
@@ -155,19 +155,9 @@ def decide(thread, state, text, role, context, catalog, arguments_schema):
     message = request(messages, functions)
     calls = message.get("tool_calls") or []
     if not calls:
-        content = message.get("content")
-        if not isinstance(content, str) or not content.strip():
-            raise HTTPException(503, "Groq returned an empty answer; no action was executed.")
-        if re.search(
-            r"\bI (?:have )?(?:sent|invited|added|created|deleted|updated|approved)\b",
-            content,
-            re.I,
-        ):
-            raise HTTPException(
-                503,
-                "The model claimed an action without requesting a backend tool. No action was executed; please retry.",
-            )
-        return "chat", {}, False, content.strip(), None
+        raise HTTPException(
+            503, "No validated operation was returned. No records were changed. Please retry."
+        )
     try:
         if len(calls) != 1:
             raise ValueError("Only one operation per turn is accepted")

@@ -7,7 +7,15 @@ from app.services.tenant_metadata import configuration
 
 def build(thread, state, user):
     policy = configuration(user.get("tenant_id"))
-    if user["role"] == "super_admin" and user.get("tenant_id", "default") != "default":
+    from app.repositories.database import connection
+
+    with connection() as db:
+        owner_assigned = user["tenant_id"] != "default" and bool(
+            db.execute(
+                "SELECT 1 FROM users WHERE tenant_id=? AND role='owner'", (user["tenant_id"],)
+            ).fetchone()
+        )
+    if user["role"] == "super_admin" and owner_assigned:
         # Discard pre-provisioning work left in old conversation state.
         if state.get("task_draft", {}).get("tool") == "invite_owner":
             state.pop("task_draft", None)
@@ -17,7 +25,9 @@ def build(thread, state, user):
             state.pop("setup", None)
     facts = {
         "role": user["role"],
+        "actor": {k: user[k] for k in ("id", "name", "email", "role", "tenant_id")},
         "company": policy["name"],
+        "owner_assigned": owner_assigned,
         "company_assigned": user.get("tenant_id", "default") != "default",
         "fields": [
             {"key": f["key"], "type": f["type"], "required": f["required"]}
@@ -29,12 +39,30 @@ def build(thread, state, user):
         },
         "workflow": "Employees upload then submit. HR reviews only submitted applications. Owner appoints HR. Company super admin configures the company.",
     }
+    from app.security.policy import READ_ROLES
+
+    with connection() as db:
+        roles = READ_ROLES[user["role"]]
+        marks = ",".join("?" for _ in roles)
+        sql = f"SELECT id,name,email,role,tenant_id FROM users WHERE tenant_id=? AND role IN ({marks})"
+        params = (user["tenant_id"], *roles)
+        if user["role"] == "employee":
+            sql += " AND id=?"
+            params += (user["id"],)
+        facts["current_accounts"] = [
+            dict(a) for a in db.execute(sql + " ORDER BY id LIMIT 50", params)
+        ]
     if user["role"] == "super_admin":
         from app.api.administration import accounts
+
         # Current database records override old names mentioned in chat or vector recall.
-        facts["company_accounts"] = [a for a in accounts(user=user)["accounts"] if a["role"] == "owner"]
+        facts["company_accounts"] = [
+            a for a in accounts(user=user)["accounts"] if a["role"] == "owner"
+        ]
         facts["owner_limit"] = 1
-        facts["super_admin_scope"] = "One assigned company only. Rename it in place; never switch companies. First setup invites one owner. Owner appoints HR."
+        facts["super_admin_scope"] = (
+            "One assigned company only. Rename it in place; never switch companies. First register the company, then assign its one owner. Owner appoints HR."
+        )
     if user["role"] == "employee":
         person = onboarding.profile(user=user)
         facts["employee"] = {

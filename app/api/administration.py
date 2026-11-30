@@ -52,11 +52,13 @@ def initialize():
             )
         elif "account_version" not in {r["name"] for r in db.execute("PRAGMA table_info(users)")}:
             db.execute("ALTER TABLE users ADD COLUMN account_version INTEGER NOT NULL DEFAULT 1")
-        db.execute("""CREATE TABLE IF NOT EXISTS employee_requests(
+        db.execute(
+            """CREATE TABLE IF NOT EXISTS employee_requests(
             id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, employee_id TEXT NOT NULL REFERENCES employees(id),
             user_id TEXT NOT NULL REFERENCES users(id), message TEXT NOT NULL, fields TEXT NOT NULL,
             before_values TEXT NOT NULL, status TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1,
-            created DOUBLE PRECISION NOT NULL, reviewed_by TEXT, note TEXT, reviewed DOUBLE PRECISION)""")
+            created DOUBLE PRECISION NOT NULL, reviewed_by TEXT, note TEXT, reviewed DOUBLE PRECISION)"""
+        )
         db.execute(
             "CREATE INDEX IF NOT EXISTS ix_employee_requests ON employee_requests(tenant_id,status,created)"
         )
@@ -93,36 +95,23 @@ def public_account(row):
 
 
 def allowed(user, row):
-    permit(user, "super_admin", "owner", "hr_admin")
-    if user["role"] == "super_admin":
-        if row["tenant_id"] != user["tenant_id"] or (
-            user["tenant_id"] == "default" and row["id"] != user["id"]
-        ):
-            raise HTTPException(404, "Account unavailable.")
-        return
-    target_role = "hr_admin" if user["role"] == "owner" else "employee"
-    if row["tenant_id"] != user["tenant_id"] or row["role"] != target_role:
-        raise HTTPException(404, "Account unavailable.")
+    from app.security.policy import authorize_account
+
+    authorize_account(user, row, write=True)
 
 
 @router.get("/accounts")
 def accounts(q: str = "", user=Depends(current_user)):
     permit(user, "super_admin", "owner", "hr_admin")
+    from app.security.policy import EDIT_ROLES
+
     with connection() as db:
-        if user["role"] == "super_admin":
-            if user["tenant_id"] == "default":
-                rows = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchall()
-            else:
-                rows = db.execute(
-                    "SELECT * FROM users WHERE tenant_id=? ORDER BY name,email",
-                    (user["tenant_id"],),
-                ).fetchall()
-        else:
-            target = "hr_admin" if user["role"] == "owner" else "employee"
-            rows = db.execute(
-                "SELECT * FROM users WHERE tenant_id=? AND role=? ORDER BY name,email",
-                (user["tenant_id"], target),
-            ).fetchall()
+        roles = EDIT_ROLES[user["role"]]
+        marks = ",".join("?" for _ in roles)
+        rows = db.execute(
+            f"SELECT * FROM users WHERE tenant_id=? AND role IN ({marks}) ORDER BY name,email",
+            (user["tenant_id"], *roles),
+        ).fetchall()
     if len(q) > 254:
         raise HTTPException(422, "Search is too long.")
     needle = q.strip().casefold()

@@ -163,6 +163,19 @@ def audit_record(row):
 
 
 def audit(db, eid, actor, action, details=""):
+    from app.services.context_index import enqueue
+    if eid:
+        row=db.execute('SELECT tenant_id FROM employees WHERE id=?',(eid,)).fetchone()
+        if row:
+            enqueue(db,'employee',eid,row['tenant_id'])
+    elif action=='account_corrected':
+        try:
+            uid=json.loads(details).get('account_id')
+            row=db.execute('SELECT tenant_id FROM users WHERE id=?',(uid,)).fetchone()
+            if row:
+                enqueue(db,'account',uid,row['tenant_id'])
+        except (ValueError,TypeError):
+            pass
     db.execute(
         "INSERT INTO audit(employee_id,actor,action,details) VALUES(?,?,?,?)",
         (eid, actor, action, details),

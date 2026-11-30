@@ -1,23 +1,15 @@
-# Week 1 release validation — 3 November 2026
+# Validation scope
 
-## Verified
+Current acceptance result: **57 passed**. Frontend production build passed.
 
-- Python 3.12.14; Tesseract 5.3.4 on Linux.
-- 33 automated tests passed. Added checks cover exact employee binding, retained upload history, latest-version evidence, distinct document minimums and contextual follow-up workflow queries. Coverage includes authentication/session expiry, CSRF/origin/host enforcement, scoped single-use CRUD confirmations, stale and expired actions, upload prefill/provenance, atomic imports, literal-safe workbook export, request limits and three simulated cloud-provider contracts.
-- Black formatting, Ruff lint and Git whitespace checks passed.
-- Real browser acceptance against the actual single-server application passed: login → chat + upload → classification/extraction → employee draft → prefilled document review → audit → confirmed phone update → actual Excel download → confirmed deletion. Mobile layout was checked; no browser page errors were reported.
-- Real Tesseract extraction of the supplied PAN matched all four manually checked fields: name, father's name, date of birth and PAN. This test used genuine OCR, not the mock fixture. The original photograph and downloaded test workbook are excluded from the deliverable.
-- The explicit mock is separately tested for exact-image matching and visible mock provenance. It is not identity verification.
-- Authenticated OpenAPI documentation is generated from the application; Swagger assets are local.
+Current acceptance command:
 
-## Boundaries
+```bash
+python -m pytest tests/test_authoritative_workflow.py tests/test_company_identity.py tests/test_company_roleplays.py tests/test_contextual_planner.py tests/test_groq_provider.py tests/test_smollm_agent.py tests/test_guided_onboarding.py tests/test_data_reset.py -q
+```
 
-These checks do not certify production readiness for every environment or document. Real OpenAI, Gemini and Claude accounts were not called: their adapters were tested with simulated HTTP responses. Configure a tool-capable model and perform account-specific acceptance testing before deployment. Default chat is a labelled deterministic demo, not a generative model.
+This exercises authentication, SQL mutations, confirmation/state, role rules, current identity, separate registration/owner assignment, safe vector snapshots, rollback/retry and stale/cross-company index rejection. Services are mocked; SQLite stands in for Postgres. The React production build is checked with `npm run build --prefix frontend`.
 
-Docker, Windows deployment, optional ONNX document classification, load capacity and broad OCR accuracy were not tested. The successful supplied-image result does not establish accuracy on other documents. Review extraction values before confirmation; partial extraction remains unverified. Production deployment also requires real TLS, protected backups, a retention policy, secrets and monitoring as described in DEPLOYMENT.md and SECURITY.md.
+The repository also retains old test modules for earlier `/api/chat`, `/api/employees`, CNN/provider and owner-led schema flows. The exploratory full test run reported 97 passed and 24 failed. These tests are not all migrated to the current role/API contract; the complete suite is NOT green. In particular, old employee-directory tests expect the retired legacy Qdrant index; the new business-index behavior is tested separately. Current worker/identity tests were expanded after that exploratory run.
 
-The acceptance-test server was stopped after the test. This archive does not start a hosted application automatically.
-
-## Release scope
-
-The new architecture is on week-1. Week-2 and week-3 are historical branches, not upgraded releases. Legacy chat models remain only in repository history/historical branches; the new week-1 application does not load them. Existing users, employees, documents and audit records use additive migration; old sessions are invalidated and old chat state is not migrated. Back up before upgrading.
+Do not present these results as a production certification. Live PostgreSQL migrations/constraints, real Groq planning quality/rate limits, real Gmail delivery, deployed OCR and browser layout were not exercised in this environment. Existing data must be backed up before a production schema migration. No cloud database reset, legacy-index deletion or live deployment was performed.

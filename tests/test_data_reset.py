@@ -76,6 +76,7 @@ def test_external_reset_uses_only_configured_collections(reset_env, monkeypatch)
     assert mongo.aido.onboarding_private_threads_v1.count_documents({}) == 0
     assert mongo.aido.unrelated.count_documents({}) == 1
     assert sorted(requests) == [
+        ('DELETE','/collections/aido_business_context_v2'),
         ('DELETE','/collections/aido_employee_directory_v1'),
         ('DELETE','/collections/aido_private_chat_potion64_v1'),
     ]

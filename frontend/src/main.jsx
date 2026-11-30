@@ -116,6 +116,7 @@ function App() {
   const [drag, setDrag] = useState(false);
   const [requestForm, setRequestForm] = useState(false);
   const [documentPolicy, setDocumentPolicy] = useState(null);
+  const [setupState, setSetupState] = useState({owner_assigned:false,company_registered:false});
   const input = useRef(),
     scroll = useRef(),
     textarea = useRef(),
@@ -148,12 +149,14 @@ function App() {
     setSession(details);
     if (details.user.must_change) return;
     const opt = { csrf: details.csrf_token };
-    const [list, config] = await Promise.all([
+    const [list, config, progress] = await Promise.all([
       request("/api/conversations", opt),
       request("/api/organizations/current", opt),
+      request("/api/organizations/setup-state", opt),
     ]);
     setFields(config.fields || []);
     setDocumentPolicy(config);
+    setSetupState(progress);
     let current;
     if (list.conversations?.length)
       current = await request(
@@ -214,6 +217,7 @@ function App() {
       if (role === "super_admin") {
         const details = await api("/api/auth/session");
         setSession(details);
+        setSetupState(await api("/api/organizations/setup-state"));
         const config = await api("/api/organizations/current");
         setDocumentPolicy(config);
         setFields(config.fields || []);
@@ -296,8 +300,9 @@ function App() {
     role === "super_admin"
       ? [
           ...(session.user.tenant_id === "default"
-            ? [["Invite owner", UserPlus, () => send("Invite owner")]]
+            ? [["Register company", Building2, () => send("Register my company")]]
             : [
+                ...(!setupState.owner_assigned ? [["Invite owner", UserPlus, () => send("Invite owner")]] : []),
                 ["Rename company", Building2, () => send("I want to rename my company")],
                 ["Configure onboarding", Settings2, () => send("Configure onboarding", { organization_id: session.user.tenant_id })],
               ]),
@@ -404,7 +409,7 @@ function App() {
     );
   const suggestions =
     role === "super_admin"
-      ? (session.user.tenant_id === "default" ? ["Invite an owner"] : ["Show company details", "Show company accounts"])
+      ? (session.user.tenant_id === "default" ? ["Register my company"] : (!setupState.owner_assigned ? ["Invite an owner"] : ["Show company details", "Show company accounts"]))
       : employee
         ? ["My checklist", "Upload a document"]
         : role === "owner"
@@ -486,7 +491,7 @@ function App() {
               </h1>
               <p className="welcome-copy">
                 {role === "super_admin"
-                  ? (session.user.tenant_id === "default" ? "Invite your company’s owner to get started." : "Configure onboarding and manage your company’s details.")
+                  ? (session.user.tenant_id === "default" ? "First, register your company. Then invite its owner." : "Configure onboarding and manage your company’s details.")
                   : employee
                     ? "Your documents, details and next steps. All in one conversation."
                     : "Bring people onboard, from the first invitation to the final review."}

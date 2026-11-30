@@ -89,7 +89,8 @@ def test_super_admin_uses_same_planner_for_owner_and_schema(world, monkeypatch):
         w,
         monkeypatch,
         [
-            plan("invite_owner", {"name": "Mira", "organization_name": "Acme"}, True),
+            plan("register_company", {"organization_name":"Acme"},True),
+            plan("invite_owner", {"name": "Mira"}, True),
             plan("invite_owner", {"email": "mira@example.org"}),
             plan("configure_schema", {"bank_minimum": 0}, True),
             plan(
@@ -108,7 +109,9 @@ def test_super_admin_uses_same_planner_for_owner_and_schema(world, monkeypatch):
             plan("company_overview"),
         ],
     )
-    first = w.chat(sa, "Set up Acme with Mira as its owner")
+    registered=w.chat(sa,"Register Acme")
+    w.confirm(sa,registered)
+    first = w.chat(sa, "Invite Mira as owner")
     assert first["messages"][-1]["data"]["missing"] == ["email"]
     pending = w.chat(sa, "Her email is mira@example.org")
     assert pending["messages"][-1]["data"]["type"] == "confirmation"

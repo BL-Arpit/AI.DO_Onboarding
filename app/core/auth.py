@@ -197,5 +197,8 @@ def bootstrap_super_admin():
             if existing["role"] != "super_admin":
                 raise RuntimeError("SUPER_ADMIN_EMAIL belongs to an existing account with another role.")
             return
+        uid=secrets.token_hex(16)
         db.execute("INSERT INTO users(id,email,name,role,password,tenant_id) VALUES(?,?,?,?,?,?)",
-            (secrets.token_hex(16),email,"Super Admin","super_admin",hasher.hash(password),"default"))
+            (uid,email,"Super Admin","super_admin",hasher.hash(password),"default"))
+        from app.services.context_index import enqueue
+        enqueue(db,'account',uid,'default')
