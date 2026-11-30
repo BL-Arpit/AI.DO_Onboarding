@@ -12,10 +12,13 @@ def execute_plan(thread, state, decision, user):
     tool, args = decision.tool, decision.arguments
     if tool == "company_overview":
         config = configuration(user.get("tenant_id"))
-        return "Here are your company’s current employee fields and document requirements.", {
-            "type": "company_configuration",
-            "configuration": config,
-        }
+        return (
+            f"Here are {config['name']}’s current onboarding settings. Only your super admin can change them.",
+            {
+                "type": "company_configuration",
+                "configuration": config,
+            },
+        )
     if tool == "help":
         from app.chat.workflow_guide import profile_result
 
@@ -57,7 +60,12 @@ def execute_plan(thread, state, decision, user):
             )
         config = configuration(user["tenant_id"])
         if not args.organization_name or not args.organization_name.strip():
-            return "What should your company be called?", None
+            state["task_draft"] = {
+                "tool": "rename_company",
+                "values": {},
+                "missing": ["organization_name"],
+            }
+            return "What should the new company name be? Nothing has changed yet.", None
         values = {"name": args.organization_name.strip(), "expected_version": config["version"]}
         if args.name:
             with connection() as db:

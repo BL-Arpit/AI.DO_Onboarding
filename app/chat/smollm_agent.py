@@ -16,6 +16,16 @@ log = logging.getLogger(__name__)
 # Tool metadata is shared by the prompt and validation; handlers below enforce it again.
 # The model cannot manufacture a new command or confirmation operation.
 TOOL_CATALOG = {
+    "capabilities": (
+        "Read authoritative role permissions; REQUIRED for can I, am I allowed, who can, what can my role do. Never infer permission from a configuration card.",
+        ("super_admin", "owner", "hr_admin", "employee"),
+        ("capability",),
+    ),
+    "company_identity": (
+        "Read only the current company name from SQL, without displaying the whole onboarding schema.",
+        ("super_admin", "owner", "hr_admin", "employee"),
+        (),
+    ),
     "search_context": (
         "Search role-filtered committed business context, then hydrate current SQL records. Not for identity or exact counts.",
         ("super_admin", "owner", "hr_admin", "employee"),
@@ -139,6 +149,9 @@ TOOLS = tuple(TOOL_CATALOG)
 
 
 class Arguments(BaseModel):
+    capability: str = Field(
+        default="overview", pattern="^(overview|rename_company|invite_hr|edit_owner)$"
+    )
     subject: str = Field(
         default="self", pattern="^(self|owner|hr_admin|employee|super_admin|account)$"
     )
@@ -447,6 +460,14 @@ def grounded_reply(thread, text, result):
     """Generate natural language from the executed tool's result, keeping cards authoritative."""
     summary, data = result
     if data and data.get("type") in {
+        "company_configuration",
+        "task_progress",
+        "schema_choice",
+        "setup",
+        "owner_invite",
+    }:
+        return summary, data
+    if data and data.get("type") in {
         "accounts",
         "hr_admins",
         "employees",
@@ -529,6 +550,14 @@ def run(thread, state, turn, user):
     )
     tool = d.tool
     state["last_plan"] = {"tool": tool, "arguments": args.model_dump(exclude_unset=True)}
+    if tool == "capabilities":
+        from app.chat.policy_answers import capabilities
+
+        return capabilities(user, args.capability), None
+    if tool == "company_identity":
+        from app.services.tenant_metadata import configuration
+
+        return f"Your company is {configuration(user['tenant_id'])['name']}.", None
     if tool == "search_context":
         from app.services.context_index import search
 

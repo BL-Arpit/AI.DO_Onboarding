@@ -50,7 +50,7 @@ def build(thread, state, user):
             sql += " AND id=?"
             params += (user["id"],)
         facts["current_accounts"] = [
-            dict(a) for a in db.execute(sql + " ORDER BY id LIMIT 50", params)
+            dict(a) for a in db.execute(sql + " ORDER BY id LIMIT 12", params)
         ]
     if user["role"] == "super_admin":
         from app.api.administration import accounts

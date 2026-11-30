@@ -24,3 +24,22 @@ def client(tmp_path, monkeypatch):
         assert result.status_code == 200, result.text
         client.headers["X-CSRF-Token"] = result.json()["csrf_token"]
         yield client
+
+
+@pytest.fixture(autouse=True)
+def block_external_test_http(monkeypatch):
+    """Unit/role-play tests must explicitly mock HTTP; never contact real hosts."""
+    import httpx
+
+    def denied(self, request):
+        raise httpx.ConnectError(
+            "External HTTP is disabled in tests; use MockTransport.", request=request
+        )
+
+    async def denied_async(self, request):
+        raise httpx.ConnectError(
+            "External HTTP is disabled in tests; use MockTransport.", request=request
+        )
+
+    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", denied)
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", denied_async)

@@ -97,7 +97,8 @@ def test_groq_owner_invitation_keeps_task_and_native_result_context(world, monke
     native_requests = [r for r in requests if r.get("tools")]
     assert "task_draft" in native_requests[1]["messages"][-1]["content"]
     assert "Aishwarya" in native_requests[1]["messages"][-1]["content"]
-    assert tool_results[0]["result"]["known"]["name"] == "Aishwarya"
+    assert tool_results == []  # Authoritative cards need no second generative request.
+    assert len(native_requests) == 3
     assert not plans
 
 

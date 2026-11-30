@@ -696,10 +696,17 @@ def reply_to(thread, state, turn, user):
     # Exact confirmation/cancel controls and typed UI actions stay deterministic.
     from app.chat.provider_settings import enabled
 
+    if not turn.action and not turn.setup and not turn.organization_id:
+        from app.chat.policy_answers import respond as policy_answer
+
+        answer = policy_answer(turn.text, state, user)
+        if answer is not None:
+            return answer
     from app.services.identity import direct_question, reply as identity_reply
-    subject=direct_question(turn.text) if not turn.action else None
+
+    subject = direct_question(turn.text) if not turn.action else None
     if subject:
-        return identity_reply(user,subject)
+        return identity_reply(user, subject)
     control = turn.text.casefold().strip().rstrip(".!?")
     if (
         turn.action is None

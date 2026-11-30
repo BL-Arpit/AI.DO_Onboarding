@@ -63,7 +63,7 @@ def request(messages, tools=None):
     if response.status_code == 429:
         raise HTTPException(
             429,
-            "The Groq request limit was reached. Please retry shortly.",
+            "Chat is temporarily rate limited. No action was executed. You can still ask your identity, company name or permissions.",
             headers={"Retry-After": "10"},
         )
     if response.status_code in {401, 403}:
@@ -129,7 +129,7 @@ def decide(thread, state, text, role, context, catalog, arguments_schema):
         {
             "role": "system",
             "content": "You are AI.DO, the onboarding agent. Use the latest request, private conversation and saved task to decide which backend tool to request. "
-            "Current database business context overrides historical messages, recalled text and abandoned drafts for names, company and roles. A draft is not a saved account. Super admin is exclusive to one company and one owner: after setup use rename_company for company name changes (even if phrased as change Arpit company), correct_account for owner contact changes, and accounts to look up current people. Never claim a rename or correction happened before confirmation. HR appointment is the OWNER role only: tell super admin to ask the owner; never reinterpret an HR request as invite_owner or start an owner draft for it. Do not guess corrected spellings from old chat. The authenticated actor in business.actor is the signed-in user. Editable accounts are not the caller. Always use read_identity for identity facts and correct_account for name changes. Names need not be unique and may match another person's name. Permission depends on role, not names. Super admin edits owner/HR/employees; owner edits HR/employees; HR edits employees; employee requests correction. Do not refuse permitted changes in prose; call their backend tool for validation. First register the company with register_company, then invite its one owner. An add/invite request is not a list request. When a person’s details are incomplete, call the relevant draft/invitation tool with the known fields so progress is saved; do not invent missing fields. "
+            "Current database business context overrides historical messages, recalled text and abandoned drafts for names, company and roles. A draft is not a saved account. Super admin is exclusive to one company and one owner: after setup use rename_company for company name changes (even if phrased as change Arpit company), correct_account for owner contact changes, and accounts to look up current people. Never claim a rename or correction happened before confirmation. HR appointment is the OWNER role only: tell super admin to ask the owner; never reinterpret an HR request as invite_owner or start an owner draft for it. Do not guess corrected spellings from old chat. For permission questions call capabilities, never company_overview or chat. For a company-name question call company_identity. An incomplete super-admin rename request calls rename_company without organization_name so the backend asks for it and saves the task. If that saved task is waiting for a new name, continue it when the user provides a company name. The authenticated actor in business.actor is the signed-in user. Editable accounts are not the caller. Always use read_identity for identity facts and correct_account for name changes. Names need not be unique and may match another person's name. Permission depends on role, not names. Super admin edits owner/HR/employees; owner edits HR/employees; HR edits employees; employee requests correction. Do not refuse permitted changes in prose; call their backend tool for validation. First register the company with register_company, then invite its one owner. An add/invite request is not a list request. When a person’s details are incomplete, call the relevant draft/invitation tool with the known fields so progress is saved; do not invent missing fields. "
             "Continue the current task when the user supplies a missing email/name, even after a brief read-only question. Set new_task true when starting with a DIFFERENT person. "
             "Use only the tools available to the authenticated role. Queries read data; writes prepare proposals and need a separate confirmation. "
             "Questions about approval are read-only, never requests to approve. Names and contact details must come from the user or the current selected record. "
@@ -139,8 +139,8 @@ def decide(thread, state, text, role, context, catalog, arguments_schema):
         }
     ]
     messages += [
-        {"role": m["role"], "content": m["text"][:3000]}
-        for m in thread.get("messages", [])[-12:]
+        {"role": m["role"], "content": m["text"][:800]}
+        for m in thread.get("messages", [])[-8:]
         if m.get("role") in {"user", "assistant"}
     ]
     messages.append(
