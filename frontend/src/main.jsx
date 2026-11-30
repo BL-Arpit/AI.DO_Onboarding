@@ -202,7 +202,8 @@ function App() {
     setFresh(current.messages.length - 1);
   }
   async function send(text, extra = {}) {
-    if (!thread || !text.trim()) return;
+    if (!thread || !text.trim() || lock.current) return;
+    textarea.current?.focus({ preventScroll: true });
     await perform(async () => {
       setMenu(false);
       setPending(text);
@@ -709,7 +710,7 @@ function App() {
               maxLength={3000}
               placeholder="Message Onboarding…"
               aria-label="Message Onboarding"
-              disabled={busy}
+              aria-busy={busy}
               onChange={(e) => {
                 setPrompt(e.target.value);
                 e.target.style.height = "auto";
