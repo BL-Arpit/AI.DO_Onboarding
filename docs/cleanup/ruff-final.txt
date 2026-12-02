@@ -1,0 +1,4 @@
+21	E402	module-import-not-at-top-of-file
+ 1	E731	lambda-assignment
+Found 22 errors.
+1 unsafe fix available with `--fix --unsafe-fixes`.

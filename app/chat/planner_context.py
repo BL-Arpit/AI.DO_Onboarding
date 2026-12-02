@@ -1,6 +1,7 @@
 """Construct private, current business context for the shared conversational planner."""
 
 from fastapi import HTTPException
+
 from app.api import onboarding
 from app.services.tenant_metadata import configuration
 

@@ -9,6 +9,8 @@ from threading import Lock
 
 import numpy as np
 
+from app.core.env import bounded_int_env
+
 logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[2]
 MAX_INPUT_TOKENS = 40
@@ -74,10 +76,7 @@ def predict_intent(text: str) -> tuple[str, float]:
 
 
 def _bounded_env(key: str, default: int, minimum: int, maximum: int) -> int:
-    value = int(os.getenv(key, str(default)))
-    if not minimum <= value <= maximum:
-        raise ValueError(f"{key} must be between {minimum} and {maximum}")
-    return value
+    return bounded_int_env(key, default, minimum, maximum)
 
 
 @lru_cache(maxsize=1)
@@ -94,39 +93,3 @@ def _reply_model(path: str):
         use_mmap=True,
         verbose=False,
     )
-
-
-def render_reply(reply: str, *, allow_model: bool = False) -> str:
-    """Optionally phrase a generic response. Never pass records or user text here."""
-    path = os.getenv("GGUF_MODEL_PATH", "").strip()
-    if not allow_model or not path or len(reply) > 240:
-        return reply
-    if not _reply_lock.acquire(blocking=False):
-        return reply
-    try:
-        result = _reply_model(path).create_chat_completion(
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are a concise onboarding assistant. Rewrite the supplied help text "
-                        "in one or two natural sentences. Preserve its meaning and never claim "
-                        "that a record was created, updated, approved, sent, or deleted. "
-                        "Return only the revised text."
-                    ),
-                },
-                {"role": "user", "content": reply},
-            ],
-            temperature=0.15,
-            max_tokens=_bounded_env("GGUF_MAX_REPLY_TOKENS", 48, 16, 96),
-        )
-        choice = result["choices"][0]
-        if choice["finish_reason"] != "stop":
-            return reply
-        generated = (choice["message"]["content"] or "").strip()
-        return generated if 8 <= len(generated) <= 360 else reply
-    except (ImportError, OSError, ValueError, RuntimeError, KeyError, TypeError, IndexError) as exc:
-        logger.warning("Optional local reply model unavailable (%s)", type(exc).__name__)
-        return reply
-    finally:
-        _reply_lock.release()

@@ -1,7 +1,8 @@
 """Authoritative onboarding explanations and safe conversation transitions."""
 
 import re
-from app.api import onboarding, administration
+
+from app.api import administration, onboarding
 from app.services.tenant_metadata import configuration
 
 LABELS = {
@@ -72,7 +73,7 @@ def profile_result(person, prefix=""):
 
 
 def respond(thread, state, turn, user):
-    from app.chat.onboarding_agent import _execute, _legacy_reply_to, Turn, _person_card, _proposal
+    from app.chat.onboarding_agent import Turn, _execute, _legacy_reply_to, _person_card, _proposal
 
     text = turn.text.strip().casefold().rstrip(".!?")
     question = (
@@ -285,7 +286,6 @@ def respond(thread, state, turn, user):
 
 def explain_help(thread, turn, result, user):
     """Give the local model a read-only explanation job, separate from action selection."""
-    import os
     from fastapi import HTTPException
 
     summary, card = result
@@ -314,6 +314,7 @@ def explain_help(thread, turn, result, user):
         "bank_received": [LABELS[k] for k in person["workflow"]["bank_types"]],
     }
     import json
+
     from app.chat.smollm_agent import _generate
 
     messages = [

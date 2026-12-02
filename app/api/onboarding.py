@@ -1,4 +1,5 @@
 from app.services.tenant_metadata import document_requirements
+
 """Role-scoped onboarding commands and document submission."""
 
 import base64
@@ -11,21 +12,19 @@ import unicodedata
 from email.message import EmailMessage
 
 import httpx
-
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.core.auth import current_user, hasher, write_access
 from app.core.config import Settings
 from app.repositories.database import audit, connection
 from app.schemas.employee import EmployeeInput, UpdateEmployee, VersionInput
-from pydantic import field_validator
 from app.services import employees
-from app.services.excel import export_excel, parse_excel
-from app.services.employee_search import index_employee
-from app.services.name_matching import compare_names, name_check
 from app.services.document_preview import render_document_page
+from app.services.employee_search import index_employee
+from app.services.excel import export_excel, parse_excel
+from app.services.name_matching import name_check
 
 router = APIRouter(prefix="/api/onboarding")
 logger = logging.getLogger(__name__)

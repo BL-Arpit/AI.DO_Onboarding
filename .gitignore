@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 data/
 *.sqlite*
+
+# Rebuilt by the Docker frontend stage. Existing referenced artifacts remain tracked.
+app/static/react/

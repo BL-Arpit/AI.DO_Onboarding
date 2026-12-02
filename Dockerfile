@@ -14,7 +14,6 @@ COPY requirements.lock ./
 RUN pip install --no-cache-dir -r requirements.lock
 COPY app ./app
 COPY --from=frontend /app/static/react ./app/static/react
-COPY --from=frontend /app/static/react/index.html ./app/static/workspace.html
 COPY config ./config
 COPY model/doc_classifier.onnx model/labels.json ./model/
 COPY run.py ./

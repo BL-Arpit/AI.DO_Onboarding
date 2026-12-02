@@ -10,7 +10,9 @@ import logging
 import os
 import re
 import uuid
+
 import httpx
+
 from app.repositories.database import connection
 from app.security.policy import authorize_account, vector_filter
 from app.services.embeddings import embed

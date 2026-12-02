@@ -1,6 +1,7 @@
 """Explicit inference selection; never silently switch providers."""
 
 import os
+
 from fastapi import HTTPException
 
 

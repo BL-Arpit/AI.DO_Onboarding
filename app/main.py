@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.core.auth import bootstrap, bootstrap_test_hr, bootstrap_super_admin, current_user
+from app.core.auth import bootstrap, bootstrap_super_admin, bootstrap_test_hr, current_user
 from app.core.config import ROOT, MissingDatabaseConfiguration, Settings
 from app.core.middleware import RequestSecurity
 from app.extraction.pipeline import DocumentPipeline
@@ -60,6 +60,7 @@ def create_app():
         app.state.pipeline.ready()
         import asyncio
         from contextlib import suppress
+
         from app.services.context_index import worker
 
         indexing = asyncio.create_task(worker()) if os.getenv("QDRANT_URL", "").strip() else None
@@ -108,7 +109,7 @@ def create_app():
         www_redirect=False,
     )
     app.add_middleware(RequestSecurity, settings=settings)
-    from app.api import auth, conversations, onboarding, organizations, administration, identity
+    from app.api import administration, auth, conversations, identity, onboarding, organizations
 
     for router in (
         auth.router,
@@ -161,7 +162,9 @@ def create_app():
     @app.get("/", include_in_schema=False)
     def index():
         built = ROOT / "app/static/react/index.html"
-        return FileResponse(built if built.is_file() else ROOT / "app/static/workspace.html")
+        if not built.is_file():
+            return HTMLResponse("frontend not built", status_code=503)
+        return FileResponse(built)
 
     @app.get("/favicon.svg", include_in_schema=False)
     def favicon():
@@ -218,7 +221,12 @@ def create_app():
         return schema
 
     app.openapi = documented_openapi
-    app.mount("/assets", StaticFiles(directory=ROOT / "app/static"), name="assets")
+    app.mount("/assets/react", StaticFiles(directory=ROOT / "app/static/react", check_dir=False), name="react-assets")
+    app.mount("/assets/api-docs", StaticFiles(directory=ROOT / "app/static/api-docs"), name="api-docs-assets")
+
+    @app.get("/assets/favicon.svg", include_in_schema=False)
+    def asset_favicon():
+        return FileResponse(ROOT / "app/static/favicon.svg", media_type="image/svg+xml")
     return app
 
 

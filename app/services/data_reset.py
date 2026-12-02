@@ -9,7 +9,7 @@ import time
 import httpx
 from pymongo import MongoClient
 
-from app.repositories.database import connection, PostgresConnection
+from app.repositories.database import PostgresConnection, connection
 from app.schemas.employee import EmployeeInput
 
 log = logging.getLogger(__name__)

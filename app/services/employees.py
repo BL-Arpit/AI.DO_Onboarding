@@ -4,7 +4,13 @@ import time
 
 from fastapi import HTTPException
 
-from app.repositories.database import audit, audit_record, CONNECTION_CONFLICT_ERRORS, connection, record
+from app.repositories.database import (
+    CONNECTION_CONFLICT_ERRORS,
+    audit,
+    audit_record,
+    connection,
+    record,
+)
 from app.schemas.employee import EmployeeInput
 from app.services.name_matching import compare_names
 from app.services.tenant_metadata import tenant_context, validate_metadata

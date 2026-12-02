@@ -1,12 +1,14 @@
 """Keep HR invitations and directory commands grounded in server-owned state."""
 
 import re
+
 from pydantic import ValidationError
+
 from app.api import onboarding
 
 
 def respond(thread, state, turn, user):
-    from app.chat.onboarding_agent import _proposal, _execute
+    from app.chat.onboarding_agent import _execute, _proposal
 
     text = turn.text.strip().strip('"“”').strip()
     command = text.casefold().rstrip(".!?")

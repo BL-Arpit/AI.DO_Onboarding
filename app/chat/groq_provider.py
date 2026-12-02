@@ -7,18 +7,14 @@ import re
 import httpx
 from fastapi import HTTPException
 
+from app.core.env import bounded_int_env
+
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "qwen/qwen3.8-27b"
 
 
 def _integer(name, default, maximum):
-    try:
-        value = int(os.getenv(name, str(default)))
-    except ValueError:
-        raise HTTPException(503, name + " must be an integer.") from None
-    if not 64 <= value <= maximum:
-        raise HTTPException(503, name + " is outside the supported range.")
-    return value
+    return bounded_int_env(name, default, 64, maximum, invalid_error=lambda: HTTPException(503, name + " must be an integer."), range_error=lambda: HTTPException(503, name + " is outside the supported range."))
 
 
 def request(messages, tools=None):

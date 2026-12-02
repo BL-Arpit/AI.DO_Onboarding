@@ -12,7 +12,6 @@ import httpx
 from fastapi import HTTPException
 
 from app.repositories.database import connection
-
 from app.services.tenant_metadata import tenant_context
 
 log = logging.getLogger(__name__)
@@ -115,7 +114,7 @@ def _point(person: dict) -> dict:
 
 
 def index_employee(employee_id: str) -> bool:
-    from app.services.context_index import enqueue,drain
+    from app.services.context_index import drain, enqueue
     tid=tenant_context.get()
     with connection() as db:
         enqueue(db,'employee',employee_id,tid)

@@ -1,0 +1,6 @@
+41	I001	[*] unsorted-imports
+22	E402	[ ] module-import-not-at-top-of-file
+ 6	F401	[*] unused-import
+ 1	E731	[ ] lambda-assignment
+Found 70 errors.
+[*] 47 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).

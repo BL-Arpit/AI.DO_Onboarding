@@ -10,7 +10,6 @@ from app.api.onboarding import permit
 from app.chat.onboarding_agent import Turn, attach_to, reply_to
 from app.core.auth import current_user, write_access
 from app.repositories import conversations
-from app.services.chat_memory import recall
 
 router = APIRouter(prefix="/api/conversations", tags=["Conversations"])
 
@@ -54,7 +53,7 @@ def _run_action(user_id, thread_id, text, action):
     thread = _storage(conversations.acquire, user_id, thread_id)
     state = deepcopy(thread["state"])
     try:
-        thread["recalled_messages"] = recall(thread, text)
+        thread["recalled_messages"] = []
         try:
             reply, data = action(thread, state)
         except ValidationError:

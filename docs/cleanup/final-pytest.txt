@@ -1,0 +1,950 @@
+FFF..FF................................................................. [ 33%]
+..................................................F..F......FFFF......F. [ 66%]
+.....FFF...................................F...F.FF.F.FF.F..F.........F  [100%]
+=================================== FAILURES ===================================
+__________________ test_chat_crud_is_previewed_and_confirmed ___________________
+
+client = <starlette.testclient.TestClient object at 0x7f0075749ee0>
+
+    def test_chat_crud_is_previewed_and_confirmed(client):
+>       preview = send(client, "add Ravi Kumar, ravi@example.com, 9876543210")
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_application.py:23:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = <starlette.testclient.TestClient object at 0x7f0075749ee0>
+text = 'add Ravi Kumar, ravi@example.com, 9876543210', conv = 'one'
+
+    def send(client, text, conv="one"):
+        response = client.post("/api/chat", json={"message": text, "conversation_id": conv})
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_application.py:11: AssertionError
+_____________________ test_direct_crud_and_stale_versions ______________________
+
+client = <starlette.testclient.TestClient object at 0x7f00757c4770>
+
+    def test_direct_crud_and_stale_versions(client):
+        result = client.post("/api/employees", json=PERSON)
+>       assert result.status_code == 201, result.text
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 201
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_application.py:44: AssertionError
+_________________________ test_login_session_and_csrf __________________________
+
+client = <starlette.testclient.TestClient object at 0x7f00742dba40>
+
+    def test_login_session_and_csrf(client):
+        from app.core.auth import digest
+        from app.repositories.database import connection
+
+        raw = client.cookies.get("session")
+        with connection() as db:
+            row = db.execute("SELECT * FROM auth_sessions").fetchone()
+            assert row["token_hash"] == digest(raw)
+            assert row["token_hash"] != raw
+            assert db.execute("SELECT password FROM users").fetchone()[0].startswith("$argon2id$")
+        assert (
+            "httponly"
+            in client.post(
+                "/api/auth/login",
+                json={
+                    "email": "operator@example.com",
+                    "password": "test-password-12345678",
+                },
+            )
+            .headers["set-cookie"]
+            .lower()
+        )
+        client.headers.pop("X-CSRF-Token")
+>       assert client.post("/api/employees", json=PERSON).status_code == 403
+E       AssertionError: assert 404 == 403
+E        +  where 404 = <Response [404 Not Found]>.status_code
+E        +    where <Response [404 Not Found]> = post('/api/employees', json={'name': 'Ravi Kumar', 'email': 'ravi@example.com', 'phone': '9876543210'})
+E        +      where post = <starlette.testclient.TestClient object at 0x7f00742dba40>.post
+
+tests/test_application.py:83: AssertionError
+__________________________ test_scoped_confirmations ___________________________
+
+client = <starlette.testclient.TestClient object at 0x7f0073e62930>
+
+    def test_scoped_confirmations(client):
+>       preview = send(client, "add Ravi Kumar, ravi@example.com, 9876543210")
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_application.py:115:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+client = <starlette.testclient.TestClient object at 0x7f0073e62930>
+text = 'add Ravi Kumar, ravi@example.com, 9876543210', conv = 'one'
+
+    def send(client, text, conv="one"):
+        response = client.post("/api/chat", json={"message": text, "conversation_id": conv})
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_application.py:11: AssertionError
+__________ test_upload_from_chat_prefills_and_asks_for_missing_fields __________
+
+client = <starlette.testclient.TestClient object at 0x7f0073cb8050>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0073f8ee10>
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-11/test_upload_from_chat_prefills0')
+
+    def test_upload_from_chat_prefills_and_asks_for_missing_fields(client, monkeypatch, tmp_path):
+        import hashlib
+
+        from app.core.config import ROOT
+
+        original = json.loads((ROOT / "app/fixtures/pan_demo.json").read_text())
+        content = b"demo image bytes"
+        fixture = {**original, "sha256": hashlib.sha256(content).hexdigest()}
+
+        # Inject a marked fixture result, without modifying or packaging the original photo.
+        result = {
+            "classification": {
+                "document_type": "PAN_CARD",
+                "source": "mock_fixture",
+                "needs_review": True,
+            },
+            "extraction": {
+                "document_type": "PAN_CARD",
+                "status": "partial",
+                "is_mock": True,
+                "extraction_source": "mock",
+                "extracted_data": fixture["fields"],
+            },
+            "prefill": fixture["fields"],
+            "stages": ["validated", "classified", "extracted", "prefilled"],
+        }
+        monkeypatch.setattr(client.app.state.pipeline, "process", lambda *args: result)
+        response = client.post(
+            "/api/chat/demo/attachments",
+            files={"file": ("PAN.jpeg", content, "image/jpeg")},
+        )
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_application.py:152: AssertionError
+_____________________ test_provider_context_and_follow_up ______________________
+
+client = <starlette.testclient.TestClient object at 0x7f0061e6bef0>
+
+    def test_provider_context_and_follow_up(client):
+        # The API workflow is shared by imported and individually created employees.
+        response = client.post(
+            "/api/chat",
+            json={"message": "add Ravi Kumar, ravi@example.com, 9876543210", "conversation_id": "ctx"},
+        )
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_context_workflow.py:41: AssertionError
+________ test_unreadable_documents_count_after_upload_and_blank_review _________
+
+client = <starlette.testclient.TestClient object at 0x7f0061b45df0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0062b792e0>
+
+    def test_unreadable_documents_count_after_upload_and_blank_review(client, monkeypatch):
+        import io
+        from dataclasses import replace
+
+        from PIL import Image
+
+        from app.extraction.ocr.base import OCRProcessingError
+
+        pipeline = client.app.state.pipeline
+        monkeypatch.setattr(pipeline, "settings", replace(pipeline.settings, document_mode="tesseract"))
+
+        class UnreadableOCR:
+            ocr = None
+
+            def process(self, *args):
+                raise OCRProcessingError("Unreadable test document")
+
+        monkeypatch.setattr(pipeline, "service", UnreadableOCR)
+        for message in ("add Ravi Kumar, ravi@example.com, 9876543210", "confirm"):
+            response = client.post("/api/chat", json={"message": message, "conversation_id": "ctx"})
+>           assert response.status_code == 200, response.text
+E           AssertionError: {"detail":"Not Found"}
+E           assert 404 == 200
+E            +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_context_workflow.py:103: AssertionError
+________________ test_pending_hr_name_correction_and_model_chat ________________
+
+client = <starlette.testclient.TestClient object at 0x7f00627ca690>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0060c49130>
+
+    def test_pending_hr_name_correction_and_model_chat(client, monkeypatch):
+        from app.chat import onboarding_agent
+        monkeypatch.setattr(conversations, "collection", lambda: mongo.aido.conversations)
+        mongo = mongomock.MongoClient()
+        monkeypatch.delenv("GGUF_MODEL_PATH", raising=False)
+        path = "/api/conversations/" + client.post("/api/conversations").json()["id"] + "/turn"
+        first = client.post(path, json={"text": "appoint HR Wrong Name, hr@example.com"})
+        old = first.json()["active_confirmation"]
+        fixed = client.post(path, json={"text": "change name to Correct Name"})
+        assert fixed.status_code == 200
+        assert "Correct Name" in fixed.json()["messages"][-1]["text"]
+        assert fixed.json()["active_confirmation"] != old
+        with connection() as db:
+            assert db.execute("SELECT id FROM users WHERE email=?", ("hr@example.com",)).fetchone() is None
+>       monkeypatch.setattr(onboarding_agent, "interpret", lambda *args: {
+            "action": "chat", "command": "", "reply": "Hi! What would you like to do today?"})
+E       AttributeError: <module 'app.chat.onboarding_agent' from '/workspace/scratch/9d5eb801fb94/rbac-cleanup/app/chat/onboarding_agent.py'> has no attribute 'interpret'
+
+tests/test_conversation_workspace.py:25: AttributeError
+_____________________ test_employee_draft_name_correction ______________________
+
+client = <starlette.testclient.TestClient object at 0x7f00604d29f0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f00608a4f80>
+
+    def test_employee_draft_name_correction(client, monkeypatch):
+        mongo = mongomock.MongoClient()
+        monkeypatch.setattr(conversations, "collection", lambda: mongo.aido.conversations)
+        monkeypatch.delenv("GGUF_MODEL_PATH", raising=False)
+        path = "/api/conversations/" + client.post("/api/conversations").json()["id"] + "/turn"
+        client.post(path, json={"text": "add Wrong Name, arpit@example.com, 9876543210"})
+        result = client.post(path, json={"text": "change name to Arpit Sahu"})
+>       assert result.status_code == 200
+E       assert 403 == 200
+E        +  where 403 = <Response [403 Forbidden]>.status_code
+
+tests/test_conversation_workspace.py:38: AssertionError
+________ test_add_prompt_prefills_inline_draft_before_employee_creation ________
+
+client = <starlette.testclient.TestClient object at 0x7f005bf27770>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f00602b03b0>
+
+    def test_add_prompt_prefills_inline_draft_before_employee_creation(client, monkeypatch):
+        collection = mongomock.MongoClient().aido.conversations
+        monkeypatch.setattr(conversations, "collection", lambda: collection)
+        monkeypatch.delenv("QDRANT_URL", raising=False)
+        monkeypatch.setattr(onboarding, "invite_config", lambda: ("token", "sender@example.com"))
+        sent = []
+        def capture_invite(config, address, password):
+            sent.append(address)
+            return True
+
+        monkeypatch.setattr(onboarding, "send_invite", capture_invite)
+
+        created = client.post("/api/conversations")
+        assert created.status_code == 201
+        thread_id = created.json()["id"]
+        path = "/api/conversations/" + thread_id
+        prompt = 'add arpit sahu, qw@123"gmail.com, 1231231231'
+
+        response = client.post(path + "/turn", json={"text": prompt})
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"This action is unavailable for your role.","request_id":"c0ae370e04b60dc31eb6b017"}
+E       assert 403 == 200
+E        +  where 403 = <Response [403 Forbidden]>.status_code
+
+tests/test_conversation_workspace.py:62: AssertionError
+____________________ test_valid_prompt_opens_prefilled_card ____________________
+
+client = <starlette.testclient.TestClient object at 0x7f005befb320>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f005bf945f0>
+
+    def test_valid_prompt_opens_prefilled_card(client, monkeypatch):
+        mongo = mongomock.MongoClient()
+        monkeypatch.setattr(conversations, "collection", lambda: mongo.aido.conversations)
+        thread = client.post("/api/conversations").json()
+        response = client.post(
+            f"/api/conversations/{thread['id']}/turn",
+            json={"text": "Add Arpit Sahu, arpit@example.com, 1231231231"},
+        )
+>       assert response.status_code == 200, response.text
+E       AssertionError: {"detail":"This action is unavailable for your role.","request_id":"932eb3b1522daea949bed73a"}
+E       assert 403 == 200
+E        +  where 403 = <Response [403 Forbidden]>.status_code
+
+tests/test_conversation_workspace.py:123: AssertionError
+___________________ test_customer_setup_isolation_and_query ____________________
+
+client = <starlette.testclient.TestClient object at 0x7f005bca7800>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f005bd0ae70>
+
+    def test_customer_setup_isolation_and_query(client, monkeypatch):
+        monkeypatch.setenv("SUPER_ADMIN_EMAIL", "engineer@example.org")
+        monkeypatch.setenv("SUPER_ADMIN_PASSWORD", "local-test-engineer")
+        bootstrap_super_admin()
+        engineer = login(client, "engineer@example.org", "local-test-engineer")
+        coll = mongomock.MongoClient().test.private
+        monkeypatch.setattr(conversations, "collection", lambda: coll)
+        monkeypatch.setattr(onboarding, "invite_config", lambda: None)
+        passwords = {}
+
+        def send(_, email, password):
+            passwords[email] = password
+            return True
+
+        monkeypatch.setattr(onboarding, "send_invite", send)
+        url = "/api/conversations"
+        thread = engineer.post(url).json()["id"]
+        assert engineer.post(url).json()["id"] == thread
+        assert client.get(url + "/" + thread).status_code == 404
+        path = url + "/" + thread
+        sheet = Path("examples/customer-onboarding.xlsx").read_bytes()
+        draft = engineer.post(path + "/turn",json={"text":"Invite owner"}).json()["messages"][-1]["data"]
+        assert draft["type"] == "owner_invite" and "schema" not in draft
+        spec = {"name":"Customer A","owner":{"name":"Owner A","email":"owner-a@example.org"}}
+        proposal = engineer.post(
+            path + "/turn", json={"text": "Review invitation", "draft_id": draft["id"], "setup": spec}
+        ).json()
+        assert not passwords
+        reply = engineer.post(
+            path + "/turn", json={"text": "Confirm", "confirmation_id": proposal["active_confirmation"]}
+        )
+        assert reply.status_code == 200, reply.text
+        owner = login(client, spec["owner"]["email"], passwords[spec["owner"]["email"]])
+        assert (
+            owner.post(
+                "/api/auth/password",
+                json={
+                    "old_password": passwords[spec["owner"]["email"]],
+                    "new_password": "new-owner-password",
+                },
+            ).status_code
+            == 200
+        )
+        owner = login(client, spec["owner"]["email"], "new-owner-password")
+        assert owner.post("/api/organizations", json=spec).status_code == 403
+        tid = owner.get("/api/auth/session").json()["user"]["tenant_id"]
+        owner_thread = owner.post(url).json()["id"]
+        owner_path = url+"/"+owner_thread
+        choice = owner.post(owner_path+"/turn",json={"text":"Configure onboarding","organization_id":tid}).json()
+>       assert choice["messages"][-1]["data"]["type"] == "schema_choice"
+               ^^^^^^^^^^^^^^^^^^
+E       KeyError: 'messages'
+
+tests/test_customer_workspace.py:68: KeyError
+___________ test_directory_rechecks_index_results_and_requires_staff ___________
+
+client = <starlette.testclient.TestClient object at 0x7f005bf96240>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f005aa6b350>
+
+    def test_directory_rechecks_index_results_and_requires_staff(client, monkeypatch):
+        owner = client.get("/api/auth/session").json()["user"]
+        with connection() as db:
+            arpit = employees.create_employee(
+                db, {"name": "Arpit Sahu", "email": "arpit@example.com", "phone": "1231231231"}, owner
+            )
+
+        calls = []
+        endpoint = "/collections/test"
+        point = employee_search._point(arpit)
+
+        def respond(request):
+            calls.append(request)
+            if request.url.path.endswith("/query"):
+                return httpx.Response(200, json={"result": {"points": [
+                    {"payload": {"employee_id": arpit["id"], "signature": "stale"}},
+                    {"payload": point["payload"]},
+                    {"payload": point["payload"]},
+                ]}})
+            return httpx.Response(200, json={})
+
+        def qdrant():
+            return httpx.Client(base_url="https://qdrant.invalid", transport=httpx.MockTransport(respond)), endpoint
+
+        monkeypatch.setattr(employee_search, "_client", qdrant)
+>       assert employee_search.index_employee(arpit["id"])
+E       AssertionError: assert False
+E        +  where False = <function index_employee at 0x7f007640bba0>('85841ad34634c2fa6bdf1cdd')
+E        +    where <function index_employee at 0x7f007640bba0> = employee_search.index_employee
+
+tests/test_employee_search.py:36: AssertionError
+_________________ test_import_preview_atomic_commit_and_master _________________
+
+client = <starlette.testclient.TestClient object at 0x7f005a81a030>
+
+    def test_import_preview_atomic_commit_and_master(client):
+        workbook = Workbook()
+        sheet = workbook.active
+        sheet.append(["name", "email", "phone"])
+        sheet.append(["Ravi", "ravi@example.com", "9876543210"])
+        sheet.append(["Neha", "neha@example.com", "9876543211"])
+        stream = io.BytesIO()
+        workbook.save(stream)
+        preview = client.post(
+            "/api/imports/preview", files={"file": ("people.xlsx", stream.getvalue())}
+        )
+>       assert preview.status_code == 200, preview.text
+E       AssertionError: {"detail":"Not Found"}
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_excel.py:17: AssertionError
+____________________ test_failed_batch_rolls_back_every_row ____________________
+
+client = <starlette.testclient.TestClient object at 0x7f005bd77260>
+
+    def test_failed_batch_rolls_back_every_row(client):
+        workbook = Workbook()
+        workbook.active.append(["name", "email", "phone"])
+        workbook.active.append(["First", "first@example.com", "9876543210"])
+        workbook.active.append(["Later", "later@example.com", "9876543211"])
+        stream = io.BytesIO()
+        workbook.save(stream)
+        preview = client.post(
+            "/api/imports/preview", files={"file": ("people.xlsx", stream.getvalue())}
+        ).json()
+        client.post(
+            "/api/employees",
+            json={"name": "Later", "email": "later@example.com", "phone": "9876543211"},
+        )
+>       assert client.post("/api/imports/" + preview["import_id"] + "/confirm").status_code == 409
+                                             ^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'import_id'
+
+tests/test_excel.py:44: KeyError
+______________ test_invitation_submission_review_and_offboarding _______________
+
+client = <starlette.testclient.TestClient object at 0x7f005aa527b0>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0060bc8b30>
+
+    def test_invitation_submission_review_and_offboarding(client, monkeypatch):
+        sent = {}
+        monkeypatch.setattr(onboarding, "invite_config", lambda: ("test-token", "test@example.com"))
+
+        def capture(config, address, password):
+            sent[address] = password
+            return True
+
+        monkeypatch.setattr(onboarding, "send_invite", capture)
+
+        def session(email):
+            browser = TestClient(client.app)
+            temporary = sent[email]
+            login = browser.post("/api/auth/login", json={"email": email, "password": temporary})
+            assert login.status_code == 200
+            browser.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+            assert browser.get("/api/onboarding/employees").status_code == 403
+            assert browser.post("/api/auth/password", json={
+                "old_password": temporary, "new_password": "permanent-test-password"
+            }).status_code == 200
+            login = browser.post("/api/auth/login", json={"email": email, "password": "permanent-test-password"})
+            assert login.status_code == 200
+            browser.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+            return browser
+
+        root = "/api/onboarding"
+        assert client.post(root + "/admins", json={"name": "Test HR", "email": "hr@example.com"}).status_code == 200
+        hr = session("hr@example.com")
+        assert hr.post(root + "/admins", json={"name": "Other HR", "email": "other@example.com"}).status_code == 403
+        for name, email in [("Sample Person", "employee@example.com"), ("Other Person", "second@example.com")]:
+            result = hr.post(root + "/employees", json={"name": name, "email": email, "phone": "9876543210"})
+            assert result.status_code == 200, result.text
+        employee = session("employee@example.com")
+        other = session("second@example.com")
+        assert employee.get(root + "/employees").status_code == 403
+        assert employee.get("/api/employees").status_code == 404
+        person = employee.get(root + "/me").json()
+        assert person["name"] == "Sample Person"
+        assert employee.post(root + "/me/submit", json={"version": person["version"]}).status_code == 422
+
+        from dataclasses import replace
+        client.app.state.settings = replace(client.app.state.settings, document_mode="tesseract")
+
+        def extract(data, filename, kind):
+            return {"classification": {"document_type": kind}, "extraction": {
+                "document_type": kind, "status": "partial", "extracted_data": {"name": "Sample Middle Person" if kind == "AADHAAR_CARD" else "Sample Person"}
+            }}
+
+        monkeypatch.setattr(client.app.state.pipeline, "process", extract)
+        import io
+        from PIL import Image
+        buf = io.BytesIO()
+        Image.new("RGB",(30,20)).save(buf,"PNG")
+        for kind in ("PAN_CARD", "AADHAAR_CARD", "CHEQUE"):
+            result = employee.post(root + "/me/documents", data={"document_type": kind},
+                                   files={"file": ("synthetic.png", buf.getvalue())})
+            assert result.status_code == 200, result.text
+        person = result.json()
+        document = root + "/documents/" + person["documents"][0]["id"]
+        assert other.get(document).status_code == 404
+        assert hr.get(document).status_code == 404
+        assert hr.get(document + "/preview").headers["content-type"] == "image/png"
+        assert other.get(document + "/preview").status_code == 404
+        submitted = employee.post(root + "/me/submit", json={"version": person["version"]}).json()
+        assert submitted["status"] == "submitted"
+        assert hr.get(root + "/employees?submitted=true").json()[0]["id"] == person["id"]
+        action = root + "/employees/" + person["id"]
+        assert hr.post(action + "/onboard", json={"version": submitted["version"]}).status_code == 422
+        edited = employee.put(root + "/me", json={"version":submitted["version"],"name":"Sample Person","phone":"9876543211"}).json()
+>       assert edited["status"] == "draft"
+               ^^^^^^^^^^^^^^^^
+E       KeyError: 'status'
+
+tests/test_onboarding.py:75: KeyError
+___________________ test_bad_model_output_never_executes_sql ___________________
+
+client = <starlette.testclient.TestClient object at 0x7f00598d9700>
+
+    def test_bad_model_output_never_executes_sql(client):
+        class Invalid:
+            def plan(self, *args):
+                return Plan.model_validate({"action": "execute_sql", "sql": "DELETE FROM employees"})
+
+        client.app.state.provider = Invalid()
+        response = client.post("/api/chat", json={"message": "do something"})
+>       assert response.status_code == 422
+E       assert 404 == 422
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_providers.py:83: AssertionError
+___________________ test_model_cannot_confirm_its_own_delete ___________________
+
+client = <starlette.testclient.TestClient object at 0x7f0059139bb0>
+
+    def test_model_cannot_confirm_its_own_delete(client):
+        person = client.post(
+            "/api/employees",
+            json={"name": "Ravi", "email": "ravi@example.com", "phone": "9876543210"},
+        ).json()
+
+        class DeleteProposal:
+            def plan(self, *args):
+                return Plan(action="delete", target=person["id"])
+
+        client.app.state.provider = DeleteProposal()
+        preview = client.post("/api/chat", json={"message": "delete it now"}).json()
+>       assert preview["action"] == "confirm"
+               ^^^^^^^^^^^^^^^^^
+E       KeyError: 'action'
+
+tests/test_providers.py:110: KeyError
+_________________ test_timeout_is_safe_and_does_not_fall_back __________________
+
+client = <starlette.testclient.TestClient object at 0x7f0058e2b6e0>
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-11/test_timeout_is_safe_and_does_0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f0059139010>
+
+    def test_timeout_is_safe_and_does_not_fall_back(client, tmp_path, monkeypatch):
+        config = tmp_path / "models.toml"
+        config.write_text(
+            'active_provider="openai"\n[providers.openai]\nkind="openai"\nbase_url="https://provider.example/v1"\napi_key_env="FAKE_KEY"\nmodel="account-model"\n'
+        )
+        monkeypatch.setenv("MODEL_CONFIG", str(config))
+        monkeypatch.setenv("FAKE_KEY", "not-a-real-key")
+
+        def timeout(request):
+            raise httpx.ReadTimeout("simulated", request=request)
+
+        provider = Provider(Settings.load(), transport=httpx.MockTransport(timeout))
+        client.app.state.provider = provider
+        response = client.post("/api/chat", json={"message": "please add someone"})
+>       assert response.status_code == 504
+E       assert 404 == 504
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_providers.py:128: AssertionError
+__________________ test_password_change_revokes_all_sessions ___________________
+
+client = <starlette.testclient.TestClient object at 0x7f0058ccda90>
+
+    def test_password_change_revokes_all_sessions(client):
+        response = client.post(
+            "/api/auth/password",
+            json={
+                "old_password": "test-password-12345678",
+                "new_password": "new-test-password-12345678",
+            },
+        )
+        assert response.status_code == 200
+>       assert client.get("/api/employees").status_code == 401
+E       AssertionError: assert 404 == 401
+E        +  where 404 = <Response [404 Not Found]>.status_code
+E        +    where <Response [404 Not Found]> = get('/api/employees')
+E        +      where get = <starlette.testclient.TestClient object at 0x7f0058ccda90>.get
+
+tests/test_security_and_ocr.py:32: AssertionError
+________________________ test_expired_preview_rejected _________________________
+
+client = <starlette.testclient.TestClient object at 0x7f00589d8980>
+
+    def test_expired_preview_rejected(client):
+        response = client.post(
+            "/api/chat",
+            json={
+                "message": "add Ravi Kumar, ravi@example.com, 9876543210",
+                "conversation_id": "expire",
+            },
+        ).json()
+        with connection() as db:
+            db.execute(
+                "UPDATE pending_actions SET expires=? WHERE id=?",
+>               (time.time() - 1, response["pending_id"]),
+                                  ^^^^^^^^^^^^^^^^^^^^^^
+            )
+E           KeyError: 'pending_id'
+
+tests/test_security_and_ocr.py:77: KeyError
+____________________ test_mutation_scope_rejects_other_user ____________________
+
+client = <starlette.testclient.TestClient object at 0x7f0058847740>
+
+    def test_mutation_scope_rejects_other_user(client):
+        from app.core.auth import hasher
+
+        proposal = client.post(
+            "/api/chat",
+            json={
+                "message": "add Ravi Kumar, ravi@example.com, 9876543210",
+                "conversation_id": "private",
+            },
+        ).json()
+        with connection() as db:
+>           db.execute(
+                "INSERT INTO users VALUES(?,?,?,?,?)",
+                (
+                    "another",
+                    "another@example.com",
+                    "Another",
+                    "operator",
+                    hasher.hash("another-test-password-123456"),
+                ),
+            )
+E           sqlite3.OperationalError: table users has 10 columns but 5 values were supplied
+
+tests/test_security_and_ocr.py:100: OperationalError
+____________ test_body_limit_and_bad_upload_do_not_create_employee _____________
+
+client = <starlette.testclient.TestClient object at 0x7f00583c75c0>
+
+    def test_body_limit_and_bad_upload_do_not_create_employee(client):
+        response = client.post(
+            "/api/chat/test/attachments",
+            headers={"Content-Length": str(30 * 1024 * 1024)},
+            content=b"bad",
+        )
+        assert response.status_code == 413
+>       assert (
+            client.post(
+                "/api/chat/test/attachments",
+                files={"file": ("not-sample.jpg", b"bad", "image/jpeg")},
+            ).status_code
+            == 422
+        )
+E       AssertionError: assert 404 == 422
+E        +  where 404 = <Response [404 Not Found]>.status_code
+E        +    where <Response [404 Not Found]> = post('/api/chat/test/attachments', files={'file': ('not-sample.jpg', b'bad', 'image/jpeg')})
+E        +      where post = <starlette.testclient.TestClient object at 0x7f00583c75c0>.post
+
+tests/test_security_and_ocr.py:140: AssertionError
+______________________ test_chunked_json_body_is_bounded _______________________
+
+client = <starlette.testclient.TestClient object at 0x7f005805ffe0>
+
+    def test_chunked_json_body_is_bounded(client):
+        def chunks():
+            yield b"x" * 40000
+            yield b"x" * 40000
+
+        response = client.post(
+            "/api/chat", content=chunks(), headers={"Content-Type": "application/json"}
+        )
+>       assert response.status_code == 413
+E       assert 404 == 413
+E        +  where 404 = <Response [404 Not Found]>.status_code
+
+tests/test_security_and_ocr.py:204: AssertionError
+______________ test_invitation_submission_review_and_offboarding _______________
+
+client = <starlette.testclient.TestClient object at 0x7f004c19f170>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f004c19f320>
+
+    def test_invitation_submission_review_and_offboarding(client, monkeypatch):
+        sent = {}
+        monkeypatch.setattr(week2, "invite_config", lambda: ("test-token", "test@example.com"))
+
+        def capture(config, address, password):
+            sent[address] = password
+            return True
+
+        monkeypatch.setattr(week2, "send_invite", capture)
+
+        def session(email):
+            browser = TestClient(client.app)
+            temporary = sent[email]
+            login = browser.post("/api/auth/login", json={"email": email, "password": temporary})
+            assert login.status_code == 200
+            browser.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+            assert browser.get("/api/week2/employees").status_code == 403
+            assert browser.post("/api/auth/password", json={
+                "old_password": temporary, "new_password": "permanent-test-password"
+            }).status_code == 200
+            login = browser.post("/api/auth/login", json={"email": email, "password": "permanent-test-password"})
+            assert login.status_code == 200
+            browser.headers["X-CSRF-Token"] = login.json()["csrf_token"]
+            return browser
+
+        root = "/api/week2"
+>       assert client.post(root + "/admins", json={"name": "Test HR", "email": "hr@example.com"}).status_code == 200
+E       AssertionError: assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+E        +    where <Response [404 Not Found]> = post(('/api/week2' + '/admins'), json={'name': 'Test HR', 'email': 'hr@example.com'})
+E        +      where post = <starlette.testclient.TestClient object at 0x7f004c19f170>.post
+
+tests/test_week2.py:32: AssertionError
+=============================== warnings summary ===============================
+../../../../tmp/aido-cleanup-venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /tmp/aido-cleanup-venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+==================================== PASSES ====================================
+__________ test_outbox_rolls_back_with_write_and_failure_is_retryable __________
+------------------------------ Captured log call -------------------------------
+WARNING  app.services.context_index:context_index.py:182 Business index unavailable; committed SQL changes and retry queue retained
+_________ test_roleplay_1_company_admin_config_owner_oversight_hr_adds _________
+----------------------------- Captured stdout call -----------------------------
+ROLEPLAY 1 PASS · configure → owner appoints HR → HR adds employee → employee access scoped
+____________ test_roleplay_2_wrong_emails_pending_and_active_login _____________
+----------------------------- Captured stdout call -----------------------------
+ROLEPLAY 2 PASS · HR invitation typo → resend → active employee and owner email correction → revoked old login → duplicate/stale rollback
+________ test_roleplay_3_employee_requests_hr_approves_rejects_cancels _________
+----------------------------- Captured stdout call -----------------------------
+ROLEPLAY 3 PASS · employee cannot self-edit → HR approves email change → rejection and cancellation → no repeated approval
+________ test_roleplay_4_company_isolation_submission_offboard_restore _________
+----------------------------- Captured stdout call -----------------------------
+ROLEPLAY 4 PASS · two isolated companies → document submission → HR onboard → offboard revokes access → restore as draft
+________________ test_reset_once_and_recreates_only_super_admin ________________
+------------------------------ Captured log call -------------------------------
+WARNING  app.services.data_reset:data_reset.py:142 AI.DO reset completed. Configured super admin will be recreated at startup.
+___________ test_external_failure_rolls_back_sql_and_same_id_retries ___________
+------------------------------ Captured log call -------------------------------
+WARNING  app.services.data_reset:data_reset.py:142 AI.DO reset completed. Configured super admin will be recreated at startup.
+______ test_missing_postgres_shows_setup_without_creating_local_database _______
+------------------------------ Captured log call -------------------------------
+ERROR    aido:main.py:39 Persistent PostgreSQL is not configured. Set DATABASE_URL and redeploy.
+=========================== short test summary info ============================
+PASSED tests/test_application.py::test_throttling_persists_in_database
+PASSED tests/test_application.py::test_bad_origin_and_host
+PASSED tests/test_application.py::test_no_old_chat_model_or_second_server
+PASSED tests/test_authoritative_workflow.py::test_exact_reported_owner_hr_name_confusion_is_not_identity
+PASSED tests/test_authoritative_workflow.py::test_role_matrix_applies_to_http_and_chat
+PASSED tests/test_authoritative_workflow.py::test_first_register_company_then_its_one_owner
+PASSED tests/test_authoritative_workflow.py::test_owner_name_may_equal_hr_name
+PASSED tests/test_authoritative_workflow.py::test_vector_payload_only_contains_keys_and_role_views
+PASSED tests/test_authoritative_workflow.py::test_outbox_rolls_back_with_write_and_failure_is_retryable
+PASSED tests/test_authoritative_workflow.py::test_stale_or_cross_company_vector_payload_is_not_returned
+PASSED tests/test_authoritative_workflow.py::test_successful_index_only_embeds_current_allowlist_and_acknowledges_job
+PASSED tests/test_authoritative_workflow.py::test_unstructured_business_answer_is_rejected_instead_of_becoming_identity
+PASSED tests/test_authoritative_workflow.py::test_invalid_owner_email_is_rejected_before_assignment
+PASSED tests/test_beginner_policy.py::test_company_questions_are_current_sql_without_groq[what is the company name]
+PASSED tests/test_beginner_policy.py::test_company_questions_are_current_sql_without_groq[what is the company names?]
+PASSED tests/test_beginner_policy.py::test_company_questions_are_current_sql_without_groq[What's my company name?]
+PASSED tests/test_beginner_policy.py::test_company_questions_are_current_sql_without_groq[which company am I in?]
+PASSED tests/test_beginner_policy.py::test_company_questions_are_current_sql_without_groq[what is our company called?]
+PASSED tests/test_beginner_policy.py::test_owner_beginner_questions_never_claim_rename_permission[can i change my company name?]
+PASSED tests/test_beginner_policy.py::test_owner_beginner_questions_never_claim_rename_permission[Can I change the company name]
+PASSED tests/test_beginner_policy.py::test_owner_beginner_questions_never_claim_rename_permission[am I allowed to change the company name?]
+PASSED tests/test_beginner_policy.py::test_owner_beginner_questions_never_claim_rename_permission[can you change the company name?]
+PASSED tests/test_beginner_policy.py::test_owner_beginner_questions_never_claim_rename_permission[please rename my company name]
+PASSED tests/test_beginner_policy.py::test_owner_beginner_questions_never_claim_rename_permission[who can change the company name?]
+PASSED tests/test_beginner_policy.py::test_super_admin_incomplete_rename_and_questions_do_not_write
+PASSED tests/test_beginner_policy.py::test_configuration_card_cannot_be_rewritten_into_false_permissions
+PASSED tests/test_beginner_policy.py::test_missing_rename_from_model_saves_follow_up_state
+PASSED tests/test_beginner_policy.py::test_curiosity_does_not_replace_an_existing_confirmation
+PASSED tests/test_beginner_policy.py::test_indecision_is_not_treated_as_a_new_company_name[I don't know]
+PASSED tests/test_beginner_policy.py::test_indecision_is_not_treated_as_a_new_company_name[I am not sure]
+PASSED tests/test_beginner_policy.py::test_indecision_is_not_treated_as_a_new_company_name[not sure]
+PASSED tests/test_beginner_policy.py::test_changed_mind_cancels_rename_without_touching_other_actions
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:empty]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:empty]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:empty]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:empty]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:pan_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:pan_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:pan_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:pan_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:aadhaar_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:aadhaar_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:aadhaar_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:aadhaar_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:bank_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:bank_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:bank_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:bank_synthetic]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:test_google_vision_ocr:29]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:test_google_vision_ocr:29]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:test_google_vision_ocr:29]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:test_google_vision_ocr:29]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:test_providers:117]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:test_providers:117]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:test_providers:117]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:test_providers:117]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:test_security_and_ocr:210]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:test_security_and_ocr:210]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:test_security_and_ocr:210]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:test_security_and_ocr:210]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[aadhaar:test_security_and_ocr:216]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[pan:test_security_and_ocr:216]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[cheque:test_security_and_ocr:216]
+PASSED tests/test_cleanup_characterization.py::test_ocr_output_snapshot[passbook:test_security_and_ocr:216]
+PASSED tests/test_cleanup_characterization.py::test_all_roles_identity_policy_and_denied_native_tools
+PASSED tests/test_cleanup_characterization.py::test_native_draft_confirm_cancel_and_rename
+PASSED tests/test_cleanup_characterization.py::test_yes_invite_without_pending_preserves_dual_gates[owner-True]
+PASSED tests/test_cleanup_characterization.py::test_yes_invite_without_pending_preserves_dual_gates[hr_admin-True]
+PASSED tests/test_cleanup_characterization.py::test_yes_invite_without_pending_preserves_dual_gates[employee-True]
+PASSED tests/test_cleanup_characterization.py::test_yes_invite_without_pending_preserves_dual_gates[super_admin-False]
+PASSED tests/test_cleanup_characterization.py::test_document_upload_review_and_beginner_checklist
+PASSED tests/test_cleanup_characterization.py::test_live_auth_asset_and_openapi_contract
+PASSED tests/test_cleanup_characterization.py::test_missing_react_build_returns_explicit_503
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case0]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case1]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case2]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case3]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case4]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case5]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case6]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case7]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case8]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case9]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case10]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case11]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case12]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case13]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case14]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case15]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case16]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case17]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case18]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case19]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case20]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case21]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case22]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case23]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case24]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case25]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case26]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case27]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case28]
+PASSED tests/test_cleanup_characterization.py::test_integer_error_contracts[case29]
+PASSED tests/test_cleanup_config.py::test_config_checker_uses_groq_without_legacy_provider_or_network
+PASSED tests/test_company_identity.py::test_company_rename_and_owner_correction_keep_all_ids
+PASSED tests/test_company_identity.py::test_api_blocks_second_company_cross_company_rename_and_non_admin
+PASSED tests/test_company_identity.py::test_rename_conflict_and_cancellation_are_safe
+PASSED tests/test_company_identity.py::test_assigned_superadmin_does_not_offer_owner_tool
+PASSED tests/test_company_identity.py::test_owner_guard_rejects_internal_second_owner
+PASSED tests/test_company_identity.py::test_old_owner_draft_is_discarded_and_hr_action_is_not_owner_setup
+PASSED tests/test_company_roleplays.py::test_roleplay_1_company_admin_config_owner_oversight_hr_adds
+PASSED tests/test_company_roleplays.py::test_roleplay_2_wrong_emails_pending_and_active_login
+PASSED tests/test_company_roleplays.py::test_roleplay_3_employee_requests_hr_approves_rejects_cancels
+PASSED tests/test_company_roleplays.py::test_roleplay_4_company_isolation_submission_offboard_restore
+PASSED tests/test_company_roleplays.py::test_hr_transcript_keeps_context_and_ignores_model_guess
+PASSED tests/test_context_workflow.py::test_minimum_distinct_documents_and_review
+PASSED tests/test_context_workflow.py::test_exact_resolution_never_partial
+PASSED tests/test_context_workflow.py::test_latest_version_controls_evidence
+PASSED tests/test_context_workflow.py::test_document_uploads_are_retained
+PASSED tests/test_contextual_planner.py::test_owner_partial_hr_invite_context_survives_read_and_name_change
+PASSED tests/test_contextual_planner.py::test_super_admin_uses_same_planner_for_owner_and_schema
+PASSED tests/test_contextual_planner.py::test_planner_rejects_unavailable_tool_and_invented_contacts
+PASSED tests/test_contextual_planner.py::test_employee_and_hr_queries_keep_role_and_current_selection
+PASSED tests/test_contextual_planner.py::test_new_employee_draft_does_not_reuse_previous_person
+PASSED tests/test_contextual_planner.py::test_company_schema_draft_rejects_concurrent_changes
+PASSED tests/test_conversational_model.py::test_model_receives_private_history_and_context
+PASSED tests/test_conversational_model.py::test_model_cannot_authorize_confirmation_or_arbitrary_tools[confirm]
+PASSED tests/test_conversational_model.py::test_model_cannot_authorize_confirmation_or_arbitrary_tools[execute_sql]
+PASSED tests/test_conversational_model.py::test_model_cannot_authorize_confirmation_or_arbitrary_tools[delete_all]
+PASSED tests/test_conversational_model.py::test_model_generation_does_not_force_json
+PASSED tests/test_conversational_model.py::test_action_envelope_is_not_executed_as_python
+PASSED tests/test_customer_workspace.py::test_middle_name_evidence_and_archived_history
+PASSED tests/test_customer_workspace.py::test_pdf_preview_returns_png_and_validates_page
+PASSED tests/test_data_reset.py::test_reset_once_and_recreates_only_super_admin
+PASSED tests/test_data_reset.py::test_external_failure_rolls_back_sql_and_same_id_retries
+PASSED tests/test_data_reset.py::test_requires_explicit_confirmation_before_deletion
+PASSED tests/test_data_reset.py::test_external_reset_uses_only_configured_collections
+PASSED tests/test_excel.py::test_master_preserves_literal_formula_text_and_strips_invalid_control_characters
+PASSED tests/test_google_vision_ocr.py::test_vision_pipeline_classifies_and_parses_document
+PASSED tests/test_groq_provider.py::test_groq_owner_invitation_keeps_task_and_native_result_context
+PASSED tests/test_groq_provider.py::test_groq_uses_no_local_model_for_text
+PASSED tests/test_groq_provider.py::test_provider_errors_never_expose_raw_response_or_key[400]
+PASSED tests/test_groq_provider.py::test_provider_errors_never_expose_raw_response_or_key[401]
+PASSED tests/test_groq_provider.py::test_provider_errors_never_expose_raw_response_or_key[403]
+PASSED tests/test_groq_provider.py::test_provider_errors_never_expose_raw_response_or_key[404]
+PASSED tests/test_groq_provider.py::test_provider_errors_never_expose_raw_response_or_key[429]
+PASSED tests/test_groq_provider.py::test_provider_errors_never_expose_raw_response_or_key[500]
+PASSED tests/test_groq_provider.py::test_groq_rejects_unauthorized_native_tool
+PASSED tests/test_groq_provider.py::test_groq_rejects_invented_contact
+PASSED tests/test_groq_provider.py::test_missing_key_does_not_fall_back_to_local
+PASSED tests/test_groq_provider.py::test_groq_super_admin_uses_native_configuration_tool
+PASSED tests/test_guided_onboarding.py::test_beginner_help_schema_upload_submission_and_review
+PASSED tests/test_guided_onboarding.py::test_excel_import_uses_company_schema_and_creates_employee_list
+PASSED tests/test_guided_onboarding.py::test_requested_type_cannot_override_ocr_evidence
+PASSED tests/test_guided_onboarding.py::test_unreadable_requested_document_does_not_count
+PASSED tests/test_guided_onboarding.py::test_detailed_help_uses_local_model_with_current_facts
+PASSED tests/test_guided_onboarding.py::test_detailed_generation_has_separate_long_reply_budget
+PASSED tests/test_guided_onboarding.py::test_greeting_is_not_replaced_with_document_instructions
+PASSED tests/test_guided_onboarding.py::test_brief_help_preserves_context_without_repeating_summary
+PASSED tests/test_hr_directory.py::test_owner_can_find_hr_accounts_but_employee_and_hr_cannot
+PASSED tests/test_hr_directory.py::test_retry_pending_hr_invitation_updates_name
+PASSED tests/test_name_matching.py::test_document_name_policy[Arpit Sahu-SAHU ARPIT-match]
+PASSED tests/test_name_matching.py::test_document_name_policy[Arpit Sahu-  ARPIT   SAHU -match]
+PASSED tests/test_name_matching.py::test_document_name_policy[Arpit Sahu-Ajit Kumar Sahu-mismatch]
+PASSED tests/test_name_matching.py::test_document_name_policy[Arpit Sahu-A Sahu-mismatch]
+PASSED tests/test_name_matching.py::test_document_name_policy[Arpit Sahu-Arpit Kumar Sahu-mismatch]
+PASSED tests/test_name_matching.py::test_document_name_policy[Ann A-Anna-mismatch]
+PASSED tests/test_name_matching.py::test_document_name_policy[Ram Ram Sahu-Ram Sahu-mismatch]
+PASSED tests/test_name_matching.py::test_document_name_policy[\u0905\u0930\u092a\u093f\u0924 \u0938\u093e\u0939\u0942-\u0938\u093e\u0939\u0942 \u0905\u0930\u092a\u093f\u0924-match]
+PASSED tests/test_name_matching.py::test_document_name_policy[Arpit Sahu-None-unreadable]
+PASSED tests/test_name_matching.py::test_document_name_policy[-Arpit Sahu-unreadable]
+PASSED tests/test_name_matching.py::test_missing_ocr_fields_are_unreadable
+PASSED tests/test_providers.py::test_provider_adapters_return_validated_plans[openai]
+PASSED tests/test_providers.py::test_provider_adapters_return_validated_plans[gemini]
+PASSED tests/test_providers.py::test_provider_adapters_return_validated_plans[claude]
+PASSED tests/test_providers.py::test_no_cloud_request_without_selected_keys
+PASSED tests/test_security_and_ocr.py::test_expired_and_idle_sessions_are_denied
+PASSED tests/test_security_and_ocr.py::test_secrets_and_submitted_values_not_echoed_in_validation
+PASSED tests/test_security_and_ocr.py::test_production_refuses_unsafe_settings
+PASSED tests/test_security_and_ocr.py::test_real_tesseract_pan_layout_without_mock_fixture
+PASSED tests/test_security_and_ocr.py::test_pan_header_identifies_even_when_number_is_not_yet_read
+PASSED tests/test_security_and_ocr.py::test_pan_parser_keeps_parent_and_issue_date_out_of_cardholder_fields
+PASSED tests/test_server_setup.py::test_missing_postgres_shows_setup_without_creating_local_database
+PASSED tests/test_server_setup.py::test_postgres_environment_aliases_and_precedence
+PASSED tests/test_smollm_agent.py::test_real_chat_path_does_not_use_cnn_or_command_parser
+PASSED tests/test_smollm_agent.py::test_model_corrects_draft_using_structured_fields
+PASSED tests/test_smollm_agent.py::test_model_tool_cannot_bypass_role
+PASSED tests/test_smollm_agent.py::test_model_cannot_emit_confirm
+PASSED tests/test_smollm_agent.py::test_model_error_does_not_hide_completed_tool_result
+PASSED tests/test_smollm_agent.py::test_progress_uses_authoritative_summary_without_second_generation
+FAILED tests/test_application.py::test_chat_crud_is_previewed_and_confirmed
+FAILED tests/test_application.py::test_direct_crud_and_stale_versions - Asser...
+FAILED tests/test_application.py::test_login_session_and_csrf - AssertionErro...
+FAILED tests/test_application.py::test_scoped_confirmations - AssertionError:...
+FAILED tests/test_application.py::test_upload_from_chat_prefills_and_asks_for_missing_fields
+FAILED tests/test_context_workflow.py::test_provider_context_and_follow_up - ...
+FAILED tests/test_context_workflow.py::test_unreadable_documents_count_after_upload_and_blank_review
+FAILED tests/test_conversation_workspace.py::test_pending_hr_name_correction_and_model_chat
+FAILED tests/test_conversation_workspace.py::test_employee_draft_name_correction
+FAILED tests/test_conversation_workspace.py::test_add_prompt_prefills_inline_draft_before_employee_creation
+FAILED tests/test_conversation_workspace.py::test_valid_prompt_opens_prefilled_card
+FAILED tests/test_customer_workspace.py::test_customer_setup_isolation_and_query
+FAILED tests/test_employee_search.py::test_directory_rechecks_index_results_and_requires_staff
+FAILED tests/test_excel.py::test_import_preview_atomic_commit_and_master - As...
+FAILED tests/test_excel.py::test_failed_batch_rolls_back_every_row - KeyError...
+FAILED tests/test_onboarding.py::test_invitation_submission_review_and_offboarding
+FAILED tests/test_providers.py::test_bad_model_output_never_executes_sql - as...
+FAILED tests/test_providers.py::test_model_cannot_confirm_its_own_delete - Ke...
+FAILED tests/test_providers.py::test_timeout_is_safe_and_does_not_fall_back
+FAILED tests/test_security_and_ocr.py::test_password_change_revokes_all_sessions
+FAILED tests/test_security_and_ocr.py::test_expired_preview_rejected - KeyErr...
+FAILED tests/test_security_and_ocr.py::test_mutation_scope_rejects_other_user
+FAILED tests/test_security_and_ocr.py::test_body_limit_and_bad_upload_do_not_create_employee
+FAILED tests/test_security_and_ocr.py::test_chunked_json_body_is_bounded - as...
+FAILED tests/test_week2.py::test_invitation_submission_review_and_offboarding
+25 failed, 190 passed, 1 warning in 80.31s (0:01:20)

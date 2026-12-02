@@ -1,6 +1,7 @@
 """A factual identity API shared by chat and direct HTTP clients."""
 
 from fastapi import APIRouter, Depends, Query
+
 from app.core.auth import current_user
 from app.services.identity import read
 

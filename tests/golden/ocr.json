@@ -1,0 +1,450 @@
+[
+  {
+    "expected": {
+      "aadhar_number": null,
+      "additional_fields": {},
+      "address": null,
+      "dob": null,
+      "enrollment_number": null,
+      "gender": null,
+      "mobile_number": null,
+      "name": null
+    },
+    "extractor": "aadhaar",
+    "source": "empty",
+    "text": ""
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": null,
+      "dob": null,
+      "father_name": null,
+      "name": null,
+      "pan_number": null
+    },
+    "extractor": "pan",
+    "source": "empty",
+    "text": ""
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": null,
+      "branch": null,
+      "date": null,
+      "ifsc": null
+    },
+    "extractor": "cheque",
+    "source": "empty",
+    "text": ""
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "bank_name": null,
+      "branch": null,
+      "ifsc": null
+    },
+    "extractor": "passbook",
+    "source": "empty",
+    "text": ""
+  },
+  {
+    "expected": {
+      "aadhar_number": null,
+      "additional_fields": {},
+      "address": null,
+      "dob": "01/01/1990",
+      "enrollment_number": null,
+      "gender": null,
+      "mobile_number": null,
+      "name": "SYNTHETIC PERSON"
+    },
+    "extractor": "aadhaar",
+    "source": "pan_synthetic",
+    "text": "INCOME TAX DEPARTMENT\nName: SYNTHETIC PERSON\nFather's Name: SYNTHETIC PARENT\nDOB: 01/01/1990\nABCDE1234F"
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": null,
+      "dob": null,
+      "father_name": "SYNTHETIC PARENT",
+      "name": "SYNTHETIC PERSON",
+      "pan_number": "ABCDE1234F"
+    },
+    "extractor": "pan",
+    "source": "pan_synthetic",
+    "text": "INCOME TAX DEPARTMENT\nName: SYNTHETIC PERSON\nFather's Name: SYNTHETIC PARENT\nDOB: 01/01/1990\nABCDE1234F"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": null,
+      "branch": null,
+      "date": null,
+      "ifsc": null
+    },
+    "extractor": "cheque",
+    "source": "pan_synthetic",
+    "text": "INCOME TAX DEPARTMENT\nName: SYNTHETIC PERSON\nFather's Name: SYNTHETIC PARENT\nDOB: 01/01/1990\nABCDE1234F"
+  },
+  {
+    "expected": {
+      "account_holder_name": "SYNTHETIC PERSON Father's Name: SYNTHETIC PARENT",
+      "account_number": null,
+      "additional_fields": {},
+      "bank_name": null,
+      "branch": null,
+      "ifsc": null
+    },
+    "extractor": "passbook",
+    "source": "pan_synthetic",
+    "text": "INCOME TAX DEPARTMENT\nName: SYNTHETIC PERSON\nFather's Name: SYNTHETIC PARENT\nDOB: 01/01/1990\nABCDE1234F"
+  },
+  {
+    "expected": {
+      "aadhar_number": "234567890123",
+      "additional_fields": {},
+      "address": null,
+      "dob": "01/01/1990",
+      "enrollment_number": null,
+      "gender": "Male",
+      "mobile_number": null,
+      "name": "SYNTHETIC PERSON"
+    },
+    "extractor": "aadhaar",
+    "source": "aadhaar_synthetic",
+    "text": "Government of India\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\nMALE\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": null,
+      "dob": null,
+      "father_name": null,
+      "name": "SYNTHETIC PERSON",
+      "pan_number": null
+    },
+    "extractor": "pan",
+    "source": "aadhaar_synthetic",
+    "text": "Government of India\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\nMALE\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": null,
+      "branch": null,
+      "date": null,
+      "ifsc": null
+    },
+    "extractor": "cheque",
+    "source": "aadhaar_synthetic",
+    "text": "Government of India\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\nMALE\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "account_holder_name": "SYNTHETIC PERSON DOB: 01/01/1990 MALE",
+      "account_number": null,
+      "additional_fields": {},
+      "bank_name": null,
+      "branch": null,
+      "ifsc": null
+    },
+    "extractor": "passbook",
+    "source": "aadhaar_synthetic",
+    "text": "Government of India\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\nMALE\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "aadhar_number": "123456789012",
+      "additional_fields": {},
+      "address": null,
+      "dob": null,
+      "enrollment_number": null,
+      "gender": null,
+      "mobile_number": null,
+      "name": "SYNTHETIC PERSON"
+    },
+    "extractor": "aadhaar",
+    "source": "bank_synthetic",
+    "text": "State Bank of India\nName: SYNTHETIC PERSON\nAccount No: 123456789012\nIFSC: SBIN0001234\nBranch: Test Branch"
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": null,
+      "dob": null,
+      "father_name": null,
+      "name": "SYNTHETIC PERSON",
+      "pan_number": null
+    },
+    "extractor": "pan",
+    "source": "bank_synthetic",
+    "text": "State Bank of India\nName: SYNTHETIC PERSON\nAccount No: 123456789012\nIFSC: SBIN0001234\nBranch: Test Branch"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": "123456789012",
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": "State Bank of India",
+      "branch": "Test Branch",
+      "date": null,
+      "ifsc": "SBIN0001234"
+    },
+    "extractor": "cheque",
+    "source": "bank_synthetic",
+    "text": "State Bank of India\nName: SYNTHETIC PERSON\nAccount No: 123456789012\nIFSC: SBIN0001234\nBranch: Test Branch"
+  },
+  {
+    "expected": {
+      "account_holder_name": "SYNTHETIC PERSON",
+      "account_number": "123456789012",
+      "additional_fields": {},
+      "bank_name": "State Bank of India",
+      "branch": "Test Branch",
+      "ifsc": "SBIN0001234"
+    },
+    "extractor": "passbook",
+    "source": "bank_synthetic",
+    "text": "State Bank of India\nName: SYNTHETIC PERSON\nAccount No: 123456789012\nIFSC: SBIN0001234\nBranch: Test Branch"
+  },
+  {
+    "expected": {
+      "aadhar_number": "199023456789",
+      "additional_fields": {},
+      "address": null,
+      "dob": "01/01/1990",
+      "enrollment_number": null,
+      "gender": null,
+      "mobile_number": null,
+      "name": "SYNTHETIC PERSON"
+    },
+    "extractor": "aadhaar",
+    "source": "test_google_vision_ocr:29",
+    "text": "Government of India\nAADHAAR\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": null,
+      "dob": null,
+      "father_name": null,
+      "name": "SYNTHETIC PERSON",
+      "pan_number": null
+    },
+    "extractor": "pan",
+    "source": "test_google_vision_ocr:29",
+    "text": "Government of India\nAADHAAR\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": null,
+      "branch": null,
+      "date": null,
+      "ifsc": null
+    },
+    "extractor": "cheque",
+    "source": "test_google_vision_ocr:29",
+    "text": "Government of India\nAADHAAR\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "account_holder_name": "SYNTHETIC PERSON DOB: 01/01/1990",
+      "account_number": null,
+      "additional_fields": {},
+      "bank_name": null,
+      "branch": null,
+      "ifsc": null
+    },
+    "extractor": "passbook",
+    "source": "test_google_vision_ocr:29",
+    "text": "Government of India\nAADHAAR\nName: SYNTHETIC PERSON\nDOB: 01/01/1990\n2345 6789 0123"
+  },
+  {
+    "expected": {
+      "aadhar_number": null,
+      "additional_fields": {},
+      "address": null,
+      "dob": null,
+      "enrollment_number": null,
+      "gender": null,
+      "mobile_number": null,
+      "name": null
+    },
+    "extractor": "aadhaar",
+    "source": "test_providers:117",
+    "text": "active_provider=\"openai\"\n[providers.openai]\nkind=\"openai\"\nbase_url=\"https://provider.example/v1\"\napi_key_env=\"FAKE_KEY\"\nmodel=\"account-model\"\n"
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": null,
+      "dob": null,
+      "father_name": null,
+      "name": null,
+      "pan_number": null
+    },
+    "extractor": "pan",
+    "source": "test_providers:117",
+    "text": "active_provider=\"openai\"\n[providers.openai]\nkind=\"openai\"\nbase_url=\"https://provider.example/v1\"\napi_key_env=\"FAKE_KEY\"\nmodel=\"account-model\"\n"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": null,
+      "branch": null,
+      "date": null,
+      "ifsc": null
+    },
+    "extractor": "cheque",
+    "source": "test_providers:117",
+    "text": "active_provider=\"openai\"\n[providers.openai]\nkind=\"openai\"\nbase_url=\"https://provider.example/v1\"\napi_key_env=\"FAKE_KEY\"\nmodel=\"account-model\"\n"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "bank_name": null,
+      "branch": null,
+      "ifsc": null
+    },
+    "extractor": "passbook",
+    "source": "test_providers:117",
+    "text": "active_provider=\"openai\"\n[providers.openai]\nkind=\"openai\"\nbase_url=\"https://provider.example/v1\"\napi_key_env=\"FAKE_KEY\"\nmodel=\"account-model\"\n"
+  },
+  {
+    "expected": {
+      "aadhar_number": null,
+      "additional_fields": {},
+      "address": null,
+      "dob": null,
+      "enrollment_number": null,
+      "gender": null,
+      "mobile_number": null,
+      "name": "PARENT PERSON"
+    },
+    "extractor": "aadhaar",
+    "source": "test_security_and_ocr:210",
+    "text": "Name\nFather's Name\nPARENT PERSON\nDate of issue: 01/01/2020"
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": "01/01/2020",
+      "dob": null,
+      "father_name": "PARENT PERSON",
+      "name": null,
+      "pan_number": null
+    },
+    "extractor": "pan",
+    "source": "test_security_and_ocr:210",
+    "text": "Name\nFather's Name\nPARENT PERSON\nDate of issue: 01/01/2020"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": null,
+      "branch": null,
+      "date": "01/01/2020",
+      "ifsc": null
+    },
+    "extractor": "cheque",
+    "source": "test_security_and_ocr:210",
+    "text": "Name\nFather's Name\nPARENT PERSON\nDate of issue: 01/01/2020"
+  },
+  {
+    "expected": {
+      "account_holder_name": "Father's Name PARENT PERSON",
+      "account_number": null,
+      "additional_fields": {},
+      "bank_name": null,
+      "branch": null,
+      "ifsc": null
+    },
+    "extractor": "passbook",
+    "source": "test_security_and_ocr:210",
+    "text": "Name\nFather's Name\nPARENT PERSON\nDate of issue: 01/01/2020"
+  },
+  {
+    "expected": {
+      "aadhar_number": null,
+      "additional_fields": {},
+      "address": null,
+      "dob": null,
+      "enrollment_number": null,
+      "gender": null,
+      "mobile_number": null,
+      "name": "PARENT PERSON"
+    },
+    "extractor": "aadhaar",
+    "source": "test_security_and_ocr:216",
+    "text": "Name: PARENT PERSON\nFather's Name: PARENT PERSON"
+  },
+  {
+    "expected": {
+      "additional_fields": {},
+      "date_of_issue": null,
+      "dob": null,
+      "father_name": "PARENT PERSON",
+      "name": null,
+      "pan_number": null
+    },
+    "extractor": "pan",
+    "source": "test_security_and_ocr:216",
+    "text": "Name: PARENT PERSON\nFather's Name: PARENT PERSON"
+  },
+  {
+    "expected": {
+      "account_holder_name": null,
+      "account_number": null,
+      "additional_fields": {},
+      "amount": null,
+      "bank_name": null,
+      "branch": null,
+      "date": null,
+      "ifsc": null
+    },
+    "extractor": "cheque",
+    "source": "test_security_and_ocr:216",
+    "text": "Name: PARENT PERSON\nFather's Name: PARENT PERSON"
+  },
+  {
+    "expected": {
+      "account_holder_name": "PARENT PERSON Father's Name: PARENT PERSON",
+      "account_number": null,
+      "additional_fields": {},
+      "bank_name": null,
+      "branch": null,
+      "ifsc": null
+    },
+    "extractor": "passbook",
+    "source": "test_security_and_ocr:216",
+    "text": "Name: PARENT PERSON\nFather's Name: PARENT PERSON"
+  }
+]

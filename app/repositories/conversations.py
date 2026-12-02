@@ -2,8 +2,8 @@
 import os
 import re
 import secrets
-import uuid
 import time
+import uuid
 from datetime import datetime, timezone
 from functools import lru_cache
 
@@ -177,9 +177,6 @@ def finish(thread, text, reply, data, state):
     )
     if result is None:
         raise HTTPException(409, "The conversation changed. Reload before continuing.")
-    from app.services.chat_memory import index_turn
-
-    index_turn(thread["user_id"], thread["_id"], thread.get("offset",0) + len(thread["messages"]), turns)
     return public(result)
 
 

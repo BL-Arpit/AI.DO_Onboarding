@@ -1,0 +1,29 @@
+Reference audit: grep -r over app/, scripts/, tests/, Dockerfile and compose.yaml. Long generated-asset lines are excerpted below; full original output is retained in the evidence archive.
+
+## index.html
+app/static/api-docs/swagger-ui-bundle.js:2:!function webpackUniversalModuleDefinition(s,o){"object"==typeof exports&&"object"==typeof module?module.exports=o():"function"==typeof define&&define.amd?define([],o):"object"==typeof exports?exports.SwaggerUIBundle=o():s.SwaggerUIBundle=o()}(this,(()=>(()=>{var s={67526(s,o){"use strict";o.byteLength=function byteLength(s){var o=getLens(s),i=o[0],a=o[1];return 3*(i+a)/4-a},o.toByteArray=function toByteArray(s){var o,i,_=getLens(s),w=_[0],x=_[1],C=new u(function _byteLength(s,o,i){return 3*(o+i)/4-i}(0,w,x)),j=0,L=x>0?w-4:w;for(i=0;i<L;i+=4)o=a[s.charCodeAt(i)]<<18|a[s.charCodeAt(i+1)]<<12|a[s.charCodeAt(i+2)]<<6|a[s.charCodeAt(i+3)],C[j++]=o>>16&2 [long generated line excerpted]
+";case 95:return" ";case 76:return"\u2028";case 80:return"\u2029";default:return""}}function charFromCodepoint(s){return s<=65535?String.fromCharCode(s):String.fromCharCode(55296+(s-65536>>10),56320+(s-65536&1023))}function setProperty(s,o,i){"__proto__"===o?Object.defineProperty(s,o,{configurable:!0,enumerable:!0,writable:!0,value:i}):s[o]=i}const L=new Array(256),B=new Array(256);for(let s=0;s<256;s++)L[s]=simpleEscapeSequence(s)?1:0,B[s]=simpleEscapeSequence(s);function State(s,o){this.input=s,this.filename=o.filename||null,this.schema=o.schema||a,this.onWarning=o.onWarning||null,this.legacy=o.legacy||!1,this.json=o.json||!1,this.listener=o.listener||null,this.maxDepth="number"==typeof o. [long generated line excerpted]
+app/main.py:163:        built = ROOT / "app/static/react/index.html"
+Dockerfile:17:COPY --from=frontend /app/static/react/index.html ./app/static/workspace.html
+
+## app.js
+app/static/index.html:8:<script src="/assets/app.js" defer></script></body></html>
+
+## style.css
+app/static/index.html:1:<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI.DO</title><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/assets/style.css"></head><body>
+
+## week2.html
+
+## week2.js
+app/static/week2.html:8:<script defer src="/assets/week2.js?v=4"></script>
+
+## week2.css
+app/static/week2.html:7:<link rel="stylesheet" href="/assets/week2.css?v=4">
+
+## workspace.js
+
+## workspace.css
+
+## workspace.html
+app/main.py:164:        return FileResponse(built if built.is_file() else ROOT / "app/static/workspace.html")
+Dockerfile:17:COPY --from=frontend /app/static/react/index.html ./app/static/workspace.html

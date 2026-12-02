@@ -10,9 +10,9 @@ from PIL import Image, ImageOps
 
 from app.extraction.documents.models.documents import DocumentType, OCRResult
 from app.extraction.ocr.base import (
-    score_text,
     OCRProcessingError,
     OCRProvider,
+    score_text,
 )
 from app.extraction.ocr.preprocessing import OCRPreprocessor
 from app.extraction.settings import (

@@ -1,5 +1,6 @@
 import re
 
+from app.extraction.documents.extractors.labels import _extract_label_value
 from app.extraction.documents.models.documents import (
     BankPassbookData,
 )
@@ -47,33 +48,6 @@ KNOWN_BANKS = [
 ]
 
 
-def _extract_label_value(
-    lines: list[str],
-    labels: list[str],
-) -> str | None:
-    for index, line in enumerate(lines):
-        for label in labels:
-            match = re.match(
-                rf"^\s*{re.escape(label)}" rf"\s*(?::|-)?\s*(.*)$",
-                line,
-                re.IGNORECASE,
-            )
-
-            if not match:
-                continue
-
-            value = match.group(1).strip()
-
-            if value:
-                return value
-
-            if index + 1 < len(lines):
-                next_value = lines[index + 1].strip()
-
-                if next_value:
-                    return next_value
-
-    return None
 
 
 def _extract_bank_name(lines: list[str]) -> str | None:

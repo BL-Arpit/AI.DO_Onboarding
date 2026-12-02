@@ -23,8 +23,7 @@ from app.extraction.documents.validators.passbook import (
     validate_account_number,
     validate_ifsc,
 )
-from app.extraction.ocr.base import OCRProcessingError, OCRProvider
-from app.extraction.ocr.base import score_text
+from app.extraction.ocr.base import OCRProcessingError, OCRProvider, score_text
 
 logger = logging.getLogger(__name__)
 

@@ -1,6 +1,7 @@
 """Current identity reads, always from SQL; no vector or language-model authority."""
 
 from fastapi import HTTPException
+
 from app.repositories.database import connection
 from app.security.policy import authorize_account
 

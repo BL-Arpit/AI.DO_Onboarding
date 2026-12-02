@@ -1,16 +1,14 @@
 """Load the complete quantized local GGUF model; shared across the chat agent."""
 import logging
-import os
 from functools import lru_cache
 from threading import Lock
+
+from app.core.env import bounded_int_env
 
 log = logging.getLogger(__name__)
 lock = Lock()
 def _integer_setting(name, default, minimum, maximum):
-    value = int(os.getenv(name, str(default)))
-    if value < minimum or value > maximum:
-        raise ValueError(f"{name} must be between {minimum} and {maximum}.")
-    return value
+    return bounded_int_env(name, default, minimum, maximum, range_error=lambda: ValueError(f"{name} must be between {minimum} and {maximum}."))
 
 
 @lru_cache(maxsize=1)

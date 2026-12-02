@@ -5,6 +5,7 @@ the model/tool layer; these shortcuts never execute a business mutation.
 """
 
 import re
+
 from app.services.tenant_metadata import configuration
 
 ROLE_LABELS = {

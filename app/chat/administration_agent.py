@@ -1,11 +1,11 @@
 """Explicit account and HR request actions share the existing chat confirmation flow."""
 
 import re
-from app.api import administration as admin
-from app.chat.onboarding_agent import _proposal
-from app.schemas.employee import EmployeeInput
+
 from fastapi import HTTPException
 
+from app.api import administration as admin
+from app.chat.onboarding_agent import _proposal
 
 ACTIONS = {
     "accounts",

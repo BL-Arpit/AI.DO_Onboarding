@@ -150,7 +150,11 @@ class DocumentPipeline:
                 file.write(content)
                 temporary = Path(file.name)
             from app.extraction.documents.models.documents import (
-                AadhaarData, BankPassbookData, ChequeData, DocumentType, PanCardData,
+                AadhaarData,
+                BankPassbookData,
+                ChequeData,
+                DocumentType,
+                PanCardData,
             )
             from app.extraction.ocr.base import OCRProcessingError
 

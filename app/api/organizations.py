@@ -163,6 +163,7 @@ def rename_company(body: CompanyRename, user=Depends(write_access)):
     """Rename the assigned company in place; never transfer users or create a company."""
     import json
     import time
+
     from app.api import administration as admin
 
     super_admin(user)

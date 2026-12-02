@@ -1,5 +1,5 @@
-from datetime import date, datetime
 import re
+from datetime import date, datetime
 
 from app.extraction.documents.models.documents import PanCardData
 

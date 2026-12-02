@@ -1,7 +1,6 @@
 """Role-aware onboarding intent, context resolution and typed action dispatch."""
 
 import re
-import os
 import secrets
 from string import punctuation
 from typing import Literal
@@ -68,6 +67,12 @@ DOCUMENT_TYPES = [
 DRAFT_FIELDS = ("name", "email", "phone")
 UPDATE_FIELDS = ("name", "email", "phone", "client", "track")
 PERSON_FIELDS = ("id", "name", "email", "phone", "status", "client", "track")
+
+
+# The gates intentionally differ. With no pending action, "yes invite" can
+# reach the secondary planner for non-super-admin roles. See characterization.
+PRIMARY_CONTROL_WORDS = frozenset({"confirm", "yes", "yes, confirm", "yes invite", "yes please", "go ahead", "yes submit", "yes approve", "cancel", "no", "never mind"})
+SECONDARY_CONTROL_WORDS = frozenset({"confirm", "yes", "yes, confirm", "cancel", "no", "never mind"})
 
 
 class EmployeeDraftFields(BaseModel):
@@ -702,7 +707,8 @@ def reply_to(thread, state, turn, user):
         answer = policy_answer(turn.text, state, user)
         if answer is not None:
             return answer
-    from app.services.identity import direct_question, reply as identity_reply
+    from app.services.identity import direct_question
+    from app.services.identity import reply as identity_reply
 
     subject = direct_question(turn.text) if not turn.action else None
     if subject:
@@ -722,19 +728,7 @@ def reply_to(thread, state, turn, user):
         and not turn.setup
         and not turn.organization_id
         and control
-        not in {
-            "confirm",
-            "yes",
-            "yes, confirm",
-            "yes invite",
-            "yes please",
-            "go ahead",
-            "yes submit",
-            "yes approve",
-            "cancel",
-            "no",
-            "never mind",
-        }
+        not in PRIMARY_CONTROL_WORDS
     ):
         from app.chat.smollm_agent import run
 
@@ -779,7 +773,7 @@ def reply_to(thread, state, turn, user):
     confirmation = turn.text.lower().strip().rstrip(".!?")
     if (
         turn.action is None
-        and confirmation not in {"confirm", "yes", "yes, confirm", "cancel", "no", "never mind"}
+        and confirmation not in SECONDARY_CONTROL_WORDS
         and enabled()
     ):
         from app.chat.smollm_agent import run

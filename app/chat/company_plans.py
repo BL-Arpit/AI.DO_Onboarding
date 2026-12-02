@@ -1,9 +1,8 @@
 """Validated company operations for the shared model planner; no phrase matching."""
 
-import secrets
 from app.api import organizations
 from app.chat import customer_setup
-from app.services.tenant_metadata import configuration, TenantSchema
+from app.services.tenant_metadata import TenantSchema, configuration
 
 
 def execute_plan(thread, state, decision, user):
@@ -48,10 +47,11 @@ def execute_plan(thread, state, decision, user):
             f"Register {args.organization_name} as your company?",
         )
     if tool == "rename_company":
+        from fastapi import HTTPException
+
         from app.api import administration as admin
         from app.chat.onboarding_agent import _proposal
         from app.repositories.database import connection
-        from fastapi import HTTPException
 
         if user["tenant_id"] == "default":
             raise HTTPException(

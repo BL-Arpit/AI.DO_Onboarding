@@ -9,16 +9,14 @@ import unicodedata
 from email.message import EmailMessage
 
 import httpx
-
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.core.auth import current_user, hasher, write_access
 from app.core.config import Settings
 from app.repositories.database import audit, connection
 from app.schemas.employee import EmployeeInput, VersionInput
-from pydantic import field_validator
 from app.services import employees
 from app.services.excel import export_excel, parse_excel
 

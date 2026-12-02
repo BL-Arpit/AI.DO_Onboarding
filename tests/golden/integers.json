@@ -1,0 +1,244 @@
+[
+  {
+    "provider": "groq",
+    "input": null,
+    "expected": {
+      "value": 80
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "",
+    "expected": {
+      "exception": "HTTPException",
+      "message": "AIDO_TEST_INTEGER must be an integer.",
+      "status": 503
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "word",
+    "expected": {
+      "exception": "HTTPException",
+      "message": "AIDO_TEST_INTEGER must be an integer.",
+      "status": 503
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "0",
+    "expected": {
+      "exception": "HTTPException",
+      "message": "AIDO_TEST_INTEGER is outside the supported range.",
+      "status": 503
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "1",
+    "expected": {
+      "exception": "HTTPException",
+      "message": "AIDO_TEST_INTEGER is outside the supported range.",
+      "status": 503
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "64",
+    "expected": {
+      "value": 64
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "100",
+    "expected": {
+      "value": 100
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "101",
+    "expected": {
+      "exception": "HTTPException",
+      "message": "AIDO_TEST_INTEGER is outside the supported range.",
+      "status": 503
+    }
+  },
+  {
+    "provider": "groq",
+    "input": " 80 ",
+    "expected": {
+      "value": 80
+    }
+  },
+  {
+    "provider": "groq",
+    "input": "1.5",
+    "expected": {
+      "exception": "HTTPException",
+      "message": "AIDO_TEST_INTEGER must be an integer.",
+      "status": 503
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": null,
+    "expected": {
+      "value": 80
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "",
+    "expected": {
+      "exception": "ValueError",
+      "message": "invalid literal for int() with base 10: ''",
+      "status": null
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "word",
+    "expected": {
+      "exception": "ValueError",
+      "message": "invalid literal for int() with base 10: 'word'",
+      "status": null
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "0",
+    "expected": {
+      "exception": "ValueError",
+      "message": "AIDO_TEST_INTEGER must be between 1 and 100.",
+      "status": null
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "1",
+    "expected": {
+      "value": 1
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "64",
+    "expected": {
+      "value": 64
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "100",
+    "expected": {
+      "value": 100
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "101",
+    "expected": {
+      "exception": "ValueError",
+      "message": "AIDO_TEST_INTEGER must be between 1 and 100.",
+      "status": null
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": " 80 ",
+    "expected": {
+      "value": 80
+    }
+  },
+  {
+    "provider": "gguf",
+    "input": "1.5",
+    "expected": {
+      "exception": "ValueError",
+      "message": "invalid literal for int() with base 10: '1.5'",
+      "status": null
+    }
+  },
+  {
+    "provider": "local",
+    "input": null,
+    "expected": {
+      "value": 80
+    }
+  },
+  {
+    "provider": "local",
+    "input": "",
+    "expected": {
+      "exception": "ValueError",
+      "message": "invalid literal for int() with base 10: ''",
+      "status": null
+    }
+  },
+  {
+    "provider": "local",
+    "input": "word",
+    "expected": {
+      "exception": "ValueError",
+      "message": "invalid literal for int() with base 10: 'word'",
+      "status": null
+    }
+  },
+  {
+    "provider": "local",
+    "input": "0",
+    "expected": {
+      "exception": "ValueError",
+      "message": "AIDO_TEST_INTEGER must be between 1 and 100",
+      "status": null
+    }
+  },
+  {
+    "provider": "local",
+    "input": "1",
+    "expected": {
+      "value": 1
+    }
+  },
+  {
+    "provider": "local",
+    "input": "64",
+    "expected": {
+      "value": 64
+    }
+  },
+  {
+    "provider": "local",
+    "input": "100",
+    "expected": {
+      "value": 100
+    }
+  },
+  {
+    "provider": "local",
+    "input": "101",
+    "expected": {
+      "exception": "ValueError",
+      "message": "AIDO_TEST_INTEGER must be between 1 and 100",
+      "status": null
+    }
+  },
+  {
+    "provider": "local",
+    "input": " 80 ",
+    "expected": {
+      "value": 80
+    }
+  },
+  {
+    "provider": "local",
+    "input": "1.5",
+    "expected": {
+      "exception": "ValueError",
+      "message": "invalid literal for int() with base 10: '1.5'",
+      "status": null
+    }
+  }
+]

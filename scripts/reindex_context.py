@@ -1,9 +1,10 @@
 """Explicit SQL -> safe business vector backfill/retry, without changing records."""
 
 from dotenv import load_dotenv
+
 from app.core.config import ROOT
 from app.repositories.database import connection
-from app.services.context_index import initialize, enqueue, drain
+from app.services.context_index import drain, enqueue, initialize
 
 load_dotenv(ROOT / ".env")
 initialize()

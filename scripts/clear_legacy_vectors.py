@@ -3,8 +3,10 @@
 import argparse
 import os
 import re
+
 import httpx
 from dotenv import load_dotenv
+
 from app.core.config import ROOT
 
 load_dotenv(ROOT / ".env")

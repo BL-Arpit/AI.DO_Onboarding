@@ -1,22 +1,22 @@
 """Role-scoped account corrections and employee requests requiring HR approval."""
 
 import hashlib
-import os
 import json
 import secrets
 import time
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from app.core.auth import current_user, write_access, hasher
+
+from app.api import onboarding
+from app.core.auth import current_user, hasher, write_access
 from app.repositories.database import (
-    connection,
-    audit,
     CONNECTION_CONFLICT_ERRORS,
     PostgresConnection,
+    audit,
+    connection,
 )
 from app.schemas.employee import EmployeeInput
-from app.api import onboarding
 
 router = APIRouter(prefix="/api/administration", tags=["Accounts and approvals"])
 

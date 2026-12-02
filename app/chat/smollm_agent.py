@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.api import onboarding
-from app.chat.conversational_model import model, lock
+from app.chat.conversational_model import lock, model
 from app.schemas.employee import EmployeeInput
 
 log = logging.getLogger(__name__)
@@ -259,12 +259,6 @@ def _generate(messages, *, detailed=False, planning=False):
         ) from None
 
 
-def _history(thread):
-    return [
-        {"role": m["role"], "content": m["text"]}
-        for m in thread.get("messages", [])[-12:]
-        if m.get("role") in {"user", "assistant"}
-    ]
 
 
 def _validate_evidence(decision, thread, state, text, context):
@@ -530,7 +524,6 @@ def grounded_reply(thread, text, result):
 
 def run(thread, state, turn, user):
     from app.chat import onboarding_agent as agent
-
     from app.chat.planner_context import build
 
     context = build(thread, state, user)
@@ -642,7 +635,7 @@ def run(thread, state, turn, user):
             EmployeeInput.model_validate(fields)
         except ValidationError as exc:
             errors = {str(e["loc"][0]): e["msg"] for e in exc.errors(include_input=False)}
-        from app.services.tenant_metadata import validate_metadata, configuration
+        from app.services.tenant_metadata import configuration, validate_metadata
 
         validate_metadata(fields["metadata"], user.get("tenant_id"), require_all=False)
         policy = configuration(user.get("tenant_id"))
@@ -821,7 +814,7 @@ def run(thread, state, turn, user):
                 {"type": "profile", "profile": agent._person_card(person)},
             )
         elif tool == "submit":
-            from app.chat.workflow_guide import ready, profile_result
+            from app.chat.workflow_guide import profile_result, ready
 
             if not ready(person) or person["status"] in {"submitted", "onboarded"}:
                 return profile_result(person)

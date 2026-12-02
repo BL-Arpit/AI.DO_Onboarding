@@ -5,7 +5,7 @@ BANK = frozenset({"CHEQUE", "BANK_PASSBOOK"})
 
 
 def workflow(person):
-    from app.services.tenant_metadata import configuration, DEFAULT_CONFIG
+    from app.services.tenant_metadata import DEFAULT_CONFIG, configuration
     config = configuration(person["tenant_id"]) if person.get("tenant_id") else DEFAULT_CONFIG
     govt, bank = config["government_minimum"], config["bank_minimum"]
     documents = person.get("documents", [])
