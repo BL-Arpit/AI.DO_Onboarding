@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
+import React, { useState, useEffect, useRef, lazy, Suspense, Fragment } from "react";
 const FeaturePanels = lazy(() => import("./FeaturePanels").then(m => ({default: m.Offers})));
+const HistoryPanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.CompanyHistory})));
 const ConfigPanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.CompanyConfig})));
 const GooglePanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.GoogleAccount})));
 const InvitePanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.InviteLogin})));
@@ -32,6 +33,11 @@ import {
 } from "./icons";
 import AuthScreen, { BrandMark } from "./AuthScreen";
 import DirectoryTable from "./DirectoryTable";
+import "@fontsource/lato/latin-400.css";
+import "@fontsource/lato/latin-700.css";
+import "@fontsource/gelasio/latin-400.css";
+import "@fontsource/gelasio/latin-500.css";
+import "@fontsource/source-code-pro/latin-400.css";
 import "./style.css";
 import "./features.css";
 import "./modern.css";
@@ -105,6 +111,7 @@ async function request(path, { method = "GET", body, csrf, signal } = {}) {
 }
 export function App({features = {}}) {
   const [featureView, setFeatureView] = useState(null), [sheetId, setSheetId] = useState(null);
+  const [settingsCards, setSettingsCards] = useState([]);
   const [session, setSession] = useState(null),
     [loading, setLoading] = useState(true),
     [thread, setThread] = useState(null);
@@ -151,6 +158,7 @@ export function App({features = {}}) {
     };
   }, []);
   async function start(details) {
+    if(session?.user.id !== details.user.id) setSettingsCards([]);
     setSession(details);
     if (details.user.must_change || details.user.restricted || (features.FEATURE_SHEET_VIEWER && location.pathname.startsWith("/sheets/"))) return;
     const opt = { csrf: details.csrf_token };
@@ -291,6 +299,27 @@ export function App({features = {}}) {
       setFresh(-1);
     });
   }
+  function openSettings(mode = "edit") {
+    const active = settingsCards.find(card => !card.saved);
+    if (active) {
+      if (active.mode !== mode) setError("Close the open settings card first.");
+      document.getElementById("settings-" + active.id)?.scrollIntoView?.({behavior:"smooth",block:"start"});
+      return;
+    }
+    setFeatureView(null);
+    setSettingsCards(cards => [...cards, {id:crypto.randomUUID(),after:(thread?.offset||0)+(thread?.messages?.length||0),thread:thread?.id,mode,saved:false}]);
+    nearBottom.current=true;
+    requestAnimationFrame(()=>scroll.current?.scrollTo({top:scroll.current.scrollHeight,behavior:"smooth"}));
+  }
+  async function settingsSaved(card, result) {
+    setSettingsCards(cards=>cards.map(c=>c.id===card.id?{...c,saved:true,version:result.version,invitations:result.invitations||[]}:c));
+    const details=await api("/api/auth/session");setSession(details);
+    const config=await api("/api/organizations/current");setDocumentPolicy(config);setFields(config.fields||[]);
+    setSetupState(await api("/api/organizations/setup-state"));
+  }
+  function settingsAt(position) {
+    return settingsCards.filter(c=>c.after===position&&c.thread===thread?.id).map(card=><section id={"settings-"+card.id} key={card.id} className="configuration-turn" aria-label={card.mode==="history"?"Past settings in chat":"Onboarding settings in chat"}><div className="configuration-turn-heading"><Mark/><div><strong>{card.saved?"Settings saved.":card.mode==="history"?"Your saved settings.":"Set up your onboarding."}</strong><p>{card.saved?"Version "+card.version+" is now in use. Continue chatting below.":card.mode==="history"?"Open a saved file without changing the current settings.":"Use a Markdown (.md) file for your employee fields and document requirements."}</p></div>{!card.saved&&<button className="icon-button" aria-label="Close settings" onClick={()=>setSettingsCards(cards=>cards.filter(c=>c.id!==card.id))}><X size={18}/></button>}</div>{card.saved?<Delivery invitations={card.invitations}/>:<Suspense fallback={<p>Opening settings…</p>}>{card.mode==="history"?<HistoryPanel session={session} onApplied={result=>settingsSaved(card,result)}/>:<ConfigPanel session={session} onApplied={result=>settingsSaved(card,result)}/>}</Suspense>}</section>);
+  }
   const oversight = [
     [
       "View submissions",
@@ -311,7 +340,7 @@ export function App({features = {}}) {
             : [
                 ...(!setupState.owner_assigned ? [["Invite owner", UserPlus, () => send("Invite owner")]] : []),
                 ["Rename company", Building2, () => send("I want to rename my company")],
-                ["Configure onboarding", Settings2, () => send("Configure onboarding", { organization_id: session.user.tenant_id })],
+                ...(!features.FEATURE_COMPANY_CONFIG_MD ? [["Onboarding settings", Settings2, () => send("Configure onboarding", { organization_id: session.user.tenant_id })]] : []),
               ]),
           [
             "Company accounts",
@@ -445,6 +474,7 @@ export function App({features = {}}) {
             setPrompt("");
             setMenu(false);
             setAgent(false);
+            setSettingsCards([]);
           })
         }
       >
@@ -495,8 +525,8 @@ export function App({features = {}}) {
               t.scrollHeight - t.scrollTop - t.clientHeight < 140;
           }}
         >
-          {featureView && featureView !== "config" && <><div className="feature-toolbar"><button onClick={()=>setFeatureView(null)}>← Back to chat</button></div><Suspense fallback={<p>Loading…</p>}>{featureView==="offers"?<FeaturePanels session={session} onSessionChange={refreshFeatureSession}/>:featureView==="config"?<ConfigPanel session={session} onApplied={async()=>start(await api("/api/auth/session"))}/>:<GooglePanel session={session}/>}</Suspense></>}
-          {(!featureView || featureView === "config") && (!messages.length && !pending ? (
+          {featureView && <><div className="feature-toolbar"><button onClick={()=>setFeatureView(null)}>← Back to chat</button></div><Suspense fallback={<p>Loading…</p>}>{featureView==="offers"?<FeaturePanels session={session} onSessionChange={refreshFeatureSession}/>:<GooglePanel session={session}/>}</Suspense></>}
+          {!featureView && (!messages.length && !pending && !settingsCards.length ? (
             <div className="welcome">
               <Mark large />
               <p className="eyebrow">YOUR ONBOARDING WORKSPACE</p>
@@ -540,7 +570,9 @@ export function App({features = {}}) {
                   Load earlier messages
                 </button>
               )}
+              {settingsAt(thread?.offset || 0)}
               {messages.map((message, i) => (
+                <Fragment key={(thread.offset || 0) + i}>
                 <Message
                   key={(thread.offset || 0) + i}
                   message={message}
@@ -572,9 +604,12 @@ export function App({features = {}}) {
                       fields={fields}
                       send={send}
                       choose={() => input.current.click()}
+                      openSettings={features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? openSettings : null}
                     />
                   )}
                 </Message>
+                {settingsAt((thread.offset || 0) + i + 1)}
+                </Fragment>
               ))}
               {pending && (
                 <>
@@ -592,7 +627,7 @@ export function App({features = {}}) {
               )}
             </div>
           ))}
-          {featureView === "config" && <section className="configuration-turn" aria-label="Company configuration in chat"><div className="configuration-turn-heading"><Mark/><div><strong>Let’s configure your company.</strong><p>Review and confirm your onboarding requirements here in the conversation.</p></div><button className="icon-button" aria-label="Close configuration" onClick={()=>setFeatureView(null)}><X size={18}/></button></div><Suspense fallback={<p>Opening configuration…</p>}><ConfigPanel session={session} onApplied={async()=>start(await api("/api/auth/session"))}/></Suspense></section>}
+
         </div>
         <footer className="composer-region">
           {requestForm && (
@@ -705,7 +740,7 @@ export function App({features = {}}) {
                 <div className="action-menu">
                   {[...actions,
                     ...(features.FEATURE_OFFER_LETTER ? [["Offer letters", FileText, () => setFeatureView("offers")]] : []),
-                    ...(features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? [["Configure company", Settings2, () => {setFeatureView("config");nearBottom.current=true;requestAnimationFrame(()=>scroll.current?.scrollTo({top:scroll.current.scrollHeight,behavior:"smooth"}));}]] : []),
+                    ...(features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? [["Onboarding settings", Settings2, () => openSettings("edit")], ["Past settings", FileText, () => openSettings("history")]] : []),
                     ...(features.FEATURE_GOOGLE_LOGIN ? [["Sign-in options", ShieldCheck, () => setFeatureView("google")]] : []),
                     ...(features.FEATURE_SHEET_VIEWER && !employee ? [["Open spreadsheet", FileText, () => perform(async()=>{const sheet=await api("/api/sheets",{method:"POST",body:{source:role==="super_admin"?"accounts":"employees"}});setSheetId(sheet.id);})]] : []),
                   ].map(([label, Icon, action]) => (
@@ -832,7 +867,7 @@ function Message({ message, fresh, children, onResize }) {
     </article>
   );
 }
-function Result({ data, active, role, busy, fields, send, choose }) {
+function Result({ data, active, role, busy, fields, send, choose, openSettings }) {
   const confirm = () =>
     send("Confirm", { action: "confirm", confirmation_id: data.id });
   const cancel = () =>
@@ -1041,6 +1076,7 @@ function Result({ data, active, role, busy, fields, send, choose }) {
         />
       ) : null;
     case "schema_choice":
+      if(openSettings) return <Card><Delivery invitations={data.invitations}/>{active&&<><p>Set the employee fields and required documents using your settings file.</p><button className="btn primary" disabled={busy} onClick={()=>openSettings("edit")}>Onboarding settings</button></>}</Card>;
       return (
         <Card>
           <Delivery invitations={data.invitations} />

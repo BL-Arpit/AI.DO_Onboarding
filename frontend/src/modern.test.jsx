@@ -155,19 +155,19 @@ it("opens company configuration inline while retaining messages and composer", a
   fireEvent.click(
     screen.getByRole("button", { name: "Actions and attachments" }),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Configure company" }));
-  await screen.findByLabelText("Configuration Markdown");
+  fireEvent.click(screen.getByRole("button", { name: "Onboarding settings" }));
+  await screen.findByLabelText("Settings file");
   expect(screen.getByText("Your company is ready.")).toBeTruthy();
   expect(
     screen.getByRole("textbox", { name: "Message Onboarding" }),
   ).toBeTruthy();
   expect(
-    screen.getByRole("region", { name: "Company configuration in chat" }),
+    screen.getByRole("region", { name: "Onboarding settings in chat" }),
   ).toBeTruthy();
   expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Close configuration" }));
+  fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
   await waitFor(() =>
-    expect(screen.queryByLabelText("Configuration Markdown")).toBeNull(),
+    expect(screen.queryByLabelText("Settings file")).toBeNull(),
   );
   expect(screen.getByText("Your company is ready.")).toBeTruthy();
 });

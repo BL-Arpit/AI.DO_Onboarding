@@ -6,12 +6,15 @@ npm warn Unknown env config "http-proxy". This will stop working in the next maj
 
  RUN  v2.1.9 /workspace/scratch/9d5eb801fb94/onboarding-v2/frontend
 
- ✓ src/features.test.jsx (5 tests) 251ms
- ✓ src/modern.test.jsx (5 tests) 616ms
-   ✓ opens company configuration inline while retaining messages and composer 408ms
+ ✓ src/settings-flow.test.jsx (6 tests) 1175ms
+   ✓ anchors an open settings card before later chat messages instead of pinning it to the bottom 507ms
+   ✓ exposes one settings entry and keeps past files in a separate read-only view 393ms
+ ✓ src/features.test.jsx (5 tests) 194ms
+ ✓ src/modern.test.jsx (5 tests) 658ms
+   ✓ opens company configuration inline while retaining messages and composer 420ms
 
- Test Files  2 passed (2)
-      Tests  10 passed (10)
-   Start at  13:14:28
-   Duration  7.60s (transform 423ms, setup 0ms, collect 5.13s, tests 866ms, environment 954ms, prepare 170ms)
+ Test Files  3 passed (3)
+      Tests  16 passed (16)
+   Start at  16:36:23
+   Duration  10.23s (transform 343ms, setup 0ms, collect 6.29s, tests 2.03s, environment 1.10s, prepare 198ms)
 

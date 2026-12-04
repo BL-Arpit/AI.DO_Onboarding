@@ -818,3 +818,313 @@ textarea {
 .login-form .login-submit {
   width: 100%;
 }
+
+/* Palette and type taken from the supplied AI.DO Stitch design system.
+   Navigation, roles and conversation flow remain native to this application. */
+:root {
+  --canvas: #fff8ef;
+  --paper: #f9f3e9;
+  --ink: #1e1b16;
+  --muted: #72645c;
+  --line: #e7d8d0;
+  --accent: #ae593d;
+  --primary: #8f4227;
+  --verified: #006460;
+  font-family: "Lato", Arial, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+}
+body,
+.app,
+.chat-shell,
+.chat-scroll,
+.pending-workspace {
+  background: var(--canvas);
+}
+.topbar {
+  background: #fff8ef;
+  border-color: #eadcd3;
+}
+.wordmark,
+.account-identity strong {
+  color: var(--ink);
+}
+.welcome h1,
+.login-card h1 {
+  font-family: "Gelasio", Georgia, serif;
+  color: var(--ink);
+}
+.welcome h1 {
+  font-size: 42px;
+  line-height: 48px;
+  letter-spacing: -1.2px;
+}
+.welcome-copy,
+.message-text {
+  font-family: "Lato", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 26px;
+}
+.login-page {
+  background: #fff8ef;
+}
+.login-card h1 {
+  font-size: 40px;
+  line-height: 1.15;
+}
+.login-description {
+  color: #72645c;
+}
+.composer-region {
+  background: transparent;
+}
+.composer {
+  border-color: #dbc1ba;
+  box-shadow: 0 4px 20px rgba(30, 27, 22, 0.05);
+  border-radius: 16px;
+  background: #fff;
+}
+.user-message {
+  background: #f9f3e9;
+  border: 1px solid #eadbd0;
+  border-radius: 12px;
+}
+.assistant-message {
+  color: var(--ink);
+}
+.btn.primary,
+.login-submit,
+.settings-primary {
+  background: var(--primary) !important;
+  color: #fff !important;
+  border: 1px solid var(--primary) !important;
+  border-radius: 8px;
+}
+.btn.primary:hover:not(:disabled),
+.login-submit:hover:not(:disabled),
+.settings-primary:hover:not(:disabled) {
+  background: #ae593d !important;
+  border-color: #ae593d !important;
+  color: #fff !important;
+}
+.send-button {
+  background: var(--primary);
+  color: #fff;
+}
+.send-button:disabled {
+  background: #e8e2d8;
+  color: #88726c;
+}
+.result-card,
+.feature-panel,
+.directory-card,
+.settings-save {
+  background: #fff;
+  border-color: #eadcd5;
+}
+.directory-card thead {
+  background: #f9f3e9;
+}
+.directory-card td,
+.directory-card thead th {
+  color: #72645c;
+}
+.directory-status.active i,
+.directory-status.onboarded i {
+  background: #006460;
+}
+.feature-panel textarea,
+.settings-file-preview,
+.md-editor {
+  font-family: "Source Code Pro", monospace;
+  font-size: 12px;
+  line-height: 1.7;
+}
+.configuration-turn {
+  width: 100%;
+  max-width: 100%;
+  margin: 12px 0;
+  padding: 0;
+}
+.configuration-turn .feature-panel {
+  margin: 14px 0 0 38px;
+  background: #fff;
+  border: 1px solid #eadbd0;
+}
+.configuration-turn-heading p {
+  color: #72645c;
+}
+.configuration-turn-heading strong {
+  color: var(--ink);
+}
+.settings-file-tools {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 20px 0;
+  font-size: 12px;
+}
+.settings-file-tools button {
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  color: #8f4227;
+}
+.settings-file-tools a {
+  color: #8f4227;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.settings-upload {
+  padding: 14px 16px;
+  border: 1px dashed #dbc1ba;
+  border-radius: 8px;
+  background: #fffaf4;
+}
+.settings-file-name {
+  font-size: 11px;
+  color: #88726c !important;
+}
+.settings-editor .md-editor {
+  height: 270px;
+  background: #fffcf8;
+  resize: vertical;
+}
+.settings-save {
+  margin-top: 18px;
+  border: 1px solid #dbc1ba;
+  border-radius: 10px;
+  padding: 20px;
+  background: #fffaf5;
+}
+.settings-save h3 {
+  font:
+    700 16px/24px "Lato",
+    sans-serif;
+  margin: 0 0 8px;
+}
+.settings-save p {
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.settings-primary {
+  padding: 10px 16px;
+  font-size: 13px;
+}
+.settings-changes {
+  margin: 16px 0;
+  display: grid;
+  gap: 10px;
+}
+.settings-changes > div {
+  display: grid;
+  gap: 3px;
+}
+.settings-changes dt {
+  font-size: 12px;
+  font-weight: 700;
+  color: #55433d;
+}
+.settings-changes dd {
+  font-size: 12px;
+  color: #72645c;
+  margin: 0;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.settings-version {
+  padding: 16px 0;
+  border-top: 1px solid #eadcd3;
+}
+.settings-version header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.settings-version header > div {
+  margin-right: auto;
+}
+.settings-version strong {
+  font-size: 13px;
+}
+.settings-version p {
+  font-size: 11px;
+  margin: 5px 0 0;
+}
+.settings-version button {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.settings-file-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 360px;
+  overflow: auto;
+  padding: 18px;
+  background: #fffaf4;
+  border: 1px solid #eadcd3;
+  border-radius: 8px;
+}
+.logout-button {
+  background: #fff8ef;
+  border-color: #e7d8d0;
+}
+.starter-grid button {
+  background: #fffcf8;
+}
+.starter-grid button:hover {
+  background: #f9f3e9;
+}
+.sheet-header {
+  background: #f9f3e9;
+}
+.feature-confirm {
+  background: #fff8ef;
+  border-color: #dbc1ba;
+}
+.feature-panel a,
+.sheet-panel a {
+  color: #8f4227;
+}
+@media (max-width: 700px) {
+  .configuration-turn .feature-panel {
+    margin-left: 0;
+    padding: 18px;
+  }
+  .welcome h1 {
+    font-size: 30px;
+    line-height: 36px;
+    letter-spacing: -0.8px;
+  }
+  .settings-file-tools {
+    gap: 12px;
+  }
+  .settings-version header {
+    align-items: flex-start;
+  }
+  .login-card h1 {
+    font-size: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-save,
+  .settings-version,
+  .configuration-turn {
+    animation: settings-arrive 240ms cubic-bezier(0.2, 0, 0, 1);
+  }
+}
+@keyframes settings-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

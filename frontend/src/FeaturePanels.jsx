@@ -587,19 +587,97 @@ export function Offers({ session, onSessionChange }) {
     </section>
   );
 }
+function SettingsChanges({ diff = {} }) {
+  const names = {
+    added_fields: "Fields to add",
+    removed_fields: "Fields to remove",
+    changed_fields: "Fields to update",
+    document_rules: "Document requirements",
+  };
+  const show = (value) =>
+    Array.isArray(value)
+      ? value.map(show).join(", ")
+      : value && typeof value === "object"
+        ? Object.entries(value)
+            .map(([k, v]) => `${readable(k)}: ${show(v)}`)
+            .join(" · ")
+        : labels[value] || String(value ?? "None");
+  return (
+    <dl className="settings-changes">
+      {Object.entries(diff)
+        .filter(([, v]) =>
+          Array.isArray(v)
+            ? v.length
+            : v && typeof v === "object"
+              ? Object.keys(v).length
+              : !!v,
+        )
+        .map(([key, value]) => (
+          <div key={key}>
+            <dt>{names[key] || readable(key)}</dt>
+            <dd>{show(value)}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+function SettingsSave({ proposal, task, onSave, onEdit, past = false }) {
+  if (!proposal) return null;
+  return (
+    <section className="settings-save" aria-label="Save settings confirmation">
+      <h3>{past ? "Use these past settings?" : "Save these settings?"}</h3>
+      <p>
+        {proposal.company_name}
+        {proposal.owner_invitation?.email
+          ? " · " + proposal.owner_invitation.email
+          : ""}
+      </p>
+      <SettingsChanges diff={proposal.diff} />
+      {proposal.warnings?.map((w, i) => (
+        <p key={i}>{w}</p>
+      ))}
+      <div className="feature-buttons">
+        <button
+          className="settings-primary"
+          disabled={task.busy}
+          onClick={() => task.run(onSave)}
+        >
+          {past ? "Use settings" : "Save"}
+        </button>
+        <button disabled={task.busy} onClick={() => task.run(onEdit)}>
+          {past ? "Cancel" : "Keep editing"}
+        </button>
+      </div>
+    </section>
+  );
+}
+function downloadSettings(text, filename = "onboarding-settings.md") {
+  const url = URL.createObjectURL(
+    new Blob([text], { type: "text/markdown;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 export function CompanyConfig({ session, onApplied }) {
   const task = useTask(),
     [text, setText] = useState(""),
     [proposal, setProposal] = useState(null),
-    [versions, setVersions] = useState([]),
-    [validation, setValidation] = useState(null),
-    [result, setResult] = useState(null);
-  const load = async () =>
-    setVersions(await call("/api/company-config/versions", session));
+    [version, setVersion] = useState(null),
+    [saved, setSaved] = useState(null),
+    [filename, setFilename] = useState("onboarding-settings.md");
   useEffect(() => {
-    task.run(load);
+    task.run(async () => {
+      const versions = await call("/api/company-config/versions", session);
+      if (versions.length) {
+        setText(versions[0].markdown);
+        setVersion(versions[0].version);
+      }
+    });
   }, []);
-  const cancel = async () => {
+  const edit = async () => {
     await call(
       "/api/feature-actions/" + proposal.confirmation_id,
       session,
@@ -607,149 +685,220 @@ export function CompanyConfig({ session, onApplied }) {
     );
     setProposal(null);
   };
+  const save = async () => {
+    const result = await call("/api/company-config/apply", session, "POST", {
+      confirmation_id: proposal.confirmation_id,
+    });
+    setSaved(result);
+    setProposal(null);
+    await onApplied?.(result);
+  };
   return (
-    <section className="feature-panel">
-      <h2>Company configuration</h2>
+    <section className="feature-panel settings-editor">
+      <h2>Onboarding settings</h2>
       <p>
-        Only the super admin can configure onboarding. Upload or edit Markdown,
-        validate, then review and confirm.
+        Upload your settings file or edit it below. We’ll check it automatically
+        before saving.
       </p>
       <Notice task={task} />
-      <a href="/api/company-config/template">Download template</a>
-      <label>
-        Upload Markdown
-        <input
-          type="file"
-          accept=".md,.txt"
-          disabled={task.busy || !!proposal}
-          onChange={(e) => {
-            const f = e.target.files[0];
-            if (f)
-              task.run(async () => {
-                if (f.size > 102400) throw new Error("Maximum 100 KB.");
-                setText(await f.text());
-                setValidation(null);
-              });
-          }}
-        />
-      </label>
-      <label>
-        Configuration Markdown
-        <textarea
-          className="md-editor"
-          value={text}
-          disabled={!!proposal}
-          onChange={(e) => {
-            setText(e.target.value);
-            setValidation(null);
-          }}
-          maxLength={102400}
-        />
-      </label>
-      <div className="feature-buttons">
-        <button
-          disabled={task.busy || !!proposal || !text}
-          onClick={() =>
-            task.run(async () =>
-              setValidation(
-                await call("/api/company-config/validate", session, "POST", {
-                  markdown: text,
-                }),
-              ),
-            )
-          }
-        >
-          Validate
-        </button>
-        <button
-          disabled={task.busy || !!proposal || !text}
-          onClick={() =>
-            task.run(async () =>
-              setProposal(
-                await call("/api/company-config/preview", session, "POST", {
-                  markdown: text,
-                }),
-              ),
-            )
-          }
-        >
-          Review changes
-        </button>
-      </div>
-      {validation && (
-        <p>Valid configuration. {validation.warnings.join(" ")}</p>
-      )}
-      <Confirm
-        proposal={proposal}
-        task={task}
-        cancel={cancel}
-        apply={async () => {
-          setResult(
-            await call("/api/company-config/apply", session, "POST", {
-              confirmation_id: proposal.confirmation_id,
-            }),
-          );
-          setProposal(null);
-          await load();
-          await onApplied();
-        }}
-      >
-        <p>
-          Company: {proposal?.company_name}. Owner:{" "}
-          {proposal?.owner_invitation?.email}
-        </p>
-        <pre>{JSON.stringify(proposal?.diff, null, 2)}</pre>
-      </Confirm>
-      {result && (
-        <p>
-          Configuration applied.{" "}
-          {result.invitations
-            ?.map((i) =>
-              i.invite_link ? (
-                <a key={i.email} href={i.invite_link}>
-                  Copy invitation for {i.email}
-                </a>
-              ) : (
-                i.email
-              ),
-            )
-            .map((x, i) => (
-              <React.Fragment key={i}>{x} </React.Fragment>
-            ))}
-        </p>
-      )}
-      <h3>Version history</h3>
-      {versions.map((v) => (
-        <div className="feature-buttons" key={v.version}>
-          <span>Version {v.version}</span>
-          <button
-            disabled={task.busy || !!proposal}
-            onClick={() => setText(v.markdown)}
-          >
-            Open
-          </button>
-          <button
-            disabled={task.busy || !!proposal}
-            onClick={() =>
-              task.run(async () =>
-                setProposal(
-                  await call(
-                    "/api/company-config/rollback/" + v.version + "/preview",
-                    session,
-                    "POST",
-                    {},
+      {saved ? (
+        <p role="status">Settings saved. Version {saved.version}.</p>
+      ) : (
+        <>
+          <div className="settings-file-tools">
+            <a href="/api/company-config/template">Download example file</a>
+            {version !== null && (
+              <button
+                disabled={task.busy}
+                onClick={() => downloadSettings(text)}
+              >
+                Download file
+              </button>
+            )}
+          </div>
+          <label className="settings-upload">
+            Upload .md file
+            <input
+              type="file"
+              accept=".md,text/markdown"
+              disabled={task.busy || !!proposal}
+              onChange={(e) => {
+                const file = e.target.files[0];
+                if (file)
+                  task.run(async () => {
+                    if (file.size > 102400)
+                      throw new Error("Choose a file smaller than 100 KB.");
+                    if (!file.name.toLowerCase().endsWith(".md"))
+                      throw new Error("Choose a Markdown file ending in .md.");
+                    setText(await file.text());
+                    setFilename(file.name);
+                  });
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <p className="settings-file-name">
+            {version !== null
+              ? "Based on saved settings · Version " + version
+              : "New settings"}{" "}
+            · {filename}
+          </p>
+          <label>
+            Settings file
+            <textarea
+              className="md-editor"
+              aria-label="Settings file"
+              value={text}
+              disabled={task.busy || !!proposal}
+              maxLength={102400}
+              onChange={(e) => setText(e.target.value)}
+              spellCheck={false}
+            />
+          </label>
+          {!proposal && (
+            <button
+              className="settings-primary"
+              disabled={task.busy || !text.trim()}
+              onClick={() =>
+                task.run(async () =>
+                  setProposal(
+                    await call("/api/company-config/preview", session, "POST", {
+                      markdown: text,
+                    }),
                   ),
-                ),
-              )
-            }
-          >
-            Review rollback
-          </button>
-        </div>
-      ))}
+                )
+              }
+            >
+              Save settings
+            </button>
+          )}
+          <SettingsSave
+            proposal={proposal}
+            task={task}
+            onSave={save}
+            onEdit={edit}
+          />
+        </>
+      )}
     </section>
   );
 }
+export function CompanyHistory({ session, onApplied }) {
+  const task = useTask(),
+    [versions, setVersions] = useState([]),
+    [opened, setOpened] = useState(null),
+    [proposal, setProposal] = useState(null),
+    [saved, setSaved] = useState(null);
+  useEffect(() => {
+    task.run(async () =>
+      setVersions(await call("/api/company-config/versions", session)),
+    );
+  }, []);
+  return (
+    <section className="feature-panel settings-history">
+      <h2>Past settings</h2>
+      <p>
+        See saved files here. Your current settings only change if you choose an
+        older file and save it.
+      </p>
+      <Notice task={task} />
+      {saved ? (
+        <p role="status">Settings saved. Version {saved.version}.</p>
+      ) : (
+        <>
+          {!versions.length && !task.busy && (
+            <p>No settings have been saved yet.</p>
+          )}
+          {versions.map((v, i) => (
+            <article className="settings-version" key={v.version}>
+              <header>
+                <div>
+                  <strong>
+                    Version {v.version}
+                    {i === 0 ? " · Current" : ""}
+                  </strong>
+                  <p>
+                    {v.created
+                      ? new Date(v.created * 1000).toLocaleString()
+                      : "Saved settings"}
+                  </p>
+                </div>
+                <button
+                  disabled={task.busy || !!proposal}
+                  onClick={() =>
+                    setOpened(opened === v.version ? null : v.version)
+                  }
+                >
+                  {opened === v.version ? "Hide file" : "View file"}
+                </button>
+                <button
+                  disabled={task.busy}
+                  onClick={() =>
+                    downloadSettings(
+                      v.markdown,
+                      "onboarding-settings-v" + v.version + ".md",
+                    )
+                  }
+                >
+                  Download file
+                </button>
+                {i !== 0 && (
+                  <button
+                    disabled={task.busy || !!proposal}
+                    onClick={() =>
+                      task.run(async () =>
+                        setProposal(
+                          await call(
+                            "/api/company-config/rollback/" +
+                              v.version +
+                              "/preview",
+                            session,
+                            "POST",
+                            {},
+                          ),
+                        ),
+                      )
+                    }
+                  >
+                    Use these settings
+                  </button>
+                )}
+              </header>
+              {opened === v.version && (
+                <pre className="settings-file-preview">{v.markdown}</pre>
+              )}
+            </article>
+          ))}
+          <SettingsSave
+            proposal={proposal}
+            task={task}
+            past
+            onEdit={async () => {
+              await call(
+                "/api/feature-actions/" + proposal.confirmation_id,
+                session,
+                "DELETE",
+              );
+              setProposal(null);
+            }}
+            onSave={async () => {
+              const result = await call(
+                "/api/company-config/apply",
+                session,
+                "POST",
+                { confirmation_id: proposal.confirmation_id },
+              );
+              setSaved(result);
+              setProposal(null);
+              await onApplied?.(result);
+            }}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
 export function GoogleAccount({ session }) {
   const task = useTask(),
     [proposal, setProposal] = useState(null);
@@ -847,48 +996,59 @@ export function InviteLogin({ token }) {
     );
   }, [retry]);
   return (
-    <LoginLayout><section className="login-card invitation-card">
-      <span className="login-kicker">YOU’RE INVITED</span><h1>Your next chapter starts here.</h1>
-      <Notice task={task} />
-      {claim ? (
-        <>
-          <p>
-            Join {claim.company} as {readable(claim.role)}.
-          </p>
-          <GoogleButton disabled={task.busy}/><div className="login-divider"><span>or set a password</span></div>
-          <form className="login-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              const password = new FormData(e.currentTarget).get("password");
-              task.run(async () => {
-                await call("/api/auth/invites/password", claim, "POST", {
-                  password,
+    <LoginLayout>
+      <section className="login-card invitation-card">
+        <span className="login-kicker">YOU’RE INVITED</span>
+        <h1>Your next chapter starts here.</h1>
+        <Notice task={task} />
+        {claim ? (
+          <>
+            <p>
+              Join {claim.company} as {readable(claim.role)}.
+            </p>
+            <GoogleButton disabled={task.busy} />
+            <div className="login-divider">
+              <span>or set a password</span>
+            </div>
+            <form
+              className="login-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const password = new FormData(e.currentTarget).get("password");
+                task.run(async () => {
+                  await call("/api/auth/invites/password", claim, "POST", {
+                    password,
+                  });
+                  window.location.assign("/");
                 });
-                window.location.assign("/");
-              });
-            }}
-          >
-            <label>
-              Or choose a password
-              <input
-                name="password"
-                type="password"
-                required
-                minLength={8}
-                maxLength={256}
-                autoComplete="new-password"
-              />
-            </label>
-            <button className="login-submit" disabled={task.busy}>Activate account</button>
-          </form>
-        </>
-      ) : (
-        !task.busy && (
-          <button onClick={() => setRetry(retry + 1)}>Retry invitation</button>
-        )
-      )}
-      <a href="/">Back to sign in</a>
-    </section></LoginLayout>
+              }}
+            >
+              <label>
+                Or choose a password
+                <input
+                  name="password"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={256}
+                  autoComplete="new-password"
+                />
+              </label>
+              <button className="login-submit" disabled={task.busy}>
+                Activate account
+              </button>
+            </form>
+          </>
+        ) : (
+          !task.busy && (
+            <button onClick={() => setRetry(retry + 1)}>
+              Retry invitation
+            </button>
+          )
+        )}
+        <a href="/">Back to sign in</a>
+      </section>
+    </LoginLayout>
   );
 }
 export function PendingOnboarding({ session, features, refresh, logout }) {

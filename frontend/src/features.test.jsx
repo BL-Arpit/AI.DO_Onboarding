@@ -163,14 +163,14 @@ describe("offer workspace", () => {
       },
     });
     render(<CompanyConfig session={session} onApplied={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Configuration Markdown"), {
+    fireEvent.change(screen.getByLabelText("Settings file"), {
       target: { value: "# Company" },
     });
     await waitFor(() =>
-      expect(screen.getByText("Review changes").disabled).toBe(false),
+      expect(screen.getByText("Save settings").disabled).toBe(false),
     );
-    fireEvent.click(screen.getByText("Review changes"));
-    await screen.findByText("Review before confirming");
+    fireEvent.click(screen.getByText("Save settings"));
+    await screen.findByText("Save these settings?");
     expect(document.querySelector("script")).toBeNull();
     expect(screen.getByText(/alert\(1\)/)).toBeTruthy();
     expect(
