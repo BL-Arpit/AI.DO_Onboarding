@@ -40,6 +40,8 @@ def create_app():
             yield
             return
         initialize()
+        from app.repositories.feature_schema import initialize as initialize_features
+        initialize_features()
         from app.services.context_index import initialize as initialize_context_index
 
         initialize_context_index()
@@ -120,6 +122,39 @@ def create_app():
         identity.router,
     ):
         app.include_router(router)
+
+    from app.core.features import flags, employment_enabled
+    if flags()['FEATURE_OFFER_LETTER']:
+        from app.api.offers import router as offers_router
+        app.include_router(offers_router)
+    if flags()['FEATURE_SHEET_VIEWER']:
+        from app.api.sheets import router as sheets_router
+        app.include_router(sheets_router)
+        @app.get('/sheets/{identifier}',include_in_schema=False)
+        def sheet_page(identifier:str,user=Depends(current_user)):
+            from app.services.sheets import read
+            read(user,identifier)
+            built=ROOT/'app/static/react/index.html'
+            return FileResponse(built) if built.is_file() else HTMLResponse('frontend not built',status_code=503)
+    if flags()['FEATURE_GOOGLE_LOGIN']:
+        from app.api.google_login import router as google_router
+        app.include_router(google_router)
+        @app.get('/login',include_in_schema=False)
+        def invited_login():
+            built=ROOT/'app/static/react/index.html'
+            return FileResponse(built) if built.is_file() else HTMLResponse('frontend not built',status_code=503)
+    if flags()["FEATURE_COMPANY_CONFIG_MD"]:
+        from app.api.company_config import router as company_config_router
+        app.include_router(company_config_router)
+    if employment_enabled():
+        from app.api.employment import router as employment_router
+        app.include_router(employment_router)
+    if any(flags().values()):
+        from app.api.feature_actions import router as feature_actions_router
+        app.include_router(feature_actions_router)
+        @app.get("/api/features", include_in_schema=False)
+        def feature_flags():
+            return flags()
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):

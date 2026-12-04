@@ -1,4 +1,10 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
+const FeaturePanels = lazy(() => import("./FeaturePanels").then(m => ({default: m.Offers})));
+const ConfigPanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.CompanyConfig})));
+const GooglePanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.GoogleAccount})));
+const InvitePanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.InviteLogin})));
+const PendingPanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.PendingOnboarding})));
+const SheetViewer = lazy(() => import("./SheetViewer"));
 import { createRoot } from "react-dom/client";
 import {
   ArrowUp,
@@ -25,6 +31,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import "./style.css";
+import "./features.css";
 
 const TYPES = {
   PAN_CARD: "PAN card",
@@ -99,13 +106,14 @@ async function request(path, { method = "GET", body, csrf, signal } = {}) {
   }
   return data;
 }
-function App() {
+function App({features = {}}) {
+  const [featureView, setFeatureView] = useState(null), [sheetId, setSheetId] = useState(null);
   const [session, setSession] = useState(null),
     [loading, setLoading] = useState(true),
     [thread, setThread] = useState(null);
   const [fields, setFields] = useState([]),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(""),
+    [error, setError] = useState(features.FEATURE_GOOGLE_LOGIN && new URLSearchParams(location.search).has("error") ? "Google sign-in could not be completed. Use the invited Google account or try your password." : ""),
     [prompt, setPrompt] = useState("");
   const [menu, setMenu] = useState(false),
     [agent, setAgent] = useState(false);
@@ -147,7 +155,7 @@ function App() {
   }, []);
   async function start(details) {
     setSession(details);
-    if (details.user.must_change) return;
+    if (details.user.must_change || details.user.restricted || (features.FEATURE_SHEET_VIEWER && location.pathname.startsWith("/sheets/"))) return;
     const opt = { csrf: details.csrf_token };
     const [list, config, progress] = await Promise.all([
       request("/api/conversations", opt),
@@ -200,6 +208,7 @@ function App() {
   function reveal(current) {
     setThread(current);
     setFresh(current.messages.length - 1);
+    if(features.FEATURE_SHEET_VIEWER){const sheet=current.messages?.at(-1)?.data?.sheet;if(sheet?.id)setSheetId(sheet.id);}
   }
   async function send(text, extra = {}) {
     if (!thread || !text.trim() || lock.current) return;
@@ -385,6 +394,8 @@ function App() {
     );
   if (!session || session.user.must_change)
     return (
+      <>
+      {features.FEATURE_GOOGLE_LOGIN && !session && <a className="google-entry" href="/api/auth/google/start">Continue with Google</a>}
       <Access
         change={Boolean(session)}
         error={error}
@@ -407,7 +418,13 @@ function App() {
           })
         }
       />
+      </>
     );
+  const refreshFeatureSession = async () => { const details=await api("/api/auth/session"); if(session?.user.restricted && !details.user.restricted)await start(details); else setSession(details); };
+  const featureLogout = async () => { await api("/api/auth/logout", {method:"POST"}); window.location.assign("/"); };
+  const fullSheet = features.FEATURE_SHEET_VIEWER && location.pathname.match(/^\/sheets\/([a-f0-9]+)$/);
+  if(fullSheet) return <Suspense fallback={<p>Loading spreadsheet…</p>}><SheetViewer id={fullSheet[1]} session={session} full /></Suspense>;
+  if(session.user.restricted) return <Suspense fallback={<p>Loading onboarding…</p>}><PendingPanel session={session} features={features} refresh={refreshFeatureSession} logout={featureLogout}/></Suspense>;
   const suggestions =
     role === "super_admin"
       ? (session.user.tenant_id === "default" ? ["Register my company"] : (!setupState.owner_assigned ? ["Invite an owner"] : ["Show company details", "Show company accounts"]))
@@ -418,7 +435,7 @@ function App() {
           : ["Add an employee", "Show submissions", "Find an employee"];
   const messages = thread?.messages || [];
   return (
-    <div className="app">
+    <div className={"app" + (sheetId ? " feature-split" : "")}>
       <button
         className="logout-button"
         disabled={busy}
@@ -481,7 +498,8 @@ function App() {
               t.scrollHeight - t.scrollTop - t.clientHeight < 140;
           }}
         >
-          {!messages.length && !pending ? (
+          {featureView && <><div className="feature-toolbar"><button onClick={()=>setFeatureView(null)}>← Back to chat</button></div><Suspense fallback={<p>Loading…</p>}>{featureView==="offers"?<FeaturePanels session={session} onSessionChange={refreshFeatureSession}/>:featureView==="config"?<ConfigPanel session={session} onApplied={async()=>start(await api("/api/auth/session"))}/>:<GooglePanel session={session}/>}</Suspense></>}
+          {!featureView && (!messages.length && !pending ? (
             <div className="welcome">
               <Mark large />
               <p className="eyebrow">YOUR ONBOARDING WORKSPACE</p>
@@ -576,7 +594,7 @@ function App() {
                 </>
               )}
             </div>
-          )}
+          ))}
         </div>
         <footer className="composer-region">
           {requestForm && (
@@ -687,7 +705,12 @@ function App() {
               </button>
               {menu && (
                 <div className="action-menu">
-                  {actions.map(([label, Icon, action]) => (
+                  {[...actions,
+                    ...(features.FEATURE_OFFER_LETTER ? [["Offer letters", FileText, () => setFeatureView("offers")]] : []),
+                    ...(features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? [["Company Markdown", Settings2, () => setFeatureView("config")]] : []),
+                    ...(features.FEATURE_GOOGLE_LOGIN ? [["Sign-in options", ShieldCheck, () => setFeatureView("google")]] : []),
+                    ...(features.FEATURE_SHEET_VIEWER && !employee ? [["Open spreadsheet", FileText, () => perform(async()=>{const sheet=await api("/api/sheets",{method:"POST",body:{source:role==="super_admin"?"accounts":"employees"}});setSheetId(sheet.id);})]] : []),
+                  ].map(([label, Icon, action]) => (
                     <button
                       key={label}
                       type="button"
@@ -752,6 +775,7 @@ function App() {
           />
         </footer>
       </section>
+      {sheetId && <aside className="sheet-pane"><Suspense fallback={<p>Loading spreadsheet…</p>}><SheetViewer id={sheetId} session={session} close={()=>setSheetId(null)}/></Suspense></aside>}
     </div>
   );
 }
@@ -1279,10 +1303,11 @@ function Delivery({ invitations = [] }) {
       </span>
       <span>
         <strong>{i.email}</strong>
+        {i.invite_link && <a href={i.invite_link} onClick={e=>e.preventDefault()}><button type="button" onClick={()=>navigator.clipboard.writeText(i.invite_link).catch(()=>window.prompt("Copy invitation link",i.invite_link))}>Copy invitation link</button></a>}
         <small>
           {i.email_accepted
             ? "Accepted by Gmail"
-            : "Delivery failed — check email setup"}
+            : i.invite_link ? "Email unavailable — share this one-time link securely" : "Delivery failed — check email setup"}
         </small>
       </span>
     </div>
@@ -1857,4 +1882,12 @@ function DocumentPreview({ doc, onClose }) {
     </section>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
+function Entry(){
+ const [features,setFeatures]=useState(null);
+ const [invite]=useState(()=>new URLSearchParams(location.search).get("invite"));
+ useEffect(()=>{fetch("/api/features",{credentials:"same-origin"}).then(r=>r.ok?r.json():{}).then(setFeatures).catch(()=>setFeatures({}));},[]);
+ if(features===null)return <p role="status">Loading workspace…</p>;
+ if(features.FEATURE_GOOGLE_LOGIN&&invite)return <Suspense fallback={<p>Opening invitation…</p>}><InvitePanel token={invite}/></Suspense>;
+ return <App features={features}/>;
+}
+createRoot(document.getElementById("root")).render(<Entry />);

@@ -1,0 +1,16 @@
+{
+  "commit": "37172ed1b376e13d7e7890d8e3b2c24b0b385683",
+  "baseline_passed": 190,
+  "final_passed": 306,
+  "baseline_failed": 25,
+  "final_failed": 25,
+  "regressions": [],
+  "new_failures": [],
+  "frontend_tests_passed": 5,
+  "frontend_build": "passed",
+  "flags_off_openapi": "unchanged",
+  "root_and_built_assets": "HTTP 200",
+  "docker": "unavailable",
+  "live_google_gmail_postgres": "not verified",
+  "umang": "unfinished and disabled"
+}

@@ -396,6 +396,12 @@ def _change(turn, user, state):
 
 
 def _invitations(result):
+    from app.core.features import enabled
+    if enabled('FEATURE_GOOGLE_LOGIN'):
+        invitations = result['invitations']
+        fallback = any(item.get('invite_link') for item in invitations)
+        reply = 'Copy the invitation link below; it is shown only in this response and expires in 72 hours.' if fallback else 'The invitation has been sent.'
+        return reply, {'type':'invitations','invitations':invitations}
     invitations = result["invitations"]
     sent = sum(item["email_accepted"] for item in invitations)
     failed = len(invitations) - sent

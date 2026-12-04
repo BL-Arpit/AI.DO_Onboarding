@@ -30,3 +30,11 @@ One root `.env` configures the entire server. There is no `vendor/advo/.env`. Va
 `config/models.production.toml` initially selects OpenAI. Set a model ID that your account supports. Production startup validates keys/models are configured, but does not perform a billable test request or certify provider availability. API docs do not expose these values.
 
 Use `python scripts/init_env.py --email you@example.com --production` for the production template, then set the real host, provider/model and credentials. The script refuses to overwrite `.env`; keep secrets in your deployment secret store or a private file with appropriate OS permissions. Never use the sample host as a real configuration.
+
+## Optional onboarding-v2 switches
+
+All default false in code: FEATURE_COMPANY_CONFIG_MD, FEATURE_GOOGLE_LOGIN, FEATURE_SHEET_VIEWER, FEATURE_OFFER_LETTER, FEATURE_UMANG_RND. Enable deliberately in a test environment first. Employment restrictions activate only with Google login or offer letters. Flag-off API schemas and legacy invitations remain unchanged.
+
+Google login uses GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI. The redirect must equal HTTPS APP_URL plus `/api/auth/google/callback`. These are separate from GMAIL_CLIENT_ID/GMAIL_CLIENT_SECRET/GMAIL_REFRESH_TOKEN, which continue to send invitation email. Google sign-in needs openid/email/profile, not Gmail sending scope; no Google refresh token is required for sign-in.
+
+Invitations expire after 72 hours; server confirmation previews after 10 minutes; invitation browser claims after 15 minutes; OAuth state after 10 minutes. Invitation creation is capped at 20 per inviter/hour and 3 per target/hour. OAuth start is capped at 10 per IP/minute. Final Google authentication uses the existing HMAC IP/account attempt store with the existing ten-attempt/minute policy.

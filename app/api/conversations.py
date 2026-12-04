@@ -62,7 +62,19 @@ def _run_action(user_id, thread_id, text, action):
             if exc.status_code not in {400, 404, 409, 413, 415, 422, 429} or not isinstance(exc.detail, str):
                 raise
             reply, data = exc.detail, None
-        result=_storage(conversations.finish, thread, text, reply, data, state)
+        from app.core.features import enabled
+        if enabled('FEATURE_SHEET_VIEWER') and data is not None:
+            from app.services.sheets import for_chat
+            from app.core.context import actor_context
+            sheet=for_chat(actor_context.get(),data)
+            if sheet:data={**data,'sheet':sheet}
+        stored_data = deepcopy(data) if enabled('FEATURE_GOOGLE_LOGIN') else data
+        if enabled('FEATURE_GOOGLE_LOGIN') and isinstance(stored_data,dict):
+            for invitation in stored_data.get('invitations',[]):
+                invitation.pop('invite_link',None)
+        result=_storage(conversations.finish, thread, text, reply, stored_data, state)
+        if enabled('FEATURE_GOOGLE_LOGIN') and data is not None and result.get('messages'):
+            result['messages'][-1]['data']=data
         # This runs after the business transaction has committed; failure cannot undo it.
         from app.services.context_index import drain
         from app.services.tenant_metadata import tenant_context

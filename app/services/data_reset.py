@@ -15,6 +15,17 @@ from app.schemas.employee import EmployeeInput
 log = logging.getLogger(__name__)
 # Exact application tables only. The reset ledger is deliberately excluded.
 TABLES = (
+    "offer_upload_staging",
+    "offer_files",
+    "offer_letters",
+    "sheet_artifacts",
+    "invitation_claims",
+    "user_invitations",
+    "user_identities",
+    "oauth_login_states",
+    "feature_invite_attempts",
+    "company_config_md_versions",
+    "feature_confirmations",
     "search_index_outbox",
     "employee_requests",
     "document_uploads",

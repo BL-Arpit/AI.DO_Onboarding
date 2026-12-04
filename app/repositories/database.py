@@ -149,6 +149,10 @@ def record(row):
         return None
     result = dict(row)
     result.pop("position", None)
+    from app.core.features import employment_enabled
+    if not employment_enabled():
+        for key in ("employment_status", "status_reason", "status_changed_at", "status_changed_by"):
+            result.pop(key, None)
     for key in ("fields", "verification", "classification", "extraction", "metadata"):
         if key in result:
             result[key] = json.loads(result[key])

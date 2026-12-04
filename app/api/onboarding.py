@@ -87,7 +87,7 @@ def own(db, user):
     return employees.get_employee(db, row["id"])
 
 
-def invite_config():
+def _gmail_config():
     sender = os.getenv("INVITE_FROM", "").strip()
     credentials = {
         field: os.getenv("GMAIL_" + field.upper(), "").strip()
@@ -117,6 +117,13 @@ def invite_config():
     except (httpx.RequestError, ValueError):
         logger.warning("Gmail token endpoint unavailable or returned invalid data")
     raise HTTPException(503, "Gmail authorization failed. Check the server's OAuth credentials.")
+
+
+def invite_config():
+    from app.core.features import enabled
+    if enabled('FEATURE_GOOGLE_LOGIN'):
+        return None
+    return _gmail_config()
 
 
 def send_invite(config, address, password):
@@ -160,6 +167,11 @@ def send_invite(config, address, password):
 
 
 def create_account(db, name, email, role, password, tenant_id="default"):
+    from app.core.features import enabled
+    if enabled('FEATURE_GOOGLE_LOGIN'):
+        from app.services.invitations import actor
+        from app.security.policy import authorize_invitation
+        authorize_invitation(actor(db),role,tenant_id)
     if role == "owner" and db.execute(
         "SELECT 1 FROM users WHERE tenant_id=? AND role='owner'", (tenant_id,)
     ).fetchone():
@@ -171,6 +183,21 @@ def create_account(db, name, email, role, password, tenant_id="default"):
         "INSERT INTO users(id,email,name,role,password,must_change,temp_expires,tenant_id) VALUES(?,?,?,?,?,1,?,?)",
         (uid, email, name, role, hasher.hash(password), time.time() + 86400, tenant_id),
     )
+    if enabled('FEATURE_GOOGLE_LOGIN'):
+        db.execute("UPDATE users SET invitation_status='invited',password_set=0,must_change=0,temp_expires=NULL WHERE id=?",(uid,))
+        from app.services.invitations import issue
+        from app.core.context import pending_invite_links
+        staged = pending_invite_links.get()
+        if staged is None:
+            raise HTTPException(403,'An authenticated invitation request is required.')
+        inviter = actor(db)
+        account = dict(db.execute('SELECT * FROM users WHERE id=?',(uid,)).fetchone())
+        link = issue(db,inviter,account)
+        company = db.execute('SELECT name FROM tenants WHERE id=?',(tenant_id,)).fetchone()['name']
+        staged[uid] = (link,company,inviter['name'],role)
+    from app.services.employment import pending
+    if role == "employee":
+        pending(db,"users",uid)
     from app.services.context_index import enqueue
     enqueue(db,'account',uid,tenant_id)
     return uid
@@ -181,10 +208,17 @@ def register(db, person, user):
     uid = create_account(db, person.name, person.email, "employee", password, user.get("tenant_id","default"))
     record = employees.create_employee(db, person.model_dump(), user)
     db.execute("UPDATE employees SET user_id=? WHERE id=?", (uid, record["id"]))
+    from app.core.features import employment_enabled
+    if employment_enabled():
+        db.execute("UPDATE users SET status_changed_by=? WHERE id=?", (user["id"],uid))
     return record["id"], person.email, password
 
 
 def deliver(config, invited):
+    from app.core.features import enabled
+    if enabled('FEATURE_GOOGLE_LOGIN'):
+        from app.services.invitations import deliver as deliver_links
+        return deliver_links(invited)
     return [
         {"id": eid, "email": email, "email_accepted": send_invite(config, email, password)}
         for eid, email, password in invited
@@ -207,7 +241,8 @@ def appoint(body: Admin, user=Depends(write_access)):
                 raise HTTPException(409, "This email belongs to a different role in your company. Ask your company super admin to review the account.")
             if existing["disabled"]:
                 raise HTTPException(409, "This HR account is disabled. Restore it through Manage HR accounts.")
-            if not existing["must_change"]:
+            from app.core.features import enabled
+            if not existing["must_change"] and not (enabled('FEATURE_GOOGLE_LOGIN') and existing['invitation_status']=='invited'):
                 return {"invitations": [], "already_active": True}
             db.execute(
                 "UPDATE users SET name=?,password=?,temp_expires=? WHERE id=?",
@@ -227,9 +262,13 @@ def list_admins(q: str = "", user=Depends(current_user)):
     query = " ".join(q.casefold().split())
     if len(query) > 254:
         raise HTTPException(422, "Search must be at most 254 characters.")
+    from app.core.features import enabled
+    columns="id,name,email,must_change,disabled,temp_expires"
+    if enabled("FEATURE_GOOGLE_LOGIN"):
+        columns+=",invitation_status"
     with connection() as db:
         rows = db.execute(
-            "SELECT id,name,email,must_change,disabled,temp_expires FROM users "
+            "SELECT "+columns+" FROM users " +
             "WHERE role='hr_admin' AND tenant_id=? ORDER BY name,email", (user.get("tenant_id","default"),)
         ).fetchall()
     result = []
@@ -241,6 +280,9 @@ def list_admins(q: str = "", user=Depends(current_user)):
             and row["temp_expires"] < time.time() else
             "password_change_required" if row["must_change"] else "active"
         )
+        from app.core.features import enabled
+        if enabled("FEATURE_GOOGLE_LOGIN") and row["invitation_status"]=="invited" and not row["disabled"]:
+            status="invited"
         result.append({"id": row["id"], "name": row["name"], "email": row["email"], "status": status})
     return {"admins": result}
 
@@ -292,7 +334,8 @@ def resend(eid: str, user=Depends(write_access)):
         db.execute("BEGIN IMMEDIATE")
         person = employees.get_employee(db, eid)
         account = db.execute("SELECT * FROM users WHERE id=?", (person["user_id"],)).fetchone()
-        if account and not account["must_change"]:
+        from app.core.features import enabled
+        if account and not account["must_change"] and not (enabled('FEATURE_GOOGLE_LOGIN') and account['invitation_status']=='invited'):
             raise HTTPException(409, "The employee has already activated this account.")
         if account:
             db.execute(
@@ -564,6 +607,10 @@ def decision(eid: str, action: str, body: VersionInput, user=Depends(write_acces
         if person["version"] != body.version:
             raise HTTPException(409, "The record changed. Refresh and retry.")
         if action == "offboard":
+            from app.core.features import employment_enabled
+            if employment_enabled():
+                from app.services.employment import transition
+                transition(db,user,eid,"inactive","offboarded",person["version"])
             db.execute("UPDATE users SET disabled=1 WHERE id=? AND role='employee'", (person["user_id"],))
             db.execute("DELETE FROM auth_sessions WHERE user_id=?", (person["user_id"],))
             db.execute("UPDATE employees SET deleted_at=?,status='offboarded',version=version+1 WHERE id=?", (time.time(), eid))

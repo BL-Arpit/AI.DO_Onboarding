@@ -109,7 +109,14 @@ async def current_user(request: Request, token: str | None = Depends(cookie)):
         )
     from app.services.tenant_metadata import tenant_context
     tenant_context.set(row["tenant_id"])
-    return {k: row[k] for k in ("id", "name", "email", "role", "must_change", "tenant_id")}
+    from app.services.employment import session_fields
+    extra = session_fields(row, request.url.path, request.method)
+    user = {**{k: row[k] for k in ("id", "name", "email", "role", "must_change", "tenant_id")}, **extra}
+    from app.core.context import actor_context
+    actor_context.set(user)
+    from app.core.context import pending_invite_links
+    pending_invite_links.set({})
+    return user
 
 
 def write_access(
@@ -164,6 +171,13 @@ def authenticate(email, password, ip, response):
         valid = password_matches(password, row["password"] if row else DUMMY)
         if not row or not valid or row["disabled"] or (row["must_change"] and (row["temp_expires"] or 0) <= now):
             raise HTTPException(401, "Invalid email or password.")
+        from app.services.employment import check_login
+        check_login(row)
+        from app.core.features import enabled
+        if enabled('FEATURE_GOOGLE_LOGIN'):
+            from app.services.invitations import login_policy
+            if row['invitation_status']=='invited' or not row['password_set'] or not login_policy(db,row)['allow_password']:
+                raise HTTPException(401,'Invalid email or password.')
         if not row["password"].startswith("$argon2") or hasher.check_needs_rehash(row["password"]):
             db.execute(
                 "UPDATE users SET password=? WHERE id=?",

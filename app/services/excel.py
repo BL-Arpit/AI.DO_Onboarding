@@ -207,3 +207,36 @@ def export_excel(employees):
     workbook.save(output)
     workbook.close()
     return output.getvalue()
+
+
+def export_grid(columns, rows, format):
+    """Export exactly the visible grid; never add hidden columns or formulas."""
+    import csv
+    def grid_text(value):
+        return value if isinstance(value,str) else cell_text(value)
+    if format == 'csv':
+        output = io.StringIO(newline='')
+        writer = csv.writer(output)
+        def literal(value):
+            text = ILLEGAL_CHARACTERS_RE.sub('', grid_text(value))
+            return "'" + text if text and (text[0] in '=+-@\t\r' or text.lstrip().startswith(('=','+','-','@'))) else text
+        writer.writerow([literal(c['label']) for c in columns])
+        for row in rows:
+            writer.writerow([literal(row[c['key']]) for c in columns])
+        return ('\ufeff'+output.getvalue()).encode('utf-8')
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = 'Onboarding'
+    sheet.append([ILLEGAL_CHARACTERS_RE.sub('',grid_text(c['label'])) for c in columns])
+    for row in rows:
+        sheet.append([ILLEGAL_CHARACTERS_RE.sub('',grid_text(row[c['key']])) for c in columns])
+    for row in sheet:
+        for cell in row:
+            cell.data_type='s'
+            cell.number_format='@'
+    sheet.freeze_panes='A2'
+    sheet.auto_filter.ref=sheet.dimensions
+    output=io.BytesIO()
+    workbook.save(output)
+    workbook.close()
+    return output.getvalue()

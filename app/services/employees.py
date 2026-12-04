@@ -95,6 +95,8 @@ def create_employee(db, data, user):
             409,
             "An employee with that email already exists, including retained deleted records.",
         )
+    from app.services.employment import pending
+    pending(db,"employees",eid,user["id"])
     audit(db, eid, user["id"], "employee_added", "chat_or_api")
     return get_employee(db, eid)
 

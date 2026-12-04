@@ -44,3 +44,38 @@ def vector_filter(actor):
     if role == "employee":
         must.append({"key": "user_id", "match": {"value": actor["id"]}})
     return {"must": must}
+
+# Optional feature actions: never accept a role from a model, Markdown or URL.
+FEATURE_ACTIONS = {
+    'company_config.read': ('super_admin',),
+    'company_config.write': ('super_admin',),
+    'employment.manage': ('super_admin', 'owner', 'hr_admin'),
+    'sheets.create': ('super_admin', 'owner', 'hr_admin'),
+    'sheets.read': ('super_admin', 'owner', 'hr_admin'),
+    'sheets.download': ('super_admin', 'owner', 'hr_admin'),
+    'offer.generate': ('super_admin', 'owner', 'hr_admin'),
+    'offer.send': ('super_admin', 'owner', 'hr_admin'),
+    'offer.verify': ('super_admin', 'owner', 'hr_admin'),
+    'offer.read': ('super_admin', 'owner', 'hr_admin', 'employee'),
+    'offer.upload': ('super_admin', 'owner', 'hr_admin', 'employee'),
+    'identity.link': ('super_admin', 'owner', 'hr_admin', 'employee'),
+    'identity.unlink': ('super_admin', 'owner', 'hr_admin', 'employee'),
+}
+INVITE_ROLES = {'super_admin': ('owner',), 'owner': ('hr_admin',), 'hr_admin': ('employee',), 'employee': ()}
+
+
+def authorize_feature(actor, action, target=None):
+    if actor.get('must_change') or actor.get('role') not in FEATURE_ACTIONS.get(action, ()):
+        raise HTTPException(403, 'This feature action is unavailable for your role.')
+    if target is not None:
+        if target['tenant_id'] != actor['tenant_id']:
+            raise HTTPException(404, 'Resource unavailable.')
+        if actor['role'] == 'employee' and target.get('user_id') != actor['id']:
+            raise HTTPException(404, 'Resource unavailable.')
+
+
+def authorize_invitation(actor, role, tenant_id):
+    if actor.get('must_change') or role not in INVITE_ROLES.get(actor['role'], ()):
+        raise HTTPException(403, 'This invitation is unavailable for your role.')
+    if tenant_id != actor['tenant_id']:
+        raise HTTPException(404, 'Resource unavailable.')

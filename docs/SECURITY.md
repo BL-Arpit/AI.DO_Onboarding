@@ -1,3 +1,29 @@
+# Optional onboarding-v2 security
+
+All five feature flags default OFF. The original role policy and invitation hierarchy remain authoritative. New actions use FEATURE_ACTIONS and authorize_feature in app/security/policy.py; target tenant and employee ownership are rechecked server-side. A model, Markdown file, sheet cell, invitation URL or Google claim cannot grant a role.
+
+| Feature action | Super admin | Owner | HR | Employee |
+|---|---|---|---|---|
+| Read/write company Markdown | Yes | No | No | No |
+| Manage employee employment state | Yes | Yes | Yes | No |
+| Create/read/download employee sheet | No | Yes | Yes | No |
+| Generate/send/verify offer | Yes | Yes | Yes | No |
+| Read/upload signed offer | Yes | Yes | Yes | Own only |
+| Link/unlink own Google identity | Self | Self | Self | Self |
+
+Invitation creation is narrower than account editing: super admin → owner, owner → HR, HR → employee. Cross-tenant requests never obtain a record. Employees cannot see another employee's offer even within their tenant.
+
+Employment rules activate only with FEATURE_GOOGLE_LOGIN or FEATURE_OFFER_LETTER. Existing accounts backfill active; new employees are inactive/pending_verification. They may authenticate to upload their own onboarding documents, but other business endpoints return 403. The frontend must use the restricted workspace, not the normal chat. Staff roles are not made pending. Explicit deactivation revokes all sessions. The state service distinguishes employment state from the existing draft/submitted/onboarded document workflow.
+
+Every new state mutation uses the existing audit writer. New business changes require an actor-bound, tenant-bound, expiring single-use server proposal and a separate confirmation request. Cancellation and expired proposals cannot authorize writes. Audit details contain action codes, not file content or secrets.
+
+The legacy env-triggered reset remains in place. Its explicit table list is extended for new feature-owned records only. No login throttle, session lifetime or password migration behavior is removed.
+
+
+## Prior-release security notes (historical)
+
+The following notes are retained from the original release. Earlier single-tenant/week-1 descriptions are historical; the current code and matrices above describe tenant isolation and optional features.
+
 # Security design and scope
 
 ## Implemented controls
@@ -31,3 +57,18 @@ Serve only behind TLS. Keep the internal application port on loopback or a priva
 Protect `.env`; rotate APP_SECRET by restarting (existing CSRF tokens become invalid). Revoke existing sessions when rotating credentials. Run dependency/security scanning, platform-specific acceptance, restore testing and an independent security review before deployment. Never label passing functional tests as a penetration test.
 
 Primary middleware reference: https://www.starlette.io/middleware/
+
+### Google and invitation protections
+
+- No Google password collection. ID tokens are cryptographically checked by pinned google-auth/PyJWT against Google's fixed JWKS endpoint, including issuer, audience, expiry, issued-at, nonce, verified email and authorized party.
+- First invited sign-in requires the verified email to match the hash-bound invitation. Unknown accounts cannot self-register. Returning linked identities resolve by sub before any email lookup; sub mismatches fail closed. Super-admin Google email must match SUPER_ADMIN_EMAIL, and that database account must already exist.
+- Secure state cookie + server HMAC, nonce, PKCE, one-time state consumption and single-use invitation transactions defend against login CSRF, code/token replay and account takeover. User-supplied callback/provider URLs are never followed.
+- Invitation creation is part of account creation's SQL transaction; raw link material lives only in request context until delivery. Token hashes are persisted. Copyable fallback links are removed from persisted conversation data and returned only once.
+- Password invitation acceptance creates the same opaque, hashed session/CSRF as before, with no temporary password reset step. Google-only users can add a password through authenticated CSRF-protected account settings before unlinking. Unlink revokes sessions.
+- No provider token, OAuth code, invite link or unverified claim is logged. The middleware logs paths, not query strings. Email-link query strings may still be visible to email clients or upstream infrastructure; TLS, no-referrer, short lifetime and single-use limit that unavoidable bearer-link risk.
+
+### Spreadsheet artifacts
+
+Super admins can create account sheets only; owners and HR can create employee/account sheets through their existing directory permissions. Employees cannot open staff sheets. The role matrix's sheet row is therefore source-dependent (super-admin yes for accounts, no for employee roster). Every artifact binds a tenant and role scope and expires after 24 hours. Current soft-delete/account authorization is rechecked for every row on read and download, so an artifact cannot preserve access after a role or tenant change. Only declared visible columns leave the API; snapshot target IDs are internal. No document images, bank-document extraction fields or offer compensation are added to roster sheets.
+
+Artifact creation is an audited read-side projection, not a business mutation; asking to list data creates it without a second business confirmation. Downloads contain exactly the visible filtered/sorted data. CSV cells and headers with formula prefixes are escaped; XLSX cells are explicitly text-typed. No macros or hidden columns are generated. The legacy master export is unchanged.

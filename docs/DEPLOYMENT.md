@@ -104,3 +104,11 @@ Create or choose a PostgreSQL database. For Render Postgres, open its Info page,
 This build also recognizes POSTGRES_URL and POSTGRESQL_URL when DATABASE_URL is empty. It requires a real database to preserve accounts. Configure MongoDB and Qdrant using the earlier sections before testing conversations and vector search.
 
 The supplied logs show INSTALL_GGUF=0 and an empty model URL, so that deployment used deterministic replies with the CNN. To run the optional local language model, apply the model settings above and rebuild.
+
+## Optional Google sign-in (onboarding v2)
+
+Keep FEATURE_GOOGLE_LOGIN=false until the Google OAuth web client and HTTPS deployment are configured. In that client's authorized redirect URIs, add exactly `https://YOUR-HOST/api/auth/google/callback`. Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI to match APP_URL and redeploy. Keep Gmail sending credentials unchanged. No OAuth Playground redirect is used by the application login flow.
+
+There is no public registration. Invitations follow super-admin → owner → HR → employee. New invitations use a single-use link; when Gmail is unconfigured or delivery fails, the inviter gets a copyable link in that response only. It is not saved into chat history. Link tokens are stored only as SHA-256 hashes. Existing users retain password login; company login policy never locks out the env-provisioned super admin.
+
+Google OAuth state and invitation-claim cookies are HttpOnly, Secure and SameSite=Lax because Google's callback is a cross-site top-level navigation. The application session cookie remains SameSite=Strict. HTTPS is required for this feature, including local testing through a trusted HTTPS origin. State, nonce and PKCE are server-side, one-time and expiring. Returning linked users resolve by provider sub; a different sub cannot silently replace an existing link. Manual unlink requires an allowed password and disables email-only relinking until the user explicitly links from a password-authenticated session.

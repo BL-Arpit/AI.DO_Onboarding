@@ -85,13 +85,18 @@ def revision(row):
 
 
 def public_account(row):
-    return {
+    result = {
         **{
             k: row[k]
             for k in ("id", "name", "email", "role", "tenant_id", "disabled", "must_change")
         },
         "revision": revision(row),
     }
+
+    from app.core.features import enabled
+    if enabled('FEATURE_GOOGLE_LOGIN'):
+        result['invitation_status']=row['invitation_status']
+    return result
 
 
 def allowed(user, row):
@@ -195,6 +200,11 @@ def apply_changes(db, row, fields, actor):
                        verification='{}',version=version+1 WHERE id=?""",
                 (name, email, fields.get("phone", person["phone"]), status, deleted, eid),
             )
+    if "disabled" in fields and row["role"] == "employee" and eid:
+        from app.core.features import employment_enabled
+        if employment_enabled():
+            from app.services.employment import transition
+            transition(db,actor,eid,"inactive" if disabled else "active","offboarded" if disabled else None)
     if email != row["email"] or disabled:
         db.execute("DELETE FROM auth_sessions WHERE user_id=?", (row["id"],))
     audit(
@@ -247,7 +257,11 @@ def resend_account(uid: str, body: AccountRevision, user=Depends(write_access)):
         allowed(user, row)
         if revision(row) != body.revision:
             raise HTTPException(409, "Account changed. Review its latest email before resending.")
-        if row["disabled"] or not row["must_change"]:
+        from app.core.features import enabled
+        if enabled('FEATURE_GOOGLE_LOGIN'):
+            from app.security.policy import authorize_invitation
+            authorize_invitation(user,row['role'],row['tenant_id'])
+        if row["disabled"] or (not row["must_change"] and not (enabled('FEATURE_GOOGLE_LOGIN') and row['invitation_status']=='invited')):
             raise HTTPException(
                 409, "Only an enabled, unactivated account can receive a temporary invitation."
             )

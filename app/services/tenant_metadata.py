@@ -3,6 +3,7 @@
 import json
 import secrets
 import time
+from contextlib import nullcontext
 from contextvars import ContextVar
 
 from fastapi import HTTPException
@@ -122,14 +123,16 @@ def create_tenant(db, name, schema, actor):
     return tid
 
 
-def update_schema(tid, schema, expected_version, actor, rename_fields=None):
+def update_schema(tid, schema, expected_version, actor, rename_fields=None, *, db=None):
     config = schema.model_dump()
     if config["government_minimum"] > len(config["government_types"]) or config[
         "bank_minimum"
     ] > len(config["bank_types"]):
         raise HTTPException(422, "Document minimum exceeds available types.")
-    with connection() as db:
-        db.execute("BEGIN IMMEDIATE")
+    external_db = db is not None
+    with (nullcontext(db) if external_db else connection()) as db:
+        if not external_db:
+            db.execute("BEGIN IMMEDIATE")
         old = db.execute("SELECT config,version FROM tenants WHERE id=?", (tid,)).fetchone()
         if not old:
             raise HTTPException(404, "Organization unavailable.")
@@ -235,6 +238,9 @@ def update_schema(tid, schema, expected_version, actor, rename_fields=None):
             "INSERT INTO tenant_schema_versions(tenant_id,version,config,actor,created) VALUES(?,?,?,?,?)",
             (tid, version, json.dumps(config), actor, time.time()),
         )
+        if external_db:
+            row = db.execute("SELECT name,version,config FROM tenants WHERE id=?", (tid,)).fetchone()
+            return {"name": row["name"], "version": row["version"], **json.loads(row["config"])}
     return configuration(tid)
 
 

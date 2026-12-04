@@ -1,0 +1,6 @@
+21	E402	[ ] module-import-not-at-top-of-file
+ 4	I001	[*] unsorted-imports
+ 1	E731	[ ] lambda-assignment
+ 1	E701	[ ] multiple-statements-on-one-line-colon
+Found 27 errors.
+[*] 4 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).
