@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import "./features.css";
+import { GoogleButton, LoginLayout } from "./AuthScreen";
 
 const labels = {
   PAN_CARD: "PAN card",
@@ -846,18 +847,16 @@ export function InviteLogin({ token }) {
     );
   }, [retry]);
   return (
-    <main className="invite-page feature-panel">
-      <h1>Welcome to AI.DO</h1>
+    <LoginLayout><section className="login-card invitation-card">
+      <span className="login-kicker">YOU’RE INVITED</span><h1>Your next chapter starts here.</h1>
       <Notice task={task} />
       {claim ? (
         <>
           <p>
             Join {claim.company} as {readable(claim.role)}.
           </p>
-          <a className="feature-link" href="/api/auth/google/start">
-            Continue with Google
-          </a>
-          <form
+          <GoogleButton disabled={task.busy}/><div className="login-divider"><span>or set a password</span></div>
+          <form className="login-form"
             onSubmit={(e) => {
               e.preventDefault();
               const password = new FormData(e.currentTarget).get("password");
@@ -880,7 +879,7 @@ export function InviteLogin({ token }) {
                 autoComplete="new-password"
               />
             </label>
-            <button disabled={task.busy}>Activate account</button>
+            <button className="login-submit" disabled={task.busy}>Activate account</button>
           </form>
         </>
       ) : (
@@ -889,7 +888,7 @@ export function InviteLogin({ token }) {
         )
       )}
       <a href="/">Back to sign in</a>
-    </main>
+    </section></LoginLayout>
   );
 }
 export function PendingOnboarding({ session, features, refresh, logout }) {

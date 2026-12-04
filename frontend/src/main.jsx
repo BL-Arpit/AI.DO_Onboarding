@@ -29,9 +29,12 @@ import {
   Settings2,
   MoreHorizontal,
   AlertCircle,
-} from "lucide-react";
+} from "./icons";
+import AuthScreen, { BrandMark } from "./AuthScreen";
+import DirectoryTable from "./DirectoryTable";
 import "./style.css";
 import "./features.css";
+import "./modern.css";
 
 const TYPES = {
   PAN_CARD: "PAN card",
@@ -46,13 +49,7 @@ const ROLES = {
   employee: "Employee",
 };
 const formValues = (form) => Object.fromEntries(new FormData(form));
-function Mark({ large = false }) {
-  return (
-    <span className={"mark " + (large ? "large" : "")}>
-      <Sparkles size={large ? 26 : 16} strokeWidth={1.5} />
-    </span>
-  );
-}
+function Mark({ large = false }) { return <span className={"mark " + (large ? "large" : "")}><BrandMark /></span>; }
 function Btn({ children, primary = false, className = "", ...props }) {
   return (
     <button
@@ -106,7 +103,7 @@ async function request(path, { method = "GET", body, csrf, signal } = {}) {
   }
   return data;
 }
-function App({features = {}}) {
+export function App({features = {}}) {
   const [featureView, setFeatureView] = useState(null), [sheetId, setSheetId] = useState(null);
   const [session, setSession] = useState(null),
     [loading, setLoading] = useState(true),
@@ -208,7 +205,7 @@ function App({features = {}}) {
   function reveal(current) {
     setThread(current);
     setFresh(current.messages.length - 1);
-    if(features.FEATURE_SHEET_VIEWER){const sheet=current.messages?.at(-1)?.data?.sheet;if(sheet?.id)setSheetId(sheet.id);}
+    
   }
   async function send(text, extra = {}) {
     if (!thread || !text.trim() || lock.current) return;
@@ -395,8 +392,8 @@ function App({features = {}}) {
   if (!session || session.user.must_change)
     return (
       <>
-      {features.FEATURE_GOOGLE_LOGIN && !session && <a className="google-entry" href="/api/auth/google/start">Continue with Google</a>}
-      <Access
+      <AuthScreen
+        googleEnabled={features.FEATURE_GOOGLE_LOGIN}
         change={Boolean(session)}
         error={error}
         busy={busy}
@@ -498,8 +495,8 @@ function App({features = {}}) {
               t.scrollHeight - t.scrollTop - t.clientHeight < 140;
           }}
         >
-          {featureView && <><div className="feature-toolbar"><button onClick={()=>setFeatureView(null)}>← Back to chat</button></div><Suspense fallback={<p>Loading…</p>}>{featureView==="offers"?<FeaturePanels session={session} onSessionChange={refreshFeatureSession}/>:featureView==="config"?<ConfigPanel session={session} onApplied={async()=>start(await api("/api/auth/session"))}/>:<GooglePanel session={session}/>}</Suspense></>}
-          {!featureView && (!messages.length && !pending ? (
+          {featureView && featureView !== "config" && <><div className="feature-toolbar"><button onClick={()=>setFeatureView(null)}>← Back to chat</button></div><Suspense fallback={<p>Loading…</p>}>{featureView==="offers"?<FeaturePanels session={session} onSessionChange={refreshFeatureSession}/>:featureView==="config"?<ConfigPanel session={session} onApplied={async()=>start(await api("/api/auth/session"))}/>:<GooglePanel session={session}/>}</Suspense></>}
+          {(!featureView || featureView === "config") && (!messages.length && !pending ? (
             <div className="welcome">
               <Mark large />
               <p className="eyebrow">YOUR ONBOARDING WORKSPACE</p>
@@ -595,6 +592,7 @@ function App({features = {}}) {
               )}
             </div>
           ))}
+          {featureView === "config" && <section className="configuration-turn" aria-label="Company configuration in chat"><div className="configuration-turn-heading"><Mark/><div><strong>Let’s configure your company.</strong><p>Review and confirm your onboarding requirements here in the conversation.</p></div><button className="icon-button" aria-label="Close configuration" onClick={()=>setFeatureView(null)}><X size={18}/></button></div><Suspense fallback={<p>Opening configuration…</p>}><ConfigPanel session={session} onApplied={async()=>start(await api("/api/auth/session"))}/></Suspense></section>}
         </div>
         <footer className="composer-region">
           {requestForm && (
@@ -707,7 +705,7 @@ function App({features = {}}) {
                 <div className="action-menu">
                   {[...actions,
                     ...(features.FEATURE_OFFER_LETTER ? [["Offer letters", FileText, () => setFeatureView("offers")]] : []),
-                    ...(features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? [["Company Markdown", Settings2, () => setFeatureView("config")]] : []),
+                    ...(features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? [["Configure company", Settings2, () => {setFeatureView("config");nearBottom.current=true;requestAnimationFrame(()=>scroll.current?.scrollTo({top:scroll.current.scrollHeight,behavior:"smooth"}));}]] : []),
                     ...(features.FEATURE_GOOGLE_LOGIN ? [["Sign-in options", ShieldCheck, () => setFeatureView("google")]] : []),
                     ...(features.FEATURE_SHEET_VIEWER && !employee ? [["Open spreadsheet", FileText, () => perform(async()=>{const sheet=await api("/api/sheets",{method:"POST",body:{source:role==="super_admin"?"accounts":"employees"}});setSheetId(sheet.id);})]] : []),
                   ].map(([label, Icon, action]) => (
@@ -776,71 +774,6 @@ function App({features = {}}) {
         </footer>
       </section>
       {sheetId && <aside className="sheet-pane"><Suspense fallback={<p>Loading spreadsheet…</p>}><SheetViewer id={sheetId} session={session} close={()=>setSheetId(null)}/></Suspense></aside>}
-    </div>
-  );
-}
-function Access({ change, error, busy, onSubmit }) {
-  return (
-    <div className="access-page">
-      <div className="access-wordmark">AI.DO</div>
-      <div className="access-card">
-        <Mark large />
-        <h1>{change ? "Make it yours." : "Welcome back."}</h1>
-        <p>
-          {change
-            ? "Choose your password to open your workspace."
-            : "Your people. Your process. One conversation."}
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit(formValues(e.currentTarget));
-          }}
-        >
-          {change ? (
-            <>
-              <Field
-                label="Temporary password"
-                name="old_password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-              <Field
-                label="New password"
-                name="new_password"
-                type="password"
-                autoComplete="new-password"
-                minLength={8}
-                required
-              />
-            </>
-          ) : (
-            <>
-              <Field
-                label="Email address"
-                name="email"
-                type="email"
-                placeholder="you@company.com"
-                autoComplete="username"
-                required
-              />
-              <Field
-                label="Password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </>
-          )}
-          <ErrorLine text={error} />
-          <button className="btn primary" disabled={busy}>
-            {busy ? "Please wait…" : change ? "Set password" : "Continue"}
-            <ArrowRight size={16} />
-          </button>
-        </form>
-      </div>
     </div>
   );
 }
@@ -1164,60 +1097,9 @@ function Result({ data, active, role, busy, fields, send, choose }) {
         />
       );
     case "employees":
-      return (
-        <Card>
-          <div className="card-heading">
-            <Users size={18} />
-            <h3>Employees</h3>
-            <span className="count">{data.employees?.length || 0}</span>
-          </div>
-          {!data.employees?.length ? (
-            <p className="muted">No employees in this view. “List employees” shows everyone; “Review submissions” shows only applications submitted to HR.</p>
-          ) : (
-            data.employees.map((person) => (
-              <button
-                className="employee-row"
-                key={person.id}
-                disabled={busy}
-                onClick={() =>
-                  send("Show " + person.email, { action: "status" })
-                }
-              >
-                <span className="person-avatar">{person.name?.[0]}</span>
-                <span>
-                  <strong>{person.name}</strong>
-                  <small>{person.email}</small>
-                </span>
-                <Badge status={person.status} />
-                <ChevronRight size={16} />
-              </button>
-            ))
-          )}
-        </Card>
-      );
+      return <DirectoryTable rows={data.employees || []} busy={busy} onOpen={person=>send("Show " + person.email, {action:"status"})}/>;
     case "hr_admins":
-      return (
-        <Card>
-          <div className="card-heading">
-            <ShieldCheck size={18} />
-            <h3>HR team</h3>
-          </div>
-          {data.admins?.length ? (
-            data.admins.map((a) => (
-              <div className="employee-row" key={a.id}>
-                <span className="person-avatar">{a.name?.[0]}</span>
-                <span>
-                  <strong>{a.name}</strong>
-                  <small>{a.email}</small>
-                </span>
-                <Badge status={a.status} />
-              </div>
-            ))
-          ) : (
-            <p className="muted">No HR administrators found.</p>
-          )}
-        </Card>
-      );
+      return <DirectoryTable kind="hr" rows={data.admins || []}/>;
     case "import":
       return (
         <Card>
@@ -1890,4 +1772,5 @@ function Entry(){
  if(features.FEATURE_GOOGLE_LOGIN&&invite)return <Suspense fallback={<p>Opening invitation…</p>}><InvitePanel token={invite}/></Suspense>;
  return <App features={features}/>;
 }
-createRoot(document.getElementById("root")).render(<Entry />);
+const rootElement = document.getElementById("root");
+if (rootElement) createRoot(rootElement).render(<Entry />);

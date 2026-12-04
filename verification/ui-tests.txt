@@ -1,0 +1,17 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> aido-workspace@1.0.0 test
+> vitest run --maxWorkers=1 --minWorkers=1
+
+
+ RUN  v2.1.9 /workspace/scratch/9d5eb801fb94/onboarding-v2/frontend
+
+ ✓ src/features.test.jsx (5 tests) 251ms
+ ✓ src/modern.test.jsx (5 tests) 616ms
+   ✓ opens company configuration inline while retaining messages and composer 408ms
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  13:14:28
+   Duration  7.60s (transform 423ms, setup 0ms, collect 5.13s, tests 866ms, environment 954ms, prepare 170ms)
+

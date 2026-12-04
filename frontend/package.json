@@ -10,9 +10,9 @@
     "test": "vitest run --maxWorkers=1 --minWorkers=1"
   },
   "dependencies": {
+    "@phosphor-icons/react": "2.1.10",
     "@tanstack/react-table": "8.21.3",
     "@tanstack/react-virtual": "3.13.12",
-    "lucide-react": "0.468.0",
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
