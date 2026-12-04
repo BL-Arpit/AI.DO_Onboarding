@@ -98,6 +98,7 @@ def listing(employee_id: str, user=Depends(current_user)):
                 "SELECT * FROM offer_letters WHERE employee_id=? AND tenant_id=? ORDER BY letter_version DESC",
                 (employee_id, user["tenant_id"]),
             )
+            if user["role"] != "employee" or offers.published(r)
         ]
 
 
@@ -158,6 +159,7 @@ def upload(
     mime, name = offers.validate_upload(content, file.filename or "signed-offer")
     identifier_staged = secrets.token_hex(16)
     with connection() as db:
+        offers.validate_returned_copy(db, identifier, content)
         db.execute(
             "DELETE FROM offer_upload_staging WHERE expires<? OR (offer_id=? AND uploader=?)",
             (time.time(), identifier, user["id"]),

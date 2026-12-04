@@ -29,6 +29,16 @@ def native(name, values):
     }
 
 
+@pytest.mark.parametrize("retry", ["2", "1.2", "invalid", "-9", "NaN", "Infinity"])
+def test_provider_retry_after_is_bounded_and_respects_server_delay(monkeypatch, retry):
+    transport(monkeypatch, lambda r: httpx.Response(429, headers={"Retry-After": retry}))
+    with pytest.raises(HTTPException) as caught:
+        groq_provider.text([{"role": "user", "content": "Hello"}])
+    assert caught.value.status_code == 429
+    expected = "2" if retry in ("2", "1.2") else "10"
+    assert caught.value.headers["Retry-After"] == expected
+
+
 def transport(monkeypatch, handler):
     Client = httpx.Client
     monkeypatch.setattr(

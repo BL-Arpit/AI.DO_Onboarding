@@ -3,6 +3,9 @@
 import json
 import os
 import re
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from math import ceil
 
 import httpx
 from fastapi import HTTPException
@@ -11,6 +14,20 @@ from app.core.env import bounded_int_env
 
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 DEFAULT_MODEL = "qwen/qwen3.8-27b"
+
+
+def retry_after(value):
+    """Accept seconds or an HTTP date; never reflect untrusted provider headers."""
+    try:
+        seconds = float(value)
+    except (ValueError, TypeError):
+        try:
+            seconds = (parsedate_to_datetime(value) - datetime.now(timezone.utc)).total_seconds()
+        except (ValueError, TypeError, OverflowError):
+            seconds = 10
+    if not 0 <= seconds <= 86400:
+        return "10"
+    return str(max(1, ceil(seconds)))
 
 
 def _integer(name, default, maximum):
@@ -60,7 +77,7 @@ def request(messages, tools=None):
         raise HTTPException(
             429,
             "Chat is temporarily rate limited. No action was executed. You can still ask your identity, company name or permissions.",
-            headers={"Retry-After": "10"},
+            headers={"Retry-After": retry_after(response.headers.get("Retry-After"))},
         )
     if response.status_code in {401, 403}:
         raise HTTPException(
@@ -138,6 +155,7 @@ def decide(thread, state, text, role, context, catalog, arguments_schema):
         {"role": m["role"], "content": m["text"][:800]}
         for m in thread.get("messages", [])[-8:]
         if m.get("role") in {"user", "assistant"}
+        and (m.get("data") or {}).get("type") != "provider_blocked"
     ]
     messages.append(
         {

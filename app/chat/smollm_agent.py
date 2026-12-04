@@ -827,6 +827,8 @@ def run(thread, state, turn, user):
             from app.api.administration import clean_changes
 
             changes = clean_changes(changes)
+            if not changes:
+                return "Which contact field should HR correct, and what is its new value? Nothing has been proposed or changed.", None
             result = agent._proposal(
                 state,
                 "request_hr",

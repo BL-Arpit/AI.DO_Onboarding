@@ -58,6 +58,15 @@ def terms():
     )
 
 
+def signed_docx(content):
+    """A visibly annotated synthetic returned copy; HR verification remains separate."""
+    document = Document(io.BytesIO(content))
+    document.add_paragraph("Candidate signature: Karthik Reddy (synthetic test)")
+    stream = io.BytesIO()
+    document.save(stream)
+    return stream.getvalue()
+
+
 def confirm(browser, proposal):
     assert proposal.status_code == 200, proposal.text
     body = proposal.json()
@@ -98,9 +107,12 @@ def test_full_offer_manual_delivery_signed_upload_and_human_activation(offer_wor
     assert offer["status"] == "draft" and len(offer["files"]) == 2
     pdf = next(f for f in offer["files"] if f["category"] == "generated_pdf")
     docx = next(f for f in offer["files"] if f["category"] == "generated_docx")
-    content = employee.get("/api/offers/files/" + pdf["id"]).content
+    assert employee.get("/api/offers/mine").json() == []
+    assert employee.get("/api/offers/files/" + pdf["id"]).status_code == 404
+    content = hr.get("/api/offers/files/" + pdf["id"]).content
     assert content.startswith(b"%PDF-")
-    document = Document(io.BytesIO(employee.get("/api/offers/files/" + docx["id"]).content))
+    docx_content = hr.get("/api/offers/files/" + docx["id"]).content
+    document = Document(io.BytesIO(docx_content))
     text = "\n".join(p.text for p in document.paragraphs)
     assert "Karthik Reddy" in text and "123 Business Road" in text and "Engineer" in text
     assert "600000.00" in document.tables[0].cell(1, 1).text
@@ -117,12 +129,18 @@ def test_full_offer_manual_delivery_signed_upload_and_human_activation(offer_wor
     sent = sent.json()
     assert sent["status"] == "sent" and sent["delivery"] == "sent_manually"
     assert employee.get("/api/offers/mine").json()[0]["id"] == sent["id"]
+    assert employee.get("/api/offers/files/" + pdf["id"]).status_code == 200
+    unchanged = employee.post(
+        "/api/offers/" + sent["id"] + "/signed/preview", data={"revision": sent["revision"]},
+        files={"file": ("unsigned.pdf", content, "application/pdf")},
+    )
+    assert unchanged.status_code == 422
     uploaded = confirm(
         employee,
         employee.post(
             "/api/offers/" + sent["id"] + "/signed/preview",
             data={"revision": sent["revision"]},
-            files={"file": ("signed.pdf", content, "application/pdf")},
+            files={"file": ("signed.docx", signed_docx(docx_content))},
         ),
     )
     assert uploaded.status_code == 200, uploaded.text
@@ -168,7 +186,8 @@ def test_offer_missing_config_stale_confirm_replay_and_superseding(offer_world):
     second = confirm(hr, hr.post("/api/offers/" + first.json()["id"] + "/resend/preview"))
     assert second.status_code == 200, second.text
     assert second.json()["letter_version"] == 2
-    assert employee.get("/api/offers/mine").json()[1]["status"] == "withdrawn"
+    assert employee.get("/api/offers/mine").json() == []
+    assert owner.get("/api/offers/employee/" + eid).json()[1]["status"] == "withdrawn"
     assert (
         hr.post(
             "/api/offers/" + first.json()["id"] + "/transition/preview",
@@ -285,7 +304,8 @@ def test_signed_upload_cancel_and_stale_preview_do_not_write(offer_world):
     w, sa, owner, hr, employee, eid = offer_world
     w.client.app.include_router(cancellation)
     offer = change(hr, draft(hr, eid), "sent", manual=True, legal_review_confirmed=True).json()
-    content = employee.get("/api/offers/files/" + offer["files"][0]["id"]).content
+    docx = next(f for f in offer["files"] if f["category"] == "generated_docx")
+    content = signed_docx(employee.get("/api/offers/files/" + docx["id"]).content)
     proposal = employee.post(
         "/api/offers/" + offer["id"] + "/signed/preview",
         data={"revision": offer["revision"]},

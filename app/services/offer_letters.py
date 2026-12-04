@@ -42,13 +42,13 @@ STATES = {
 
 
 class Component(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     label: str = Field(min_length=1, max_length=120)
     annual_amount: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
 
 
 class Terms(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     designation: str = Field(min_length=1, max_length=120)
     department: str = Field(min_length=1, max_length=120)
     work_location: str = Field(min_length=1, max_length=200)
@@ -83,7 +83,22 @@ def get(db, actor, identifier, action):
     if not row:
         raise HTTPException(404, "Offer unavailable.")
     person = target(db, actor, row["employee_id"], action)
+    if actor["role"] == "employee" and action == "offer.read" and not published(row):
+        raise HTTPException(404, "Offer unavailable.")
     return row, person
+
+
+def published(row):
+    return row["status"] != "draft" and row["delivery"] in {"sent_manually", "gmail_accepted"}
+
+
+def validate_returned_copy(db, identifier, content):
+    digest = hashlib.sha256(content).hexdigest()
+    if db.execute(
+        "SELECT 1 FROM offer_files WHERE offer_id=? AND category IN ('generated_pdf','generated_docx') AND sha256=?",
+        (identifier, digest),
+    ).fetchone():
+        raise HTTPException(422, "This is the unchanged unsigned offer. Sign it and upload the returned copy. HR must still verify the signature.")
 
 
 def public(db, row):
@@ -430,6 +445,7 @@ def upload(db, actor, payload):
     ).fetchone()
     if not staged or staged["expires"] <= time.time():
         raise HTTPException(409, "Upload preview expired. Upload the file again.")
+    validate_returned_copy(db, row["id"], bytes(staged["content"]))
     file(
         db, row["id"], "signed", bytes(staged["content"]), staged["mime"], staged["filename"], actor
     )

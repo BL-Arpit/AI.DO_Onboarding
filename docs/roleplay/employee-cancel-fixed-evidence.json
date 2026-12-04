@@ -1,0 +1,22 @@
+{
+  "transcript": [
+    {
+      "user": "Ask HR to change my name to Changed By Accident",
+      "assistant": "Send this request to HR? Ask HR to change my name to Changed By Accident",
+      "pending": true
+    },
+    {
+      "user": "no cancel it",
+      "assistant": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
+      "pending": false
+    },
+    {
+      "user": "yes",
+      "assistant": "There is no active confirmation for that request.",
+      "pending": false
+    }
+  ],
+  "requests": {
+    "requests": []
+  }
+}

@@ -133,6 +133,8 @@ def respond(text, state, user):
             "what do you need from me to rename it",
             "what should i tell you",
             "what do you need",
+            "what name do you need",
+            "what name do you need from me",
             "what next",
         }
         and task.get("tool") == "rename_company"
@@ -142,6 +144,18 @@ def respond(text, state, user):
             None,
         )
     # An incomplete rename REQUEST can collect a name, but cannot commit or self-confirm.
+    named_rename = re.fullmatch(
+        r"(?:(?:can|could|would) you |please |i want to |i wanna )?(?:change|rename|edit|update) "
+        + noun + r" to (.+)", text.strip(), re.I,
+    )
+    if named_rename and user["role"] == "super_admin" and user["tenant_id"] != "default":
+        from app.chat.provider_settings import enabled
+        if not enabled():
+            if state.get("pending"):
+                return "Review or cancel the current proposal before starting a company rename.", None
+            from app.chat.company_plans import execute_plan
+            from app.chat.smollm_agent import Decision
+            return execute_plan({}, state, Decision(tool="rename_company", arguments={"organization_name": named_rename[1]}), user)
     if re.fullmatch(
         r"(?:(?:can|could|would) you |please |i want to |i wanna )?(?:change|rename|edit|update) "
         + noun,

@@ -62,6 +62,12 @@ def _run_action(user_id, thread_id, text, action):
             if exc.status_code not in {400, 404, 409, 413, 415, 422, 429} or not isinstance(exc.detail, str):
                 raise
             reply, data = exc.detail, None
+            if exc.status_code == 429:
+                # Keep the attempted turn visible without presenting it as a successful action.
+                # Roll back planner-only mutations; a blocked decision must not change drafts.
+                state = deepcopy(thread["state"])
+                retry = (exc.headers or {}).get("Retry-After", "10")
+                data = {"type": "provider_blocked", "status": "blocked", "retry_after": retry}
         from app.core.features import enabled
         if enabled('FEATURE_SHEET_VIEWER') and data is not None:
             from app.services.sheets import for_chat
@@ -73,6 +79,8 @@ def _run_action(user_id, thread_id, text, action):
             for invitation in stored_data.get('invitations',[]):
                 invitation.pop('invite_link',None)
         result=_storage(conversations.finish, thread, text, reply, stored_data, state)
+        if isinstance(data, dict) and data.get("type") == "provider_blocked":
+            result["turn_outcome"] = data
         if enabled('FEATURE_GOOGLE_LOGIN') and data is not None and result.get('messages'):
             result['messages'][-1]['data']=data
         # This runs after the business transaction has committed; failure cannot undo it.

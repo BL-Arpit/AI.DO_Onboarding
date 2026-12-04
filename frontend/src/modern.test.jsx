@@ -12,6 +12,33 @@ import {
 import AuthScreen from "./AuthScreen";
 import DirectoryTable from "./DirectoryTable";
 import { App } from "./main";
+function roleplayServer(data, features = {}) {
+  const session = { csrf_token: "csrf", user: { id: "hr", role: "hr_admin", tenant_id: "company", name: "HR" } };
+  const routes = {
+    "/api/auth/session": session,
+    "/api/conversations": { conversations: [{ id: "thread" }] },
+    "/api/conversations/thread": { id: "thread", messages: [{ role: "assistant", text: "Recorded reply", data }], offset: 0 },
+    "/api/organizations/current": { fields: [] },
+    "/api/organizations/setup-state": { owner_assigned: true, company_registered: true },
+    "/api/onboarding/employees": { employees: [] },
+    "/api/offers/signatories": [],
+    "/api/offers/defaults": { validity_days: 14 },
+  };
+  global.fetch = vi.fn(async path => ({ ok: true, status: 200, json: async () => routes[path] || [] }));
+  return render(<App features={features} />);
+}
+it("shows provider blocking as a waiting state without a confirmation button", async () => {
+  roleplayServer({ type: "provider_blocked", status: "blocked", retry_after: "2" });
+  await screen.findByText(/Try again after 2 seconds/);
+  expect(screen.queryByRole("button", { name: "Confirm change" })).toBeNull();
+  expect(screen.getByRole("textbox", { name: "Message Onboarding" })).toBeTruthy();
+});
+it("opens the actual offer workspace from a chat explanation", async () => {
+  roleplayServer({ type: "offer_workspace" }, { FEATURE_OFFER_LETTER: true });
+  fireEvent.click(await screen.findByRole("button", { name: "Open offer letters" }));
+  await screen.findByRole("button", { name: "← Back to chat" });
+  await screen.findByText(/Generate an offer, review the terms/);
+});
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

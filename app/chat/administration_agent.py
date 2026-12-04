@@ -123,6 +123,11 @@ def respond(state, turn, user):
         }
     if command == "request_hr":
         admin.permit(user, "employee")
+        if not payload.get("fields") and re.search(
+            r"\b(change|correct|update|edit)\b.*\b(name|email|phone|contact)\b",
+            payload.get("message", text), re.I,
+        ):
+            return "Which contact field should HR correct, and what is its new value? Nothing has been proposed or changed.", None
         if payload.get("message") == "Please review my contact details." and not payload.get("fields"):
             return "No contact details were changed. Edit at least one field before sending a correction request. To check an existing request, ask My requests.", None
         values = admin.RequestInput.model_validate(payload or {"message": text}).model_dump()

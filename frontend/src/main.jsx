@@ -605,6 +605,7 @@ export function App({features = {}}) {
                       send={send}
                       choose={() => input.current.click()}
                       openSettings={features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? openSettings : null}
+                      openOffers={features.FEATURE_OFFER_LETTER ? () => setFeatureView("offers") : null}
                     />
                   )}
                 </Message>
@@ -867,7 +868,7 @@ function Message({ message, fresh, children, onResize }) {
     </article>
   );
 }
-function Result({ data, active, role, busy, fields, send, choose, openSettings }) {
+function Result({ data, active, role, busy, fields, send, choose, openSettings, openOffers }) {
   const confirm = () =>
     send("Confirm", { action: "confirm", confirmation_id: data.id });
   const cancel = () =>
@@ -884,6 +885,10 @@ function Result({ data, active, role, busy, fields, send, choose, openSettings }
     </div>
   );
   switch (data.type) {
+    case "offer_workspace":
+      return openOffers ? <Card><Btn disabled={busy} onClick={openOffers}>Open offer letters</Btn></Card> : null;
+    case "provider_blocked":
+      return <Card><p role="status">Chat is temporarily busy. Try again after {data.retry_after} seconds. Your pending details have been kept; this message did not perform an action.</p></Card>;
     case "task_progress":
       return <Card><div className="card-heading"><Sparkles size={17}/><h3>{data.goal}</h3></div><dl className="detail-grid">{Object.entries(data.known || {}).map(([key,value]) => <div key={key}><dt>{({name:"Full name",email:"Work email",organization_name:"Company",phone:"Phone"})[key] || key}</dt><dd>{String(value)}</dd></div>)}</dl><p className="muted">Still needed: {(data.missing || []).map(key => ({name:"full name",email:"work email",organization_name:"company name",phone:"phone number"})[key] || key).join(", ")}. Reply in the chat to continue. No invitation has been sent.</p></Card>;
     case "company_configuration": {

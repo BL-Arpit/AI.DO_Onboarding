@@ -223,7 +223,11 @@ def _add_employee(turn, state):
         not turn.draft_id or draft.get("id") != turn.draft_id
     ):
         raise HTTPException(409, "This employee draft is no longer active.")
-    current = {key: draft.get("fields", {}).get(key, "") for key in DRAFT_FIELDS}
+    current = {
+        key: value for key, value in draft.get("fields", {}).items()
+        if key in {"metadata", "client", "track"}
+    }
+    current.update({key: draft.get("fields", {}).get(key, "") for key in DRAFT_FIELDS})
     if turn.fields is not None:
         current.update(turn.fields.model_dump(exclude_unset=True))
     elif turn.action is None or turn.text.strip().lower() != "add employee":
@@ -258,7 +262,7 @@ def _add_employee(turn, state):
 def _read_employee_fields(text, current, has_draft):
     text = re.sub(r"^(?:please\s+)?(?:change|update|correct|set)\s+", "", text, flags=re.I)
     prompt = re.sub(
-        r"^(?:(?:please|can you|i want to)\s+)?(?:add|create|invite)\s+(?:(?:an?|new)\s+)*(?:employee(?:\s+named)?\s*)?",
+        r"^(?:(?:please|can you|i want to)\s+)?(?:add|create|invite)\s+(?:(?:an?|new)\s+)*(?:(?:employee|employe|emplouee|emp)\b(?:\s+named)?\s*)?",
         "",
         text,
         flags=re.I,
@@ -639,12 +643,9 @@ def _legacy_reply_to(thread, state, turn, user):
             "reopen": "Reopen the submission for",
         }[intent]
         return _proposal(state, intent, decision.model_dump(), f"{label} {person['name']}?")
-    help_text = (
-        "I can help you check your profile, upload documents, update your phone or submit for review."
-        if user["role"] == "employee"
-        else "I can help you add or find employees, review submissions or import an employee list."
-    )
-    return help_text, None
+    from app.chat.policy_answers import capabilities
+
+    return capabilities(user), None
 
 
 def attach_to(request, state, file, document_type, user):
@@ -706,6 +707,14 @@ def reply_to(thread, state, turn, user):
     # Every free-text business request uses the same contextual model planner.
     # Exact confirmation/cancel controls and typed UI actions stay deterministic.
     from app.chat.provider_settings import enabled
+    from app.chat.conversation_controls import normalize_command, planner_history, respond as control_reply
+
+    turn = turn.model_copy(update={"text": normalize_command(turn.text)})
+    controlled = control_reply(thread, state, turn, user)
+    if controlled is not None:
+        return controlled
+    start = max(0, state.get("history_start", 0) - thread.get("offset", 0))
+    thread = {**thread, "messages": planner_history(thread.get("messages", [])[start:])}
 
     if not turn.action and not turn.setup and not turn.organization_id:
         from app.chat.policy_answers import respond as policy_answer

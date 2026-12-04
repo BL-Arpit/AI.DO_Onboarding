@@ -62,6 +62,8 @@ def direct_question(text):
     import re
 
     q = re.sub(r"[^a-z0-9 ]", "", text.casefold()).strip()
+    if re.fullmatch(r"(?:is my name .+|what is my name now)", q):
+        return "self"
     if q in {
         "who am i",
         "what is my name",
