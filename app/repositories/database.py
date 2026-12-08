@@ -142,6 +142,10 @@ def initialize_tenants(db):
                     db.execute(f"ALTER TABLE {table} ADD COLUMN {name} {definition}")
     db.execute("CREATE INDEX IF NOT EXISTS ix_employee_tenant ON employees(tenant_id)")
     db.execute("CREATE INDEX IF NOT EXISTS ix_user_tenant ON users(tenant_id)")
+    from app.engine.catalog import initialize_catalog, seed_tenant_catalog
+
+    initialize_catalog(db)
+    seed_tenant_catalog(db, "default")
 
 
 def record(row):

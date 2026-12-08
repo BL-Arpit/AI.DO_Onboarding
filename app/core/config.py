@@ -39,7 +39,6 @@ class Settings:
     app_url: str
     secret: str
     database: Path
-    model_config: Path
     document_mode: str
     classifier: str
     session_seconds: int
@@ -72,7 +71,6 @@ class Settings:
             url,
             os.getenv("APP_SECRET", ""),
             project_path(os.getenv("DATABASE_PATH", "data/onboarding.sqlite")),
-            project_path(os.getenv("MODEL_CONFIG", "config/models.toml")),
             os.getenv("DOCUMENT_MODE", "mock_pan"),
             os.getenv("DOCUMENT_CLASSIFIER", "ocr"),
             int(os.getenv("SESSION_SECONDS", "28800")),

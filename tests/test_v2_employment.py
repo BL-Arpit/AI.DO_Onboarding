@@ -5,7 +5,6 @@ from app.repositories import feature_schema
 from app.repositories.database import connection
 from app.security.policy import FEATURE_ACTIONS, authorize_feature
 from app.services import employment
-from tests.test_company_roleplays import isolate_external_services, world
 
 @pytest.mark.parametrize('role',['super_admin','owner','hr_admin','employee'])
 @pytest.mark.parametrize('action',list(FEATURE_ACTIONS))

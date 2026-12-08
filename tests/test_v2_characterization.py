@@ -3,7 +3,6 @@ import json
 from pathlib import Path
 
 from app.services.tenant_metadata import DEFAULT_CONFIG
-from tests.test_company_roleplays import isolate_external_services, world
 
 
 def test_legacy_openapi_and_session_contract(client, monkeypatch):

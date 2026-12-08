@@ -3,7 +3,6 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from tests.test_company_roleplays import world, isolate_external_services
 
 
 def test_employee_curiosity_transcript(world):

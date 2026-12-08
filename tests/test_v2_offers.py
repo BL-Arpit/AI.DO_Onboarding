@@ -13,7 +13,6 @@ from fastapi import HTTPException
 from app.repositories import feature_schema
 from app.repositories.database import connection
 from app.services.offer_letters import validate_upload
-from tests.test_company_roleplays import isolate_external_services, world  # noqa: F401
 
 
 @pytest.fixture

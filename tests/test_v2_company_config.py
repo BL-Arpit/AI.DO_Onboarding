@@ -7,8 +7,6 @@ from app.services.company_config import parse,normalize,apply
 from app.services.tenant_metadata import DEFAULT_CONFIG,configuration
 from app.repositories.database import connection
 from app.core.config import ROOT
-from tests.test_company_roleplays import isolate_external_services,world
-from tests.test_groq_provider import transport
 
 TEXT=(ROOT/'app/templates/company_config.template.md').read_text()
 

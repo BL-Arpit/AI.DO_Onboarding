@@ -217,7 +217,7 @@ def parse(markdown):
 
 
 def normalize(config):
-    from app.chat.groq_provider import request
+    from app.agent.llm_client import LLMClient
 
     tool = {
         "type": "function",
@@ -227,7 +227,7 @@ def normalize(config):
             "parameters": CompanyConfig.model_json_schema(),
         },
     }
-    message = request(
+    message = LLMClient().chat(
         [
             {
                 "role": "system",

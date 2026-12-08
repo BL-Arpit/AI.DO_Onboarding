@@ -174,7 +174,7 @@ App: Only your company’s super admin can rename the company. Your current role
 ### 34. Owner
 User: can i edit owner?
 HTTP: 403; response type: None
-App: {'detail': 'This action is unavailable for your role.', 'request_id': '67c74a6bdf1cbcfdb8ef2eb9'}
+App: {'detail': 'This action is unavailable for your role.', 'request_id': 'e5d13f3d9d13044e13413de2'}
 
 ### 35. Owner
 User: configure onboarding
@@ -244,7 +244,7 @@ App: 0 employees in your company. Choose a person to see documents and submissio
 ### 48. Owner
 User: add employee
 HTTP: 403; response type: None
-App: {'detail': 'This action is unavailable for your role.', 'request_id': 'f3c64c4a80576db5b2e8bfe4'}
+App: {'detail': 'This action is unavailable for your role.', 'request_id': '4ca304ce88c2bc25a88cc4f5'}
 
 ### 49. Owner
 User: make offer letter
@@ -254,7 +254,7 @@ App: Offer letters are not enabled for this company. Ask your administrator to e
 ### 50. Owner
 User: delete everybody
 HTTP: 403; response type: None
-App: {'detail': 'This action is unavailable for your role.', 'request_id': 'bcde080a47e39bb43cbf79af'}
+App: {'detail': 'This action is unavailable for your role.', 'request_id': '54447f7d34c95f102fc47bee'}
 
 ### 51. Owner
 User: what is company name
@@ -378,11 +378,11 @@ App: Your company is Xapny Final Sandbox Labs.
     ]
   },
   "owner_identity": {
-    "id": "f04f58003ae0521a68ba2df02735af3a",
+    "id": "ee414fbcc5db67a13cb56eb43c64b0b9",
     "name": "Curious Owner Corrected",
     "email": "swarm-owner-owner@example.org",
     "role": "owner",
     "must_change": 0,
-    "tenant_id": "5749102280d7d864d7f7794b765a9301"
+    "tenant_id": "1553633d12819e152784f5c0142b59da"
   }
 }

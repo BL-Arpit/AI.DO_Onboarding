@@ -11,7 +11,6 @@ from app.repositories import feature_schema
 from app.repositories.database import connection
 from app.services import invitations, google_login
 from app.security.policy import authorize_invitation, INVITE_ROLES
-from tests.test_company_roleplays import isolate_external_services, world
 
 
 @pytest.fixture

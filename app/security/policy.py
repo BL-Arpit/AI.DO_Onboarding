@@ -79,3 +79,58 @@ def authorize_invitation(actor, role, tenant_id):
         raise HTTPException(403, 'This invitation is unavailable for your role.')
     if tenant_id != actor['tenant_id']:
         raise HTTPException(404, 'Resource unavailable.')
+
+
+def authorize(actor, resource, action, target=None, db=None):
+    """Unified runtime authorization: tenant isolation + compiled policy_rules + fallback."""
+    if actor.get("must_change"):
+        raise HTTPException(403, "Change your temporary password first.")
+    role = actor.get("role", "")
+    if target is not None:
+        if target.get("tenant_id") != actor.get("tenant_id"):
+            raise HTTPException(404, "Resource unavailable.")
+        if role == "employee":
+            owner_id = target.get("user_id") or target.get("id")
+            if owner_id != actor.get("id"):
+                raise HTTPException(404, "Resource unavailable.")
+
+    if role == "super_admin":
+        return "all"
+
+    if db is not None:
+        rows = db.execute(
+            "SELECT scope, effect FROM policy_rules WHERE tenant_id=? AND role=? AND resource=? AND action=?",
+            (actor["tenant_id"], role, resource, action),
+        ).fetchall()
+        if rows:
+            for r in rows:
+                if r["effect"] == "deny" or r["scope"] == "none":
+                    raise HTTPException(403, "This action is unavailable for your role.")
+            scopes = [r["scope"] for r in rows]
+            if "self" in scopes and target is not None:
+                owner_id = target.get("user_id") or target.get("id")
+                if owner_id != actor.get("id"):
+                    raise HTTPException(404, "Resource unavailable.")
+            return scopes[0]
+
+    # Fallback to canonical static matrix when no custom rule row overrides
+    if resource == "accounts":
+        if target is not None:
+            authorize_account(actor, target, write=(action != "read"))
+            return "all"
+        roles = EDIT_ROLES if action != "read" else READ_ROLES
+        if not roles.get(role):
+            raise HTTPException(403, "This action is unavailable for your role.")
+        return "self" if role == "employee" else "all"
+
+    feature_key = f"{resource}.{action}"
+    if feature_key in FEATURE_ACTIONS:
+        authorize_feature(actor, feature_key, target=target)
+        return "self" if role == "employee" else "all"
+
+    if resource == "employees" and action == "read":
+        if role in ("owner", "hr_admin"):
+            return "all"
+        if role == "employee":
+            return "self"
+    raise HTTPException(403, "This action is unavailable for your role.")

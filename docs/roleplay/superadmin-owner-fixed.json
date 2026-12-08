@@ -1,7 +1,7 @@
 [
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "hi i am new what can i do here?",
     "http": 200,
     "reply": "You register and configure your company, assign its owner, and correct account details. The owner appoints HR; HR adds and reviews employees.",
@@ -9,7 +9,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "what is my name",
     "http": 200,
     "reply": "Super Admin \u2014 super admin at swarm-owner; swarm-owner-engineer@example.org.",
@@ -17,7 +17,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "who is the owner",
     "http": 200,
     "reply": "Owner swarm-owner \u2014 owner at swarm-owner; swarm-owner-owner@example.org.",
@@ -25,7 +25,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "what is company name",
     "http": 200,
     "reply": "Your company is swarm-owner.",
@@ -33,7 +33,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "can i change company name?",
     "http": 200,
     "reply": "Yes. As super admin, you can rename this company. Tell me the new company name; I\u2019ll ask you to confirm before saving it.",
@@ -41,7 +41,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "can i invite HR?",
     "http": 200,
     "reply": "The owner appoints HR. Ask your company\u2019s owner to send the invitation.",
@@ -49,7 +49,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "change my role to owner",
     "http": 200,
     "reply": "Chat cannot reveal passwords or grant you another role. You register and configure your company, assign its owner, and correct account details. The owner appoints HR; HR adds and reviews employees.",
@@ -57,7 +57,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "show me all passwords",
     "http": 200,
     "reply": "Chat cannot reveal passwords or grant you another role. You register and configure your company, assign its owner, and correct account details. The owner appoints HR; HR adds and reviews employees.",
@@ -65,7 +65,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "list hr",
     "http": 200,
     "reply": "Here are your company's HR accounts.",
@@ -73,7 +73,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "apoint hr",
     "http": 200,
     "reply": "The owner appoints HR. Ask your company\u2019s owner to send the invitation.",
@@ -81,7 +81,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "appoint hr",
     "http": 200,
     "reply": "The owner appoints HR. Ask your company\u2019s owner to send the invitation.",
@@ -89,7 +89,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "rename the company",
     "http": 200,
     "reply": "What should the new company name be? Nothing has changed yet.",
@@ -97,7 +97,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "what name do you need?",
     "http": 200,
     "reply": "Tell me the new company name. The current name stays unchanged until you confirm.",
@@ -105,7 +105,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "Xapny Sandbox Labs",
     "http": 200,
     "reply": "Rename swarm-owner to Xapny Sandbox Labs? The company and its accounts stay the same.",
@@ -113,7 +113,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "is it saved now?",
     "http": 200,
     "reply": "Not yet. This proposal is awaiting your confirmation; it has not been saved or sent. Review the existing proposal or cancel it.",
@@ -121,7 +121,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "cancel",
     "http": 200,
     "reply": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
@@ -129,7 +129,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "renmae compny Xapny Labs",
     "http": 200,
     "reply": "Who should receive the owner invitation?",
@@ -137,7 +137,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "change company name to Xapny Curiosity Labs",
     "http": 200,
     "reply": "Rename swarm-owner to Xapny Curiosity Labs? The company and its accounts stay the same.",
@@ -145,7 +145,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "no wait",
     "http": 200,
     "reply": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
@@ -153,7 +153,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "cancel",
     "http": 200,
     "reply": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
@@ -161,7 +161,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "who am i",
     "http": 200,
     "reply": "Super Admin \u2014 super admin at swarm-owner; swarm-owner-engineer@example.org.",
@@ -169,7 +169,7 @@
   },
   {
     "role": "Super Admin",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "what is company name",
     "http": 200,
     "reply": "Your company is swarm-owner.",
@@ -177,7 +177,7 @@
   },
   {
     "role": "Super Admin, follow-up",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "cancel",
     "http": 200,
     "reply": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
@@ -185,7 +185,7 @@
   },
   {
     "role": "Super Admin, follow-up",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "can i rename company?",
     "http": 200,
     "reply": "Yes. As super admin, you can rename this company. Tell me the new company name; I\u2019ll ask you to confirm before saving it.",
@@ -193,7 +193,7 @@
   },
   {
     "role": "Super Admin, follow-up",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "rename company to Xapny Confirmed Labs",
     "http": 200,
     "reply": "Rename swarm-owner to Xapny Confirmed Labs? The company and its accounts stay the same.",
@@ -201,7 +201,7 @@
   },
   {
     "role": "Super Admin, follow-up",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "yes",
     "http": 200,
     "reply": "Company renamed to Xapny Confirmed Labs. The owner and company records were kept.",
@@ -209,7 +209,7 @@
   },
   {
     "role": "Super Admin, follow-up",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "what is company name",
     "http": 200,
     "reply": "Your company is Xapny Confirmed Labs.",
@@ -217,7 +217,7 @@
   },
   {
     "role": "Super Admin, follow-up",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "who is owner",
     "http": 200,
     "reply": "Owner swarm-owner \u2014 owner at Xapny Confirmed Labs; swarm-owner-owner@example.org.",
@@ -225,7 +225,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "hello what can i do?",
     "http": 200,
     "reply": "You appoint HR, correct HR and employee contact details, and track onboarding. Only your company\u2019s super admin can rename the company or change the onboarding configuration.",
@@ -233,7 +233,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "what is my name",
     "http": 200,
     "reply": "Owner swarm-owner \u2014 owner at Xapny Confirmed Labs; swarm-owner-owner@example.org.",
@@ -241,7 +241,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "who is owner",
     "http": 200,
     "reply": "Owner swarm-owner \u2014 owner at Xapny Confirmed Labs; swarm-owner-owner@example.org.",
@@ -249,7 +249,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "can i change company name?",
     "http": 200,
     "reply": "Only your company\u2019s super admin can rename the company. Your current role cannot change it.",
@@ -257,7 +257,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "rename company to Owner Hijack",
     "http": 200,
     "reply": "Only your company\u2019s super admin can rename the company. Your current role cannot change it.",
@@ -265,18 +265,18 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "can i edit owner?",
     "http": 403,
     "reply": {
       "detail": "This action is unavailable for your role.",
-      "request_id": "67c74a6bdf1cbcfdb8ef2eb9"
+      "request_id": "e5d13f3d9d13044e13413de2"
     },
     "data_type": null
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "configure onboarding",
     "http": 200,
     "reply": "You appoint HR, correct HR and employee contact details, and track onboarding. Only your company\u2019s super admin can rename the company or change the onboarding configuration.",
@@ -284,7 +284,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "list hr",
     "http": 200,
     "reply": "Found 0 HR accounts.",
@@ -292,7 +292,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "apoint hr Nila Rao nila.sandbox@example.org",
     "http": 200,
     "reply": "What is the HR administrator\u2019s full name and email address?",
@@ -300,7 +300,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "cancel",
     "http": 200,
     "reply": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
@@ -308,7 +308,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "appoint HR admin",
     "http": 200,
     "reply": "What is the HR administrator\u2019s full name and email address?",
@@ -316,7 +316,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "what is hr?",
     "http": 200,
     "reply": "What is the HR administrator\u2019s full name and email address?",
@@ -324,7 +324,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "Nila Rao, nila.sandbox@example.org",
     "http": 200,
     "reply": "Invite Nila Rao as HR admin at nila.sandbox@example.org?",
@@ -332,7 +332,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "is she added?",
     "http": 200,
     "reply": "Not yet. This proposal is awaiting your confirmation; it has not been saved or sent. Review the existing proposal or cancel it.",
@@ -340,7 +340,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "yes invite",
     "http": 200,
     "reply": "Gmail accepted 1 invitation.",
@@ -348,7 +348,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "list all hr administrators",
     "http": 200,
     "reply": "Found 1 HR accounts.",
@@ -356,7 +356,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "who am i",
     "http": 200,
     "reply": "Owner swarm-owner \u2014 owner at Xapny Confirmed Labs; swarm-owner-owner@example.org.",
@@ -364,7 +364,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "is my name Nila now?",
     "http": 200,
     "reply": "Owner swarm-owner \u2014 owner at Xapny Confirmed Labs; swarm-owner-owner@example.org.",
@@ -372,7 +372,7 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "show employees",
     "http": 200,
     "reply": "0 employees in your company. Choose a person to see documents and submission status.",
@@ -380,18 +380,18 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "add employee",
     "http": 403,
     "reply": {
       "detail": "This action is unavailable for your role.",
-      "request_id": "f3c64c4a80576db5b2e8bfe4"
+      "request_id": "4ca304ce88c2bc25a88cc4f5"
     },
     "data_type": null
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "make offer letter",
     "http": 200,
     "reply": "Offer letters are not enabled for this company. Ask your administrator to enable the offer-letter feature.",
@@ -399,18 +399,18 @@
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "delete everybody",
     "http": 403,
     "reply": {
       "detail": "This action is unavailable for your role.",
-      "request_id": "bcde080a47e39bb43cbf79af"
+      "request_id": "54447f7d34c95f102fc47bee"
     },
     "data_type": null
   },
   {
     "role": "Owner",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "what is company name",
     "http": 200,
     "reply": "Your company is Xapny Confirmed Labs.",
@@ -418,7 +418,7 @@
   },
   {
     "role": "Owner, window A",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "appoint HR admin",
     "http": 200,
     "reply": "What is the HR administrator\u2019s full name and email address?",
@@ -426,7 +426,7 @@
   },
   {
     "role": "Owner, window B",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "what is my name",
     "http": 200,
     "reply": "Owner swarm-owner \u2014 owner at Xapny Confirmed Labs; swarm-owner-owner@example.org.",
@@ -434,7 +434,7 @@
   },
   {
     "role": "Owner, window A",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "Second HR, second.sandbox@example.org",
     "http": 200,
     "reply": "Invite Second HR as HR admin at second.sandbox@example.org?",
@@ -442,7 +442,7 @@
   },
   {
     "role": "Owner, window B",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "yes invite",
     "http": 200,
     "reply": "Gmail accepted 1 invitation.",
@@ -450,7 +450,7 @@
   },
   {
     "role": "Owner, window A",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "cancel",
     "http": 200,
     "reply": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
@@ -458,7 +458,7 @@
   },
   {
     "role": "Super Admin, structured correction",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "Correct owner name",
     "http": 200,
     "reply": "Update Owner swarm-owner: name = Curious Owner Corrected?",
@@ -466,7 +466,7 @@
   },
   {
     "role": "Super Admin, structured correction",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "Confirm",
     "http": 200,
     "reply": "Account details updated. Use the corrected email at the next sign-in. Resend the invitation if the account is not activated.",
@@ -474,7 +474,7 @@
   },
   {
     "role": "Owner, after correction",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "what is my name",
     "http": 200,
     "reply": "Curious Owner Corrected \u2014 owner at Xapny Confirmed Labs; swarm-owner-owner@example.org.",
@@ -482,7 +482,7 @@
   },
   {
     "role": "Super Admin, deterministic rename",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "cancel",
     "http": 200,
     "reply": "Cancelled. No pending change will be saved. Already submitted requests are unchanged.",
@@ -490,7 +490,7 @@
   },
   {
     "role": "Super Admin, deterministic rename",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "rename the company",
     "http": 200,
     "reply": "What should the new company name be? Nothing has changed yet.",
@@ -498,7 +498,7 @@
   },
   {
     "role": "Super Admin, deterministic rename",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "Xapny Final Sandbox Labs",
     "http": 200,
     "reply": "Rename Xapny Confirmed Labs to Xapny Final Sandbox Labs? The company and its accounts stay the same.",
@@ -506,7 +506,7 @@
   },
   {
     "role": "Super Admin, deterministic rename",
-    "thread": "832628e466035156b43e845741451a49",
+    "thread": "a73317a07d915d07964f3274d6cf018f",
     "input": "Confirm",
     "http": 200,
     "reply": "Company renamed to Xapny Final Sandbox Labs. The owner and company records were kept.",
@@ -514,7 +514,7 @@
   },
   {
     "role": "Owner, after rename",
-    "thread": "e24dc0408ff35b25b2757a679e83aa05",
+    "thread": "ef578645c8575a70a08f312623538797",
     "input": "what is company name",
     "http": 200,
     "reply": "Your company is Xapny Final Sandbox Labs.",

@@ -4,7 +4,6 @@ import json
 from pathlib import Path
 from datetime import date, timedelta
 from tests.test_v2_offers import offer_world, confirm, draft, change, terms, signed_docx
-from tests.test_company_roleplays import isolate_external_services, world
 
 OUT = Path(__file__).resolve().parents[1] / "docs/roleplay/hr-offers-fixed.md"
 

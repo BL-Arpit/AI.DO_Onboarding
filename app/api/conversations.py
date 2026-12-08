@@ -3,13 +3,34 @@ from collections.abc import Callable
 from copy import deepcopy
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from pydantic import ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from pymongo.errors import PyMongoError
 
 from app.api.onboarding import permit
-from app.chat.onboarding_agent import Turn, attach_to, reply_to
 from app.core.auth import current_user, write_access
 from app.repositories import conversations
+
+
+class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    text: str = Field(min_length=1, max_length=3000)
+    action: str | None = None
+    fields: dict | None = None
+    confirmation_id: str | None = Field(default=None, max_length=32)
+    organization_id: str | None = Field(default=None, max_length=40)
+    setup: dict | None = None
+    payload: dict | None = None
+    draft_id: str | None = Field(default=None, max_length=32)
+
+
+def attach_to(request, state, file, document_type, user):
+    from app.api import onboarding
+
+    if user["role"] == "employee":
+        person = onboarding.document(request, file, document_type, user=user)
+        return "Document received. It is saved for your application; HR has not approved it yet.", {"type": "profile", "profile": person}
+    preview = onboarding.preview(request, file, user=user)
+    return f"Previewed {len(preview['accepted'])} accepted and {len(preview['rejected'])} rejected rows.", {"type": "import", **preview}
 
 router = APIRouter(prefix="/api/conversations", tags=["Conversations"])
 
@@ -96,9 +117,13 @@ def _run_action(user_id, thread_id, text, action):
 @router.post("/{thread_id}/turn")
 def turn(thread_id: str, body: Turn, user=Depends(write_access)):
     _require_access(user)
+    from app.agent.loop import run_agent_v2
+
     return _run_action(
-        user["id"], thread_id, body.text,
-        lambda thread, state: reply_to(thread, state, body, user),
+        user["id"],
+        thread_id,
+        body.text,
+        lambda thread, state: run_agent_v2(thread, state, body, user),
     )
 
 

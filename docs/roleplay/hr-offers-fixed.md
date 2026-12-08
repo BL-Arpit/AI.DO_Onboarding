@@ -10,9 +10,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.414131+00:00",
+  "updated_at": "2026-12-08T08:40:45.558804+00:00",
   "messages": [
     {
       "role": "user",
@@ -36,9 +36,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.422961+00:00",
+  "updated_at": "2026-12-08T08:40:45.592581+00:00",
   "messages": [
     {
       "role": "user",
@@ -49,7 +49,7 @@ HTTP 200
       "text": "Review the employee details below, or tell me what to change.",
       "data": {
         "type": "employee_draft",
-        "id": "cfe7e683752926f56ea493eb2b6ee41b",
+        "id": "58cf27f431c367c12c7c83f1d6b8faa1",
         "fields": {
           "name": "",
           "email": "",
@@ -65,7 +65,7 @@ HTTP 200
   ],
   "offset": 0,
   "active_setup": null,
-  "active_draft": "cfe7e683752926f56ea493eb2b6ee41b",
+  "active_draft": "58cf27f431c367c12c7c83f1d6b8faa1",
   "active_confirmation": null
 }
 ```
@@ -76,9 +76,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.429615+00:00",
+  "updated_at": "2026-12-08T08:40:45.625582+00:00",
   "messages": [
     {
       "role": "user",
@@ -89,7 +89,7 @@ HTTP 200
       "text": "Review the employee details below, or tell me what to change.",
       "data": {
         "type": "employee_draft",
-        "id": "cfe7e683752926f56ea493eb2b6ee41b",
+        "id": "58cf27f431c367c12c7c83f1d6b8faa1",
         "fields": {
           "name": "",
           "email": "",
@@ -105,7 +105,7 @@ HTTP 200
   ],
   "offset": 0,
   "active_setup": null,
-  "active_draft": "cfe7e683752926f56ea493eb2b6ee41b",
+  "active_draft": "58cf27f431c367c12c7c83f1d6b8faa1",
   "active_confirmation": null
 }
 ```
@@ -116,9 +116,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.436582+00:00",
+  "updated_at": "2026-12-08T08:40:45.659581+00:00",
   "messages": [
     {
       "role": "user",
@@ -129,7 +129,7 @@ HTTP 200
       "text": "Review the employee details below, or tell me what to change.",
       "data": {
         "type": "employee_draft",
-        "id": "cfe7e683752926f56ea493eb2b6ee41b",
+        "id": "58cf27f431c367c12c7c83f1d6b8faa1",
         "fields": {
           "name": "Ravi",
           "email": "",
@@ -144,7 +144,7 @@ HTTP 200
   ],
   "offset": 0,
   "active_setup": null,
-  "active_draft": "cfe7e683752926f56ea493eb2b6ee41b",
+  "active_draft": "58cf27f431c367c12c7c83f1d6b8faa1",
   "active_confirmation": null
 }
 ```
@@ -155,9 +155,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.443075+00:00",
+  "updated_at": "2026-12-08T08:40:45.727402+00:00",
   "messages": [
     {
       "role": "user",
@@ -173,7 +173,7 @@ HTTP 200
   ],
   "offset": 0,
   "active_setup": null,
-  "active_draft": "cfe7e683752926f56ea493eb2b6ee41b",
+  "active_draft": "58cf27f431c367c12c7c83f1d6b8faa1",
   "active_confirmation": null
 }
 ```
@@ -184,9 +184,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.450165+00:00",
+  "updated_at": "2026-12-08T08:40:45.792174+00:00",
   "messages": [
     {
       "role": "user",
@@ -199,7 +199,7 @@ HTTP 200
   ],
   "offset": 0,
   "active_setup": null,
-  "active_draft": "cfe7e683752926f56ea493eb2b6ee41b",
+  "active_draft": "58cf27f431c367c12c7c83f1d6b8faa1",
   "active_confirmation": null
 }
 ```
@@ -210,9 +210,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.457185+00:00",
+  "updated_at": "2026-12-08T08:40:45.848174+00:00",
   "messages": [
     {
       "role": "user",
@@ -236,9 +236,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.465891+00:00",
+  "updated_at": "2026-12-08T08:40:45.888145+00:00",
   "messages": [
     {
       "role": "user",
@@ -251,7 +251,7 @@ HTTP 200
         "type": "employees",
         "employees": [
           {
-            "id": "e01727402eba64ada9a8c39e",
+            "id": "fd936ddd74f8a699f7a41813",
             "name": "Karthik Reddy",
             "email": "candidate@example.org",
             "phone": "9876543210",
@@ -276,9 +276,9 @@ HTTP 200
 
 ```json
 {
-  "id": "502f9768468255f5ab0ad71229384e01",
+  "id": "ccef78466af05063b64d6de4c3d92ead",
   "title": "Add employee",
-  "updated_at": "2026-12-04T19:07:47.477621+00:00",
+  "updated_at": "2026-12-08T08:40:45.943668+00:00",
   "messages": [
     {
       "role": "user",
@@ -290,7 +290,7 @@ HTTP 200
       "data": {
         "type": "employee",
         "employee": {
-          "id": "e01727402eba64ada9a8c39e",
+          "id": "fd936ddd74f8a699f7a41813",
           "name": "Karthik Reddy",
           "email": "candidate@example.org",
           "phone": "9876543210",
@@ -333,7 +333,7 @@ HTTP 403
 ```json
 {
   "detail": "Complete your onboarding before using this feature.",
-  "request_id": "b44294dd1484bf013e00c119"
+  "request_id": "6eba51e9166668abb3e2d50a"
 }
 ```
 
@@ -356,7 +356,7 @@ HTTP 404
 ```json
 {
   "detail": "Offer unavailable.",
-  "request_id": "dec1bde93267f67b1ac06d16"
+  "request_id": "a215c4000275fe9a4796f023"
 }
 ```
 
@@ -367,7 +367,7 @@ HTTP 422
 ```json
 {
   "detail": "Confirm the company legal review before sending.",
-  "request_id": "ada5aa4391502151b9a8177d"
+  "request_id": "6eb43a1bd89ea76b275fce5f"
 }
 ```
 
@@ -378,7 +378,7 @@ HTTP 403
 ```json
 {
   "detail": "This feature action is unavailable for your role.",
-  "request_id": "50e726becd01d70b41c11563"
+  "request_id": "2c7f2d9491c96f41a3436338"
 }
 ```
 
@@ -391,7 +391,7 @@ HTTP 422
 ```json
 {
   "detail": "This is the unchanged unsigned offer. Sign it and upload the returned copy. HR must still verify the signature.",
-  "request_id": "8541cc382d65f5f1bc1bdd47"
+  "request_id": "949b321beb407007485cfe46"
 }
 ```
 
@@ -401,22 +401,22 @@ HTTP 200
 
 ```json
 {
-  "id": "7119b409f9aa8a3f445daa308e27b9d0",
-  "employee_id": "e01727402eba64ada9a8c39e",
+  "id": "7620ece455eb6c391b4df62e4149fe22",
+  "employee_id": "fd936ddd74f8a699f7a41813",
   "letter_version": 1,
   "revision": 3,
   "status": "signed_copy_received",
   "delivery": "sent_manually",
-  "reference": "OFFER-20261205-7119B409",
-  "created_at": 1796411267.6693604,
-  "updated_at": 1796411267.859934,
-  "valid_until": "2026-12-12",
+  "reference": "OFFER-20261208-7620ECE4",
+  "created_at": 1796719246.880297,
+  "updated_at": 1796719247.5740852,
+  "valid_until": "2026-12-15",
   "terms": {
     "designation": "Engineer",
     "department": "Engineering",
     "work_location": "Bengaluru",
     "reporting_manager": "Nila Rao",
-    "joining_date": "2026-12-19",
+    "joining_date": "2026-12-22",
     "employment_type": "full_time",
     "probation": "3 months",
     "currency": "INR",
@@ -429,36 +429,36 @@ HTTP 200
     "working_hours": "40 hours/week",
     "leave_policy": "20 days/year",
     "notice_period": "30 days",
-    "valid_until": "2026-12-12",
+    "valid_until": "2026-12-15",
     "hr_signatory_id": null
   },
   "files": [
     {
-      "id": "4c53a90dca24b966f3c313789b743c20",
+      "id": "475027d572d628b1fbab525214298652",
       "category": "generated_docx",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "size": 37476,
-      "sha256": "59e7f974ca916b0bfc814b91e4fb65dcaa7ad555f76629bb87a91121521241aa",
-      "filename": "OFFER-20261205-7119B409.docx",
-      "created_at": 1796411267.6701345
+      "sha256": "a9c4ed4ebd5e453f3c164bc756ae9ebad5d5429373569cbe50eaa643a06c4131",
+      "filename": "OFFER-20261208-7620ECE4.docx",
+      "created_at": 1796719246.880297
     },
     {
-      "id": "e3bea0f684880e8bb4132b92d9d1fb72",
+      "id": "b2e5692cc9e86516783622756db1ed98",
       "category": "generated_pdf",
       "mime": "application/pdf",
-      "size": 2845,
-      "sha256": "6ecd432532ce5e0af7336e73190b757950197e6fbb201c67d21a74c7ab721cf5",
-      "filename": "OFFER-20261205-7119B409.pdf",
-      "created_at": 1796411267.6702032
+      "size": 2846,
+      "sha256": "21864a58ede9948fd2e775dca3b353d945937c8b499260d706dd5c0fefc9d44e",
+      "filename": "OFFER-20261208-7620ECE4.pdf",
+      "created_at": 1796719246.881312
     },
     {
-      "id": "19a0568039f400af165a315a65d4bd86",
+      "id": "77dee507bf230c6527970822f1244068",
       "category": "signed",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "size": 37498,
-      "sha256": "d354d728dba63cf4aaa759e78ed9bb59fd9bc6e821d29b46229379a4e34de8c2",
+      "sha256": "e5f7eddd271925c8b215aaf64f84b9391e3baacb313102346d643ed6bb7a600c",
       "filename": "signed.docx",
-      "created_at": 1796411267.8598254
+      "created_at": 1796719247.5740852
     }
   ]
 }
@@ -470,22 +470,22 @@ HTTP 200
 
 ```json
 {
-  "id": "7119b409f9aa8a3f445daa308e27b9d0",
-  "employee_id": "e01727402eba64ada9a8c39e",
+  "id": "7620ece455eb6c391b4df62e4149fe22",
+  "employee_id": "fd936ddd74f8a699f7a41813",
   "letter_version": 1,
   "revision": 4,
   "status": "hr_verified",
   "delivery": "sent_manually",
-  "reference": "OFFER-20261205-7119B409",
-  "created_at": 1796411267.6693604,
-  "updated_at": 1796411267.8770823,
-  "valid_until": "2026-12-12",
+  "reference": "OFFER-20261208-7620ECE4",
+  "created_at": 1796719246.880297,
+  "updated_at": 1796719247.6699543,
+  "valid_until": "2026-12-15",
   "terms": {
     "designation": "Engineer",
     "department": "Engineering",
     "work_location": "Bengaluru",
     "reporting_manager": "Nila Rao",
-    "joining_date": "2026-12-19",
+    "joining_date": "2026-12-22",
     "employment_type": "full_time",
     "probation": "3 months",
     "currency": "INR",
@@ -498,36 +498,36 @@ HTTP 200
     "working_hours": "40 hours/week",
     "leave_policy": "20 days/year",
     "notice_period": "30 days",
-    "valid_until": "2026-12-12",
+    "valid_until": "2026-12-15",
     "hr_signatory_id": null
   },
   "files": [
     {
-      "id": "4c53a90dca24b966f3c313789b743c20",
+      "id": "475027d572d628b1fbab525214298652",
       "category": "generated_docx",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "size": 37476,
-      "sha256": "59e7f974ca916b0bfc814b91e4fb65dcaa7ad555f76629bb87a91121521241aa",
-      "filename": "OFFER-20261205-7119B409.docx",
-      "created_at": 1796411267.6701345
+      "sha256": "a9c4ed4ebd5e453f3c164bc756ae9ebad5d5429373569cbe50eaa643a06c4131",
+      "filename": "OFFER-20261208-7620ECE4.docx",
+      "created_at": 1796719246.880297
     },
     {
-      "id": "e3bea0f684880e8bb4132b92d9d1fb72",
+      "id": "b2e5692cc9e86516783622756db1ed98",
       "category": "generated_pdf",
       "mime": "application/pdf",
-      "size": 2845,
-      "sha256": "6ecd432532ce5e0af7336e73190b757950197e6fbb201c67d21a74c7ab721cf5",
-      "filename": "OFFER-20261205-7119B409.pdf",
-      "created_at": 1796411267.6702032
+      "size": 2846,
+      "sha256": "21864a58ede9948fd2e775dca3b353d945937c8b499260d706dd5c0fefc9d44e",
+      "filename": "OFFER-20261208-7620ECE4.pdf",
+      "created_at": 1796719246.881312
     },
     {
-      "id": "19a0568039f400af165a315a65d4bd86",
+      "id": "77dee507bf230c6527970822f1244068",
       "category": "signed",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "size": 37498,
-      "sha256": "d354d728dba63cf4aaa759e78ed9bb59fd9bc6e821d29b46229379a4e34de8c2",
+      "sha256": "e5f7eddd271925c8b215aaf64f84b9391e3baacb313102346d643ed6bb7a600c",
       "filename": "signed.docx",
-      "created_at": 1796411267.8598254
+      "created_at": 1796719247.5740852
     }
   ]
 }
@@ -540,12 +540,12 @@ HTTP 200
 ```json
 {
   "user": {
-    "id": "5f204b0a6c5d446d56b05bb1a73d40e3",
+    "id": "90ee5bfa9d2f35ab0d74017abcff4f2c",
     "name": "Karthik Reddy",
     "email": "candidate@example.org",
     "role": "employee",
     "must_change": 0,
-    "tenant_id": "51f48d14b002b5d64fa96d6123dacfcf",
+    "tenant_id": "a529b990f15928f9da5a081339b13af6",
     "employment_status": "active",
     "status_reason": null,
     "restricted": false
@@ -559,9 +559,9 @@ HTTP 200
 
 ```json
 {
-  "id": "9f3b38dea78455e59b87601d89ba2d1c",
+  "id": "bb4a019f6b39549baa1d33766fa49938",
   "title": "hii where do i start??",
-  "updated_at": "2026-12-04T19:07:47.901287+00:00",
+  "updated_at": "2026-12-08T08:40:47.770404+00:00",
   "messages": [
     {
       "role": "user",
@@ -585,9 +585,9 @@ HTTP 200
 
 ```json
 {
-  "id": "9f3b38dea78455e59b87601d89ba2d1c",
+  "id": "bb4a019f6b39549baa1d33766fa49938",
   "title": "hii where do i start??",
-  "updated_at": "2026-12-04T19:07:47.910197+00:00",
+  "updated_at": "2026-12-08T08:40:47.799455+00:00",
   "messages": [
     {
       "role": "user",
@@ -598,7 +598,7 @@ HTTP 200
       "text": "Send this request to HR? change my name to Karthik Reddi",
       "data": {
         "type": "confirmation",
-        "id": "13f24df1be07de66db91ccff134b94d7",
+        "id": "ed6bda5dd03a9e3f7e7869dffa586b14",
         "summary": "Send this request to HR? change my name to Karthik Reddi",
         "operation": "request_hr",
         "confirm_label": "Send request to HR"
@@ -608,7 +608,7 @@ HTTP 200
   "offset": 0,
   "active_setup": null,
   "active_draft": null,
-  "active_confirmation": "13f24df1be07de66db91ccff134b94d7"
+  "active_confirmation": "ed6bda5dd03a9e3f7e7869dffa586b14"
 }
 ```
 
@@ -618,9 +618,9 @@ HTTP 200
 
 ```json
 {
-  "id": "9f3b38dea78455e59b87601d89ba2d1c",
+  "id": "bb4a019f6b39549baa1d33766fa49938",
   "title": "hii where do i start??",
-  "updated_at": "2026-12-04T19:07:47.918632+00:00",
+  "updated_at": "2026-12-08T08:40:47.828194+00:00",
   "messages": [
     {
       "role": "user",
@@ -655,7 +655,7 @@ HTTP 200
   "offset": 0,
   "active_setup": null,
   "active_draft": null,
-  "active_confirmation": "13f24df1be07de66db91ccff134b94d7"
+  "active_confirmation": "ed6bda5dd03a9e3f7e7869dffa586b14"
 }
 ```
 
@@ -665,9 +665,9 @@ HTTP 200
 
 ```json
 {
-  "id": "9f3b38dea78455e59b87601d89ba2d1c",
+  "id": "bb4a019f6b39549baa1d33766fa49938",
   "title": "hii where do i start??",
-  "updated_at": "2026-12-04T19:07:47.925702+00:00",
+  "updated_at": "2026-12-08T08:40:47.857690+00:00",
   "messages": [
     {
       "role": "user",
@@ -681,7 +681,7 @@ HTTP 200
   "offset": 0,
   "active_setup": null,
   "active_draft": null,
-  "active_confirmation": "13f24df1be07de66db91ccff134b94d7"
+  "active_confirmation": "ed6bda5dd03a9e3f7e7869dffa586b14"
 }
 ```
 
@@ -691,9 +691,9 @@ HTTP 200
 
 ```json
 {
-  "id": "9f3b38dea78455e59b87601d89ba2d1c",
+  "id": "bb4a019f6b39549baa1d33766fa49938",
   "title": "hii where do i start??",
-  "updated_at": "2026-12-04T19:07:47.932875+00:00",
+  "updated_at": "2026-12-08T08:40:47.890883+00:00",
   "messages": [
     {
       "role": "user",
@@ -710,7 +710,7 @@ HTTP 200
   "offset": 0,
   "active_setup": null,
   "active_draft": null,
-  "active_confirmation": "13f24df1be07de66db91ccff134b94d7"
+  "active_confirmation": "ed6bda5dd03a9e3f7e7869dffa586b14"
 }
 ```
 
@@ -720,9 +720,9 @@ HTTP 200
 
 ```json
 {
-  "id": "9f3b38dea78455e59b87601d89ba2d1c",
+  "id": "bb4a019f6b39549baa1d33766fa49938",
   "title": "hii where do i start??",
-  "updated_at": "2026-12-04T19:07:47.942476+00:00",
+  "updated_at": "2026-12-08T08:40:47.974204+00:00",
   "messages": [
     {
       "role": "user",
@@ -734,7 +734,7 @@ HTTP 200
       "data": {
         "type": "profile",
         "profile": {
-          "id": "e01727402eba64ada9a8c39e",
+          "id": "fd936ddd74f8a699f7a41813",
           "name": "Karthik Reddy",
           "email": "candidate@example.org",
           "phone": "9876543210",
@@ -766,7 +766,7 @@ HTTP 200
   "offset": 0,
   "active_setup": null,
   "active_draft": null,
-  "active_confirmation": "13f24df1be07de66db91ccff134b94d7"
+  "active_confirmation": "ed6bda5dd03a9e3f7e7869dffa586b14"
 }
 ```
 
@@ -776,9 +776,9 @@ HTTP 200
 
 ```json
 {
-  "id": "9f3b38dea78455e59b87601d89ba2d1c",
+  "id": "bb4a019f6b39549baa1d33766fa49938",
   "title": "hii where do i start??",
-  "updated_at": "2026-12-04T19:07:47.949472+00:00",
+  "updated_at": "2026-12-08T08:40:48.004559+00:00",
   "messages": [
     {
       "role": "user",
@@ -792,7 +792,7 @@ HTTP 200
   "offset": 0,
   "active_setup": null,
   "active_draft": null,
-  "active_confirmation": "13f24df1be07de66db91ccff134b94d7"
+  "active_confirmation": "ed6bda5dd03a9e3f7e7869dffa586b14"
 }
 ```
 
@@ -809,7 +809,7 @@ HTTP 422
       "message": "String should have at least 1 character"
     }
   ],
-  "request_id": "f917d8ce34e8dc2f28882e51"
+  "request_id": "3383086bb81b96abaa46769b"
 }
 ```
 
@@ -819,7 +819,7 @@ HTTP 200
 
 ```json
 {
-  "confirmation_id": "246a356e5e59cb8e02c6897a659172d1",
+  "confirmation_id": "a0e996bf7378bb2bee4c1a164c973bfe",
   "operation": "offer.generate",
   "expires_in": 600
 }
@@ -831,16 +831,16 @@ HTTP 200
 
 ```json
 {
-  "id": "6c3f6ad785206c9593113166713059c4",
-  "employee_id": "e01727402eba64ada9a8c39e",
+  "id": "7b4c9ac81759f24608df257efa79b673",
+  "employee_id": "fd936ddd74f8a699f7a41813",
   "letter_version": 2,
   "revision": 1,
   "status": "draft",
   "delivery": "not_sent",
-  "reference": "OFFER-20261205-6C3F6AD7",
-  "created_at": 1796411268.0148733,
-  "updated_at": 1796411268.0148733,
-  "valid_until": "2026-12-12",
+  "reference": "OFFER-20261208-7B4C9AC8",
+  "created_at": 1796719248.2274153,
+  "updated_at": 1796719248.2274153,
+  "valid_until": "2026-12-15",
   "terms": {
     "designation": "Engineer",
     "department": "Engineering",
@@ -859,27 +859,27 @@ HTTP 200
     "working_hours": "40 hours/week",
     "leave_policy": "20 days/year",
     "notice_period": "30 days",
-    "valid_until": "2026-12-12",
+    "valid_until": "2026-12-15",
     "hr_signatory_id": null
   },
   "files": [
     {
-      "id": "5abe75be8f8a63f3028dfb305449b0a4",
+      "id": "b04a18edc0537b98e8ba515c30eba509",
       "category": "generated_docx",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "size": 37480,
-      "sha256": "aec435d7d9e1475858cf8f1f901bde434dade5c17f14c54fb97994124f81ed10",
-      "filename": "OFFER-20261205-6C3F6AD7.docx",
-      "created_at": 1796411268.0149777
+      "sha256": "d1684af25eb167f1a512283a2daa882b1fe2738f9efe3a986ea4dd3eb4d9f47a",
+      "filename": "OFFER-20261208-7B4C9AC8.docx",
+      "created_at": 1796719248.2274153
     },
     {
-      "id": "5a74a7810d855b427651a25f3e746096",
+      "id": "eda2c89c74a9cbd95b2403bc7e7135b9",
       "category": "generated_pdf",
       "mime": "application/pdf",
       "size": 2853,
-      "sha256": "94985cd344241901dad1e766a6a5e830f2f9b4608e7e554ce8149eabd1d968ef",
-      "filename": "OFFER-20261205-6C3F6AD7.pdf",
-      "created_at": 1796411268.015013
+      "sha256": "0db21f398e4167cecc701fdc684bbf51e03f9f6e8f434306ca825fae0cb70fa5",
+      "filename": "OFFER-20261208-7B4C9AC8.pdf",
+      "created_at": 1796719248.2274153
     }
   ]
 }
@@ -891,7 +891,7 @@ HTTP 200
 
 ```json
 {
-  "confirmation_id": "fdba3ca6883b0592c01973d6726cf894",
+  "confirmation_id": "c90688e2c7d6190624bca89065bb507f",
   "operation": "offer.generate",
   "expires_in": 600
 }
@@ -903,22 +903,22 @@ HTTP 200
 
 ```json
 {
-  "id": "f766cb53011a7ab4f3689c3032785226",
-  "employee_id": "e01727402eba64ada9a8c39e",
+  "id": "9887b0d057de1c42fd5c4d45e42dd966",
+  "employee_id": "fd936ddd74f8a699f7a41813",
   "letter_version": 3,
   "revision": 1,
   "status": "draft",
   "delivery": "not_sent",
-  "reference": "OFFER-20261205-F766CB53",
-  "created_at": 1796411268.0652308,
-  "updated_at": 1796411268.0652308,
-  "valid_until": "2027-01-04",
+  "reference": "OFFER-20261208-9887B0D0",
+  "created_at": 1796719248.4414504,
+  "updated_at": 1796719248.4414504,
+  "valid_until": "2027-01-07",
   "terms": {
     "designation": "Engineer",
     "department": "Engineering",
     "work_location": "Bengaluru",
     "reporting_manager": "Nila Rao",
-    "joining_date": "2026-12-06",
+    "joining_date": "2026-12-09",
     "employment_type": "full_time",
     "probation": "3 months",
     "currency": "INR",
@@ -931,27 +931,27 @@ HTTP 200
     "working_hours": "40 hours/week",
     "leave_policy": "20 days/year",
     "notice_period": "30 days",
-    "valid_until": "2027-01-04",
+    "valid_until": "2027-01-07",
     "hr_signatory_id": null
   },
   "files": [
     {
-      "id": "9ed1a334c88d6d8724dcc83ac39a99c6",
+      "id": "4244d637b94f930467196177428e4656",
       "category": "generated_docx",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "size": 37480,
-      "sha256": "df41608acd087a20144372593d66eee4e438b73f2b5e663e0612b2dfab9d7610",
-      "filename": "OFFER-20261205-F766CB53.docx",
-      "created_at": 1796411268.0655062
+      "size": 37481,
+      "sha256": "695a1782f361e19b35c241ed5599dbeb5bb2003286fdac93998bb4491b1695e1",
+      "filename": "OFFER-20261208-9887B0D0.docx",
+      "created_at": 1796719248.4414504
     },
     {
-      "id": "af8f2905db889d43c60de2b69197a99f",
+      "id": "f9212f4ddbd1eaa7fce2ccef65d6dc20",
       "category": "generated_pdf",
       "mime": "application/pdf",
-      "size": 2853,
-      "sha256": "c834b7d8b74acfd26152779fa540f08001239a04f4434c5d56e66cab24d61d7d",
-      "filename": "OFFER-20261205-F766CB53.pdf",
-      "created_at": 1796411268.0655458
+      "size": 2851,
+      "sha256": "55c3a73415f915af11b33a3b1a49c587b313fa9dad9d2ac21c5b5289b533248c",
+      "filename": "OFFER-20261208-9887B0D0.pdf",
+      "created_at": 1796719248.4414504
     }
   ]
 }
@@ -963,7 +963,7 @@ HTTP 200
 
 ```json
 {
-  "confirmation_id": "971e74b4e3844f56cf3a0e50eec332fa",
+  "confirmation_id": "f58fa56a8e7bdca58661352dab544685",
   "operation": "offer.generate",
   "expires_in": 600
 }
@@ -975,22 +975,22 @@ HTTP 200
 
 ```json
 {
-  "id": "72b2b6a6cbf55467411fd29808ece49c",
-  "employee_id": "e01727402eba64ada9a8c39e",
+  "id": "3f61dcd50473e01056a7d8b70a83a2da",
+  "employee_id": "fd936ddd74f8a699f7a41813",
   "letter_version": 4,
   "revision": 1,
   "status": "draft",
   "delivery": "not_sent",
-  "reference": "OFFER-20261205-72B2B6A6",
-  "created_at": 1796411268.110007,
-  "updated_at": 1796411268.110007,
-  "valid_until": "2026-12-12",
+  "reference": "OFFER-20261208-3F61DCD5",
+  "created_at": 1796719248.6150293,
+  "updated_at": 1796719248.6150293,
+  "valid_until": "2026-12-15",
   "terms": {
     "designation": "Engineer",
     "department": "Engineering",
     "work_location": "Bengaluru",
     "reporting_manager": "Nila Rao",
-    "joining_date": "2026-12-19",
+    "joining_date": "2026-12-22",
     "employment_type": "full_time",
     "probation": "3 months",
     "currency": "ZZZ",
@@ -1003,27 +1003,27 @@ HTTP 200
     "working_hours": "40 hours/week",
     "leave_policy": "20 days/year",
     "notice_period": "30 days",
-    "valid_until": "2026-12-12",
+    "valid_until": "2026-12-15",
     "hr_signatory_id": null
   },
   "files": [
     {
-      "id": "0b7d999600607b981adcc825e395a14a",
+      "id": "a1e8baacfc63f6958271fddd4cbe52bf",
       "category": "generated_docx",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       "size": 37477,
-      "sha256": "47644b035f307f9485aa3b2fbeb9b037c7a40fff105201e2c2a2316b2c3c5f26",
-      "filename": "OFFER-20261205-72B2B6A6.docx",
-      "created_at": 1796411268.1100984
+      "sha256": "e0dfc8cecfd11795384ad785bdd57080e2a86b5936f2e6195dd07504ce4078df",
+      "filename": "OFFER-20261208-3F61DCD5.docx",
+      "created_at": 1796719248.6160343
     },
     {
-      "id": "103259927a1e9495b2e85eb1d6cec548",
+      "id": "3750e6506c3bf212593886740f28277c",
       "category": "generated_pdf",
       "mime": "application/pdf",
-      "size": 2845,
-      "sha256": "a03d8d622ef7b648344f87eb51097d5e7f1b58bfd71c72ff244a41dba219d248",
-      "filename": "OFFER-20261205-72B2B6A6.pdf",
-      "created_at": 1796411268.1101298
+      "size": 2846,
+      "sha256": "0de98a673d186aeee961a1888e45aa3e35e4327ce099d9ca61d3b8f7087c8b3e",
+      "filename": "OFFER-20261208-3F61DCD5.pdf",
+      "created_at": 1796719248.6160343
     }
   ]
 }
@@ -1035,7 +1035,7 @@ HTTP 200
 
 ```json
 {
-  "confirmation_id": "ecee141269782936e02ad332f600c9ad",
+  "confirmation_id": "d9b7f3ca9368dfb64aeec00d144dcad4",
   "operation": "offer.generate",
   "expires_in": 600
 }
@@ -1047,22 +1047,22 @@ HTTP 200
 
 ```json
 {
-  "id": "05b4bd384911097b56672d86ca65b847",
-  "employee_id": "e01727402eba64ada9a8c39e",
+  "id": "c7257de1236524b64ccc9020af7100ac",
+  "employee_id": "fd936ddd74f8a699f7a41813",
   "letter_version": 5,
   "revision": 1,
   "status": "draft",
   "delivery": "not_sent",
-  "reference": "OFFER-20261205-05B4BD38",
-  "created_at": 1796411268.1681597,
-  "updated_at": 1796411268.1681597,
-  "valid_until": "2026-12-12",
+  "reference": "OFFER-20261208-C7257DE1",
+  "created_at": 1796719248.8565023,
+  "updated_at": 1796719248.8565023,
+  "valid_until": "2026-12-15",
   "terms": {
     "designation": "Engineer",
     "department": "Engineering",
     "work_location": "Bengaluru",
     "reporting_manager": "Nila Rao",
-    "joining_date": "2026-12-19",
+    "joining_date": "2026-12-22",
     "employment_type": "full_time",
     "probation": "3 months",
     "currency": "INR",
@@ -1075,27 +1075,27 @@ HTTP 200
     "working_hours": "40 hours/week",
     "leave_policy": "20 days/year",
     "notice_period": "30 days",
-    "valid_until": "2026-12-12",
+    "valid_until": "2026-12-15",
     "hr_signatory_id": null
   },
   "files": [
     {
-      "id": "126e68ab5c49d14873d27d8677b92243",
+      "id": "60c25841e92cbfd85cb0ca179fa3c3f0",
       "category": "generated_docx",
       "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      "size": 37472,
-      "sha256": "4e63dfc18319cbd9fda59b4db3ac7c2230b34d3e41fbe9408c99ccfddc78564b",
-      "filename": "OFFER-20261205-05B4BD38.docx",
-      "created_at": 1796411268.168253
+      "size": 37474,
+      "sha256": "a6d04b09876392d05f4bce116cf09c71d87d4fdaa7ba521f5b1285b3c4114ffb",
+      "filename": "OFFER-20261208-C7257DE1.docx",
+      "created_at": 1796719248.8575006
     },
     {
-      "id": "1a831e2210f22ce4751338b6a318b495",
+      "id": "d5dc86c4bcc2d4e50b9a13d1798f214f",
       "category": "generated_pdf",
       "mime": "application/pdf",
-      "size": 2843,
-      "sha256": "78d449331a938a956bba888ac23c93803ca299f431e6312880cc6265d6af8ef8",
-      "filename": "OFFER-20261205-05B4BD38.pdf",
-      "created_at": 1796411268.1682847
+      "size": 2844,
+      "sha256": "fd10baf6a1c286823f40fccba311726a038612d7c782bcabc6bb2258abeba7b0",
+      "filename": "OFFER-20261208-C7257DE1.pdf",
+      "created_at": 1796719248.8575006
     }
   ]
 }
@@ -1114,7 +1114,7 @@ HTTP 422
       "message": "Input should be greater than or equal to 0"
     }
   ],
-  "request_id": "982fb77f524414e0e8f02c4e"
+  "request_id": "5f663fefdc79ce67620070a5"
 }
 ```
 
@@ -1129,7 +1129,7 @@ HTTP 422
       "valid_until (must not be in the past)"
     ]
   },
-  "request_id": "a3a5d78f441c7cffc38a6319"
+  "request_id": "5fc7e620ffc76e5e177959b6"
 }
 ```
 

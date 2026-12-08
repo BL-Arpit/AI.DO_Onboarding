@@ -1,0 +1,11 @@
+# Non-editable platform guardrails. No rules.md or company.md may override these.
+tenant_isolation: true
+super_admin_cannot_be_locked_out: true
+employees_never_read_other_employees_unless_granted: true
+destructive_actions_require_confirmation: true
+pii_access_audited: true
+protected_roles:
+  - super_admin
+  - owner
+  - hr_admin
+  - employee

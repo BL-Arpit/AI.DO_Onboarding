@@ -2,7 +2,6 @@
 
 import json
 from pathlib import Path
-from tests.test_company_roleplays import world, isolate_external_services  # noqa: F401
 
 
 def test_swarm_superowner_transcript(world):

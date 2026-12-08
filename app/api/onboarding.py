@@ -589,8 +589,7 @@ def submit(body: VersionInput, user=Depends(write_access)):
         employees.check_version(person, body.version)
         flow = person["workflow"]
         if len(flow["government_types"]) < flow["minimum_government"] or len(flow["bank_types"]) < flow["minimum_bank"]:
-            from app.chat.workflow_guide import guidance
-            raise HTTPException(422, "Your application has not been submitted. " + guidance(person))
+            raise HTTPException(422, "Your application has not been submitted. Complete your required documents first.")
         db.execute("UPDATE employees SET status='submitted',version=version+1 WHERE id=?", (person["id"],))
         audit(db, person["id"], user["id"], "submitted")
         updated = own(db, user)

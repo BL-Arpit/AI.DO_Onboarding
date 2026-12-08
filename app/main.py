@@ -111,9 +111,10 @@ def create_app():
         www_redirect=False,
     )
     app.add_middleware(RequestSecurity, settings=settings)
-    from app.api import administration, auth, conversations, identity, onboarding, organizations
+    from app.api import actions, administration, auth, conversations, identity, onboarding, organizations
 
     for router in (
+        actions.router,
         auth.router,
         onboarding.router,
         conversations.router,

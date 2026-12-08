@@ -6,7 +6,6 @@ from openpyxl import load_workbook
 from app.repositories import feature_schema
 from app.repositories.database import connection
 from app.services.excel import export_grid
-from tests.test_company_roleplays import isolate_external_services,world
 
 @pytest.fixture
 def sheet_world(world,monkeypatch):
