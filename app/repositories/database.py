@@ -126,12 +126,18 @@ def initialize_tenants(db):
         ("default","Default organization",json.dumps(DEFAULT_CONFIG),time.time()),
     )
     if postgres:
+        from app.core.features import enabled
+        role_check = (
+            "CHECK (length(role) BETWEEN 1 AND 60)"
+            if enabled("FEATURE_AGENT_V2")
+            else "CHECK (role IN ('owner','hr_admin','employee','super_admin')) NOT VALID"
+        )
         for statement in (
             "ALTER TABLE users ADD COLUMN IF NOT EXISTS tenant_id TEXT NOT NULL DEFAULT 'default' REFERENCES tenants(id)",
             "ALTER TABLE employees ADD COLUMN IF NOT EXISTS tenant_id TEXT NOT NULL DEFAULT 'default' REFERENCES tenants(id)",
             "ALTER TABLE employees ADD COLUMN IF NOT EXISTS metadata TEXT NOT NULL DEFAULT '{}'",
             "ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check",
-            "ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('owner','hr_admin','employee','super_admin'))",
+            "ALTER TABLE users ADD CONSTRAINT users_role_check " + role_check,
         ):
             db.execute(statement)
     else:

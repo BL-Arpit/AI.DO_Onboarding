@@ -1,0 +1,44 @@
+{
+  "cutover_allowed": false,
+  "compared": [
+    {
+      "scenario": "HR corrects employee name and phone",
+      "old_status": "confirmed",
+      "new_status": "completed",
+      "final_primary_state_equal": true,
+      "state": {
+        "user": {
+          "name": "Corrected Person",
+          "email": "engine-employee@example.org",
+          "role": "employee",
+          "disabled": 0,
+          "account_version": 2
+        },
+        "employee": {
+          "name": "Corrected Person",
+          "email": "engine-employee@example.org",
+          "phone": "9998887776",
+          "status": "draft",
+          "verification": "{}",
+          "version": 2
+        }
+      }
+    }
+  ],
+  "excluded_from_primary_state_diff": [
+    "Random proposal IDs",
+    "Audit and trace rows (both retained)",
+    "Invitation/job lifecycle",
+    "Conversation wording"
+  ],
+  "unmatched_required_scenarios": [
+    "Company creation and initial owner invitation",
+    "Full native old/new chat transcripts per role",
+    "Document upload/review/step completion",
+    "Offer send, signed return and employment activation",
+    "Google invitation/unlink lifecycle",
+    "Existing sheet UI parity",
+    "Multi-step onboarding with all side effects"
+  ],
+  "decision": "Keep FEATURE_AGENT_V2 disabled by default; retain Tier B and old endpoints."
+}

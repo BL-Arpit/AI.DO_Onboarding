@@ -1,0 +1,4 @@
+{
+  "direct_route_import_violations": [],
+  "scope": "New agent/engine/facade only; retained service dependencies not declared removed"
+}

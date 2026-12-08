@@ -1,0 +1,87 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+__________ test_studio_publish_propagates_to_actual_catalog_and_form ___________
+
+engine = (<tests.test_company_roleplays.World object at 0x7fda048b1eb0>, [{'id': 'b8ff65092b12d6a55fd4a70b12d8058a', 'name': 'S... 'key': 'phone', 'label': 'Phone', ...}], 'modules': ['core_hr', 'onboarding_offboarding', 'offer_letter'], ...}, ...})
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7fda048874a0>
+tmp_path = PosixPath('/tmp/pytest-of-agent/pytest-10/test_studio_publish_propagates0')
+
+    @pytest.mark.skipif(os.getenv("RUN_AGENT_V2_BROWSER") != "1", reason="Explicit local Chromium smoke test")
+    def test_studio_publish_propagates_to_actual_catalog_and_form(engine, monkeypatch, tmp_path):
+        from playwright.sync_api import sync_playwright, expect
+        import uvicorn
+        from app.main import create_app
+
+        w, (sa, _, hr, _), eid, config = engine
+        authenticated = w.login("engine-engineer@example.org", "engineer-password-123")
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        monkeypatch.setenv("FEATURE_AGENT_V2", "true")
+        monkeypatch.setenv("APP_URL", f"http://testserver:{port}")
+        server = uvicorn.Server(uvicorn.Config(create_app(), host="127.0.0.1", port=port, lifespan="off", log_level="error"))
+        thread = threading.Thread(target=server.run, daemon=True)
+        thread.start()
+        try:
+            deadline = time.monotonic() + 10
+            while not server.started and time.monotonic() < deadline:
+                time.sleep(0.05)
+            assert server.started
+            with sync_playwright() as playwright:
+>               browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", headless=True, args=["--no-sandbox", "--no-proxy-server", "--host-resolver-rules=MAP testserver 127.0.0.1"])
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/test_agent_v2_browser.py:38:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+/tmp/aido-agent-v2-venv/lib/python3.12/site-packages/playwright/sync_api/_generated.py:4113: in launch
+    self._sync(
+/tmp/aido-agent-v2-venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:387: in finish
+    raise e from None
+/tmp/aido-agent-v2-venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:352: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/tmp/aido-agent-v2-venv/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: in run_async
+    return await func()
+           ^^^^^^^^^^^^
+/tmp/aido-agent-v2-venv/lib/python3.12/site-packages/playwright/_impl/browser_type.py:176: in launch
+    await self._channel.launch(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+awaitable = <Future finished exception=TargetClosedError('Target page, context or browser has been closed\nBrowser logs:\n\n<launc...ry directories cleanup\n  - [pid=603] finished temporary directories cleanup\n  - [pid=603] <gracefully close end>\n')>
+mapper = <function BrowserTypeChannel.launch.<locals>.<lambda> at 0x7fda02e12ac0>
+
+    async def _mapped(awaitable: Awaitable[Any], mapper: Callable[[Any], Any]) -> Any:
+        # Python: the result of a channel call, mapped by the generated channel method.
+>       return mapper(await awaitable)
+                      ^^^^^^^^^^^^^^^
+E       playwright._impl._errors.TargetClosedError: BrowserType.launch: Target page, context or browser has been closed
+E       Browser logs:
+E
+E       <launching> /usr/bin/chromium --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --no-sandbox --no-proxy-server --host-resolver-rules=MAP testserver 127.0.0.1 --user-data-dir=/tmp/playwright_chromiumdev_profile-1N4xIs --remote-debugging-pipe --no-startup-window
+E       <launched> pid=603
+E       [pid=603][err] /usr/bin/chromium: 9: [: 5225701376: unexpected operator
+E       [pid=603][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+E       Call log:
+E         - <launching> /usr/bin/chromium --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-extensions --disable-features=AvoidUnnecessaryBeforeUnloadCheckSync,DestroyProfileOnBrowserClose,HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,LensOverlay,MediaRouter,PaintHolding,ThirdPartyStoragePartitioning,AvoidCorsURLLoaderRestartOnRedirect,TcpPortRandomizationWin,OptimizationHints,NetworkTimeServiceQuerying,AimEnabled,PreconnectToSearch,msForceBrowserSignIn,msEdgeUpdateLaunchServicesPreferredVersion --enable-features=CDPScreenshotNewSurface,SkipListAccountsWithoutGaiaCookies --allow-pre-commit-input --disable-hang-monitor --disable-ipc-flooding-protection --disable-popup-blocking --disable-prompt-on-repost --disable-renderer-backgrounding --disable-updater-scheduler --force-color-profile=srgb --metrics-recording-only --no-first-run --password-store=basic --use-mock-keychain --no-service-autorun --disable-search-engine-choice-screen --unsafely-disable-devtools-self-xss-warnings --enable-unsafe-swiftshader --edge-skip-compat-layer-relaunch --disable-stack-profiler --disable-infobars --disable-sync --do-not-de-elevate --headless --hide-scrollbars --mute-audio --blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4 --no-sandbox --no-sandbox --no-proxy-server --host-resolver-rules=MAP testserver 127.0.0.1 --user-data-dir=/tmp/playwright_chromiumdev_profile-1N4xIs --remote-debugging-pipe --no-startup-window
+E         - <launched> pid=603
+E         - [pid=603][err] /usr/bin/chromium: 9: [: 5225701376: unexpected operator
+E         - [pid=603][err] /usr/bin/chromium: 153: exec: /usr/lib/chromium/chromium: not found
+E         - [pid=603] <gracefully close start>
+E         - [pid=603] <kill>
+E         - [pid=603] <will force kill>
+E         - [pid=603] exception while trying to kill process: Error: kill ESRCH
+E         - [pid=603] <process did exit: exitCode=127, signal=null>
+E         - [pid=603] starting temporary directories cleanup
+E         - [pid=603] finished temporary directories cleanup
+E         - [pid=603] <gracefully close end>
+
+/tmp/aido-agent-v2-venv/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:398: TargetClosedError
+=============================== warnings summary ===============================
+../../../../tmp/aido-agent-v2-venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /tmp/aido-agent-v2-venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_agent_v2_browser.py::test_studio_publish_propagates_to_actual_catalog_and_form
+1 failed, 1 warning in 4.53s

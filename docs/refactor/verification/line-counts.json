@@ -1,0 +1,10 @@
+{
+  "base": "ad1f0e4",
+  "legacy_chat_before": 4624,
+  "legacy_chat_retained_after": 4624,
+  "new_agent": 449,
+  "new_engine": 3005,
+  "combined_chat_and_agent": 5073,
+  "target_under_1500_met": false,
+  "reason": "Tier B remains live until complete shadow equivalence. Engine excludes API/UI/tests."
+}

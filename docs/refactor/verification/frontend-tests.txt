@@ -1,0 +1,22 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> aido-workspace@1.0.0 test
+> vitest run --maxWorkers=1 --minWorkers=1
+
+
+ RUN  v2.1.9 /workspace/scratch/908eb54d45a9/AI.DO_Onboarding/frontend
+
+ ✓ src/settings-flow.test.jsx (6 tests) 1187ms
+   ✓ anchors an open settings card before later chat messages instead of pinning it to the bottom 526ms
+   ✓ exposes one settings entry and keeps past files in a separate read-only view 399ms
+ ✓ src/modern.test.jsx (7 tests) 888ms
+   ✓ opens the actual offer workspace from a chat explanation 329ms
+   ✓ opens company configuration inline while retaining messages and composer 357ms
+ ✓ src/features.test.jsx (5 tests) 197ms
+ ✓ src/ConfigStudio.test.jsx (3 tests) 227ms
+ ✓ src/CatalogWorkspace.test.jsx (2 tests) 148ms
+
+ Test Files  5 passed (5)
+      Tests  23 passed (23)
+   Start at  11:55:48
+   Duration  10.90s (transform 313ms, setup 0ms, collect 5.68s, tests 2.65s, environment 1.56s, prepare 258ms)

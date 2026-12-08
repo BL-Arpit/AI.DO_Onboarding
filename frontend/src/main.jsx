@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useRef, lazy, Suspense, Fragment } from "react";
 const FeaturePanels = lazy(() => import("./FeaturePanels").then(m => ({default: m.Offers})));
+const CatalogWorkspace = lazy(() => import("./CatalogWorkspace"));
+const CatalogSheet = lazy(() => import("./CatalogWorkspace").then(m => ({default: m.CatalogSheet})));
+const ConfigStudio = lazy(() => import("./ConfigStudio"));
+const GenericResult = lazy(() => import("./ConfigStudio").then(m => ({default: m.ActionResult})));
+const GenericProposal = lazy(() => import("./ConfigStudio").then(m => ({default: m.ActionProposal})));
 const HistoryPanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.CompanyHistory})));
 const ConfigPanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.CompanyConfig})));
 const GooglePanel = lazy(() => import("./FeaturePanels").then(m => ({default: m.GoogleAccount})));
@@ -110,11 +115,15 @@ async function request(path, { method = "GET", body, csrf, signal } = {}) {
   return data;
 }
 export function App({features = {}}) {
+  const [engineSchema, setEngineSchema] = useState(null);
   const [featureView, setFeatureView] = useState(null), [sheetId, setSheetId] = useState(null);
   const [settingsCards, setSettingsCards] = useState([]);
   const [session, setSession] = useState(null),
     [loading, setLoading] = useState(true),
     [thread, setThread] = useState(null);
+  useEffect(() => {
+    if (features.FEATURE_AGENT_V2 && session?.user) api("/api/agent/schema").then(setEngineSchema).catch(() => setEngineSchema(null));
+  }, [features.FEATURE_AGENT_V2, session?.user?.id, session?.user?.role]);
   const [fields, setFields] = useState([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(features.FEATURE_GOOGLE_LOGIN && new URLSearchParams(location.search).has("error") ? "Google sign-in could not be completed. Use the invited Google account or try your password." : ""),
@@ -525,7 +534,7 @@ export function App({features = {}}) {
               t.scrollHeight - t.scrollTop - t.clientHeight < 140;
           }}
         >
-          {featureView && <><div className="feature-toolbar"><button onClick={()=>setFeatureView(null)}>← Back to chat</button></div><Suspense fallback={<p>Loading…</p>}>{featureView==="offers"?<FeaturePanels session={session} onSessionChange={refreshFeatureSession}/>:<GooglePanel session={session}/>}</Suspense></>}
+          {featureView && <><div className="feature-toolbar"><button onClick={()=>setFeatureView(null)}>← Back to chat</button></div><Suspense fallback={<p>Loading…</p>}>{featureView==="records"?<CatalogWorkspace session={session}/>:featureView==="studio"?<ConfigStudio session={session}/>:featureView==="offers"?<FeaturePanels session={session} onSessionChange={refreshFeatureSession}/>:<GooglePanel session={session}/>}</Suspense></>}
           {!featureView && (!messages.length && !pending && !settingsCards.length ? (
             <div className="welcome">
               <Mark large />
@@ -606,6 +615,7 @@ export function App({features = {}}) {
                       choose={() => input.current.click()}
                       openSettings={features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? openSettings : null}
                       openOffers={features.FEATURE_OFFER_LETTER ? () => setFeatureView("offers") : null}
+                      session={session}
                     />
                   )}
                 </Message>
@@ -740,6 +750,8 @@ export function App({features = {}}) {
               {menu && (
                 <div className="action-menu">
                   {[...actions,
+                    ...(features.FEATURE_AGENT_V2 && engineSchema?.views?.some(v => v.columns.length) ? [["Employee records", Settings2, () => setFeatureView("records")]] : []),
+                    ...(features.FEATURE_AGENT_V2 && engineSchema?.can_configure ? [["Config Studio", Settings2, () => setFeatureView("studio")]] : []),
                     ...(features.FEATURE_OFFER_LETTER ? [["Offer letters", FileText, () => setFeatureView("offers")]] : []),
                     ...(features.FEATURE_COMPANY_CONFIG_MD && role === "super_admin" ? [["Onboarding settings", Settings2, () => openSettings("edit")], ["Past settings", FileText, () => openSettings("history")]] : []),
                     ...(features.FEATURE_GOOGLE_LOGIN ? [["Sign-in options", ShieldCheck, () => setFeatureView("google")]] : []),
@@ -868,7 +880,7 @@ function Message({ message, fresh, children, onResize }) {
     </article>
   );
 }
-function Result({ data, active, role, busy, fields, send, choose, openSettings, openOffers }) {
+function Result({ data, active, role, busy, fields, send, choose, openSettings, openOffers, session }) {
   const confirm = () =>
     send("Confirm", { action: "confirm", confirmation_id: data.id });
   const cancel = () =>
@@ -885,6 +897,12 @@ function Result({ data, active, role, busy, fields, send, choose, openSettings, 
     </div>
   );
   switch (data.type) {
+    case "catalog_sheet":
+      return <Suspense fallback={<p>Loading records…</p>}><CatalogSheet data={data} session={session}/></Suspense>;
+    case "action_result":
+      return <Suspense fallback={<p>Loading result…</p>}><GenericResult result={data}/></Suspense>;
+    case "action_proposal":
+      return <Suspense fallback={<p>Loading proposal…</p>}><GenericProposal proposal={data} session={session}/></Suspense>;
     case "offer_workspace":
       return openOffers ? <Card><Btn disabled={busy} onClick={openOffers}>Open offer letters</Btn></Card> : null;
     case "provider_blocked":

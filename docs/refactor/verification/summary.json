@@ -1,0 +1,24 @@
+{
+  "baseline": {
+    "passed": 323,
+    "failed": 25
+  },
+  "full_suite_checkpoint": {
+    "passed": 349,
+    "failed": 25,
+    "skipped": 2
+  },
+  "latest_v2_suite": {
+    "passed": 28,
+    "skipped": 2
+  },
+  "latest_frontend": {
+    "passed": 23,
+    "build": "passed"
+  },
+  "new_failure_ids": [],
+  "removed_failure_ids": [],
+  "browser_smoke": "blocked: missing Chromium binary; download HTTP 403",
+  "live_provider": "not run: no private key available",
+  "cutover_allowed": false
+}

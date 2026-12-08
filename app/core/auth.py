@@ -101,7 +101,13 @@ async def current_user(request: Request, token: str | None = Depends(cookie)):
             if token:
                 db.execute("DELETE FROM auth_sessions WHERE token_hash=?", (digest(token),))
             raise HTTPException(401, "Please sign in.")
-        if row["role"] not in ("owner", "hr_admin", "employee", "super_admin"):
+        from app.core.features import enabled
+        if enabled("FEATURE_AGENT_V2"):
+            from app.engine.catalog import current
+            allowed_roles = current(db, row["tenant_id"])["company"]["roles"]
+        else:
+            allowed_roles = ("owner", "hr_admin", "employee", "super_admin")
+        if row["role"] not in allowed_roles:
             raise HTTPException(403, "This account has no access.")
         db.execute(
             "UPDATE auth_sessions SET last_seen=? WHERE token_hash=?",

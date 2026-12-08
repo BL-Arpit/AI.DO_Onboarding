@@ -96,6 +96,11 @@ def _run_action(user_id, thread_id, text, action):
 @router.post("/{thread_id}/turn")
 def turn(thread_id: str, body: Turn, user=Depends(write_access)):
     _require_access(user)
+    from app.core.features import enabled
+    if enabled("FEATURE_AGENT_V2"):
+        from app.services.agent_entry import turn as agent_turn
+        return _run_action(user["id"], thread_id, body.text,
+                           lambda thread, state: agent_turn(thread, state, body, user))
     return _run_action(
         user["id"], thread_id, body.text,
         lambda thread, state: reply_to(thread, state, body, user),

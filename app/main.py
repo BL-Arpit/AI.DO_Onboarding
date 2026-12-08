@@ -42,6 +42,10 @@ def create_app():
         initialize()
         from app.repositories.feature_schema import initialize as initialize_features
         initialize_features()
+        from app.core.features import enabled as feature_enabled
+        if feature_enabled("FEATURE_AGENT_V2"):
+            from app.engine.storage import initialize as initialize_engine
+            initialize_engine()
         from app.services.context_index import initialize as initialize_context_index
 
         initialize_context_index()
@@ -66,9 +70,19 @@ def create_app():
         from app.services.context_index import worker
 
         indexing = asyncio.create_task(worker()) if os.getenv("QDRANT_URL", "").strip() else None
+        background = None
+        if feature_enabled("FEATURE_AGENT_V2"):
+            from app.engine.jobs import worker as engine_worker
+            from app.engine.delivery import install as install_delivery
+            install_delivery()
+            background = asyncio.create_task(engine_worker())
         try:
             yield
         finally:
+            if background:
+                background.cancel()
+                with suppress(asyncio.CancelledError):
+                    await background
             if indexing:
                 indexing.cancel()
                 with suppress(asyncio.CancelledError):
@@ -124,6 +138,9 @@ def create_app():
         app.include_router(router)
 
     from app.core.features import flags, employment_enabled
+    if flags()["FEATURE_AGENT_V2"]:
+        from app.api.agent_v2 import router as agent_v2_router
+        app.include_router(agent_v2_router)
     if flags()['FEATURE_OFFER_LETTER']:
         from app.api.offers import router as offers_router
         app.include_router(offers_router)

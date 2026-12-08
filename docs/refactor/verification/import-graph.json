@@ -1,0 +1,660 @@
+{
+  "app/main.py": [
+    "app.api",
+    "app.api.administration",
+    "app.api.company_config",
+    "app.api.employment",
+    "app.api.feature_actions",
+    "app.api.google_login",
+    "app.api.offers",
+    "app.api.sheets",
+    "app.core.auth",
+    "app.core.config",
+    "app.core.features",
+    "app.core.middleware",
+    "app.extraction.pipeline",
+    "app.repositories.database",
+    "app.repositories.feature_schema",
+    "app.schemas.responses",
+    "app.services.context_index",
+    "app.services.data_reset",
+    "app.services.sheets",
+    "contextlib",
+    "dotenv",
+    "fastapi",
+    "fastapi.exceptions",
+    "fastapi.responses",
+    "fastapi.staticfiles",
+    "pydantic",
+    "starlette.middleware.trustedhost"
+  ],
+  "app/__init__.py": [],
+  "app/static/__init__.py": [],
+  "app/core/context.py": [
+    "contextvars"
+  ],
+  "app/core/config.py": [
+    "dataclasses",
+    "pathlib",
+    "urllib.parse"
+  ],
+  "app/core/env.py": [],
+  "app/core/auth.py": [
+    "app.core.config",
+    "app.core.context",
+    "app.core.features",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.services.context_index",
+    "app.services.employment",
+    "app.services.invitations",
+    "app.services.tenant_metadata",
+    "argon2",
+    "argon2.exceptions",
+    "fastapi",
+    "fastapi.security"
+  ],
+  "app/core/__init__.py": [],
+  "app/core/features.py": [],
+  "app/core/middleware.py": [
+    "app.core.context",
+    "fastapi",
+    "starlette.responses",
+    "urllib.parse"
+  ],
+  "app/extraction/classifier.py": [
+    "PIL",
+    "pathlib"
+  ],
+  "app/extraction/service.py": [
+    "app.extraction.documents.extractors.aadhaar",
+    "app.extraction.documents.extractors.cheque",
+    "app.extraction.documents.extractors.pan",
+    "app.extraction.documents.extractors.passbook",
+    "app.extraction.documents.models.documents",
+    "app.extraction.documents.validators.aadhaar",
+    "app.extraction.documents.validators.cheque",
+    "app.extraction.documents.validators.pan",
+    "app.extraction.documents.validators.passbook",
+    "app.extraction.ocr.base",
+    "app.extraction.ocr.tesseract",
+    "collections",
+    "pathlib"
+  ],
+  "app/extraction/settings.py": [],
+  "app/extraction/pipeline.py": [
+    "PIL",
+    "app.core.config",
+    "app.core.context",
+    "app.extraction.classifier",
+    "app.extraction.documents.models.documents",
+    "app.extraction.ocr.base",
+    "app.extraction.ocr.google_vision",
+    "app.extraction.service",
+    "fastapi",
+    "pathlib"
+  ],
+  "app/extraction/__init__.py": [],
+  "app/schemas/responses.py": [
+    "pydantic"
+  ],
+  "app/schemas/chat.py": [
+    "pydantic",
+    "typing"
+  ],
+  "app/schemas/__init__.py": [],
+  "app/schemas/employee.py": [
+    "pydantic",
+    "typing"
+  ],
+  "app/fixtures/__init__.py": [],
+  "app/api/imports.py": [
+    "app.core.auth",
+    "app.repositories.database",
+    "app.services.employees",
+    "app.services.excel",
+    "fastapi"
+  ],
+  "app/api/identity.py": [
+    "app.core.auth",
+    "app.services.identity",
+    "fastapi"
+  ],
+  "app/api/organizations.py": [
+    "app.api",
+    "app.api.onboarding",
+    "app.core.auth",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.services.tenant_metadata",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/api/employees.py": [
+    "app.core.auth",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.services",
+    "app.services.excel",
+    "fastapi"
+  ],
+  "app/api/company_config.py": [
+    "app.api.employment",
+    "app.api.onboarding",
+    "app.core.auth",
+    "app.core.config",
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services",
+    "app.services.tenant_metadata",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/api/sheets.py": [
+    "app.core.auth",
+    "app.repositories.database",
+    "app.services",
+    "app.services.excel",
+    "fastapi",
+    "pydantic",
+    "typing"
+  ],
+  "app/api/chat.py": [
+    "app.api.imports",
+    "app.chat",
+    "app.core.auth",
+    "app.repositories.database",
+    "app.schemas.chat",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/api/google_login.py": [
+    "app.api.employment",
+    "app.core.auth",
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services",
+    "app.services.employment",
+    "fastapi",
+    "fastapi.responses",
+    "pydantic"
+  ],
+  "app/api/offers.py": [
+    "app.api.employment",
+    "app.core.auth",
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services",
+    "fastapi",
+    "pydantic",
+    "typing"
+  ],
+  "app/api/week2.py": [
+    "app.core.auth",
+    "app.core.config",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.services",
+    "app.services.excel",
+    "email.message",
+    "fastapi",
+    "fastapi.responses",
+    "pydantic"
+  ],
+  "app/api/onboarding.py": [
+    "app.chat.workflow_guide",
+    "app.core.auth",
+    "app.core.config",
+    "app.core.context",
+    "app.core.features",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.security.policy",
+    "app.services",
+    "app.services.context_index",
+    "app.services.document_preview",
+    "app.services.employee_search",
+    "app.services.employment",
+    "app.services.excel",
+    "app.services.invitations",
+    "app.services.name_matching",
+    "app.services.tenant_metadata",
+    "email.message",
+    "fastapi",
+    "fastapi.responses",
+    "pydantic"
+  ],
+  "app/api/employment.py": [
+    "app.core.auth",
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services",
+    "fastapi",
+    "pydantic",
+    "typing"
+  ],
+  "app/api/auth.py": [
+    "app.core.auth",
+    "app.repositories.database",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/api/__init__.py": [],
+  "app/api/conversations.py": [
+    "app.api.onboarding",
+    "app.chat.onboarding_agent",
+    "app.core.auth",
+    "app.core.context",
+    "app.core.features",
+    "app.repositories",
+    "app.services.context_index",
+    "app.services.sheets",
+    "app.services.tenant_metadata",
+    "collections.abc",
+    "copy",
+    "fastapi",
+    "pydantic",
+    "pymongo.errors"
+  ],
+  "app/api/feature_actions.py": [
+    "app.core.auth",
+    "app.repositories.database",
+    "fastapi"
+  ],
+  "app/api/administration.py": [
+    "app.api",
+    "app.core.auth",
+    "app.core.features",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.security.policy",
+    "app.services.employment",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/repositories/database.py": [
+    "app.core.config",
+    "app.core.features",
+    "app.services.context_index",
+    "app.services.tenant_metadata",
+    "contextlib",
+    "datetime",
+    "pathlib",
+    "psycopg.errors",
+    "psycopg.rows"
+  ],
+  "app/repositories/feature_schema.py": [
+    "app.core.features",
+    "app.repositories.database"
+  ],
+  "app/repositories/__init__.py": [],
+  "app/repositories/conversations.py": [
+    "bson",
+    "datetime",
+    "fastapi",
+    "functools",
+    "pymongo",
+    "pymongo.errors"
+  ],
+  "app/security/policy.py": [
+    "fastapi"
+  ],
+  "app/security/__init__.py": [],
+  "app/services/employee_search.py": [
+    "app.repositories.database",
+    "app.services.context_index",
+    "app.services.tenant_metadata",
+    "fastapi"
+  ],
+  "app/services/context_index.py": [
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services.embeddings",
+    "fastapi"
+  ],
+  "app/services/identity.py": [
+    "app.repositories.database",
+    "app.security.policy",
+    "fastapi"
+  ],
+  "app/services/embeddings.py": [
+    "functools",
+    "pathlib",
+    "safetensors.numpy",
+    "tokenizers"
+  ],
+  "app/services/employees.py": [
+    "app.extraction.documents.validators.pan",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.services.employment",
+    "app.services.name_matching",
+    "app.services.onboarding",
+    "app.services.tenant_metadata",
+    "fastapi"
+  ],
+  "app/services/company_config.py": [
+    "app.api.onboarding",
+    "app.chat.groq_provider",
+    "app.core.features",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.security.policy",
+    "app.services.tenant_metadata",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/services/sheets.py": [
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services.excel",
+    "app.services.tenant_metadata",
+    "fastapi",
+    "openpyxl.cell.cell"
+  ],
+  "app/services/google_login.py": [
+    "app.core.config",
+    "app.repositories.database",
+    "app.schemas.employee",
+    "app.services",
+    "app.services.employment",
+    "fastapi",
+    "google.oauth2",
+    "urllib.parse"
+  ],
+  "app/services/onboarding.py": [
+    "app.services.tenant_metadata"
+  ],
+  "app/services/offer_templates.py": [
+    "docx",
+    "docx.shared",
+    "html",
+    "reportlab.lib",
+    "reportlab.lib.styles",
+    "reportlab.lib.units",
+    "reportlab.platypus",
+    "typing"
+  ],
+  "app/services/employment.py": [
+    "app.core.features",
+    "app.repositories.database",
+    "app.security.policy",
+    "fastapi"
+  ],
+  "app/services/offer_letters.py": [
+    "PIL",
+    "app.api.onboarding",
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services",
+    "app.services.offer_templates",
+    "datetime",
+    "decimal",
+    "defusedxml.ElementTree",
+    "email.message",
+    "fastapi",
+    "pydantic",
+    "typing"
+  ],
+  "app/services/__init__.py": [],
+  "app/services/document_preview.py": [
+    "PIL",
+    "contextlib",
+    "fastapi"
+  ],
+  "app/services/excel.py": [
+    "app.schemas.employee",
+    "datetime",
+    "openpyxl",
+    "openpyxl.cell.cell",
+    "openpyxl.utils",
+    "pathlib"
+  ],
+  "app/services/invitations.py": [
+    "app.api.onboarding",
+    "app.core.auth",
+    "app.core.config",
+    "app.core.context",
+    "app.repositories.database",
+    "app.security.policy",
+    "email.message",
+    "fastapi",
+    "html",
+    "urllib.parse"
+  ],
+  "app/services/data_reset.py": [
+    "app.repositories.database",
+    "app.schemas.employee",
+    "pymongo"
+  ],
+  "app/services/tenant_metadata.py": [
+    "app.api.onboarding",
+    "app.repositories.database",
+    "contextlib",
+    "contextvars",
+    "datetime",
+    "decimal",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/services/feature_actions.py": [
+    "app.repositories.database",
+    "fastapi"
+  ],
+  "app/services/name_matching.py": [
+    "collections"
+  ],
+  "app/chat/smollm_agent.py": [
+    "app.api",
+    "app.api.administration",
+    "app.api.organizations",
+    "app.chat",
+    "app.chat.administration_agent",
+    "app.chat.company_plans",
+    "app.chat.conversational_model",
+    "app.chat.groq_provider",
+    "app.chat.planner_context",
+    "app.chat.policy_answers",
+    "app.chat.provider_settings",
+    "app.chat.workflow_guide",
+    "app.schemas.employee",
+    "app.services.context_index",
+    "app.services.identity",
+    "app.services.tenant_metadata",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/chat/onboarding_agent.py": [
+    "app.api",
+    "app.api.administration",
+    "app.chat.administration_agent",
+    "app.chat.conversation_controls",
+    "app.chat.customer_setup",
+    "app.chat.hr_conversation",
+    "app.chat.local_models",
+    "app.chat.policy_answers",
+    "app.chat.provider_settings",
+    "app.chat.smollm_agent",
+    "app.chat.workflow_guide",
+    "app.core.features",
+    "app.repositories",
+    "app.schemas.employee",
+    "app.services.employee_search",
+    "app.services.identity",
+    "fastapi",
+    "pydantic",
+    "string",
+    "typing"
+  ],
+  "app/chat/context.py": [
+    "app.repositories.database",
+    "app.services",
+    "fastapi"
+  ],
+  "app/chat/providers.py": [
+    "app.chat.demo",
+    "app.schemas.chat",
+    "fastapi",
+    "pathlib",
+    "urllib.parse"
+  ],
+  "app/chat/workflow_guide.py": [
+    "app.api",
+    "app.chat.onboarding_agent",
+    "app.chat.provider_settings",
+    "app.chat.smollm_agent",
+    "app.services.tenant_metadata",
+    "fastapi"
+  ],
+  "app/chat/planner_context.py": [
+    "app.api",
+    "app.api.administration",
+    "app.repositories.database",
+    "app.security.policy",
+    "app.services.tenant_metadata",
+    "fastapi"
+  ],
+  "app/chat/service.py": [
+    "app.chat.context",
+    "app.chat.demo",
+    "app.repositories.database",
+    "app.schemas.chat",
+    "app.schemas.employee",
+    "app.services",
+    "app.services.onboarding",
+    "fastapi",
+    "pydantic"
+  ],
+  "app/chat/policy_answers.py": [
+    "app.chat.company_plans",
+    "app.chat.provider_settings",
+    "app.chat.smollm_agent",
+    "app.services.tenant_metadata"
+  ],
+  "app/chat/company_plans.py": [
+    "app.api",
+    "app.api.onboarding",
+    "app.chat",
+    "app.chat.onboarding_agent",
+    "app.chat.workflow_guide",
+    "app.repositories.database",
+    "app.services.tenant_metadata",
+    "fastapi"
+  ],
+  "app/chat/conversation_controls.py": [
+    "app.api",
+    "app.api.administration",
+    "app.chat.onboarding_agent",
+    "app.chat.policy_answers",
+    "app.chat.workflow_guide",
+    "app.core.features"
+  ],
+  "app/chat/tool_retrieval.py": [
+    "app.core.config",
+    "app.services.embeddings",
+    "functools"
+  ],
+  "app/chat/hr_conversation.py": [
+    "app.api",
+    "app.chat.onboarding_agent",
+    "pydantic"
+  ],
+  "app/chat/local_models.py": [
+    "app.core.env",
+    "functools",
+    "llama_cpp",
+    "pathlib",
+    "threading"
+  ],
+  "app/chat/__init__.py": [],
+  "app/chat/conversational_model.py": [
+    "app.core.env",
+    "functools",
+    "llama_cpp",
+    "threading"
+  ],
+  "app/chat/demo.py": [
+    "app.schemas.chat"
+  ],
+  "app/chat/groq_provider.py": [
+    "app.core.env",
+    "datetime",
+    "email.utils",
+    "fastapi",
+    "math"
+  ],
+  "app/chat/customer_setup.py": [
+    "app.api",
+    "app.repositories",
+    "app.services.excel",
+    "app.services.tenant_metadata",
+    "fastapi",
+    "openpyxl"
+  ],
+  "app/chat/provider_settings.py": [
+    "fastapi"
+  ],
+  "app/chat/administration_agent.py": [
+    "app.api",
+    "app.chat.onboarding_agent",
+    "fastapi"
+  ],
+  "app/extraction/ocr/preprocessing.py": [
+    "PIL",
+    "app.extraction.documents.models.documents",
+    "app.extraction.settings",
+    "pathlib"
+  ],
+  "app/extraction/ocr/google_vision.py": [
+    "app.extraction.documents.models.documents",
+    "app.extraction.ocr.base",
+    "pathlib"
+  ],
+  "app/extraction/ocr/base.py": [
+    "abc",
+    "app.extraction.documents.models.documents",
+    "pathlib"
+  ],
+  "app/extraction/ocr/__init__.py": [],
+  "app/extraction/ocr/tesseract.py": [
+    "PIL",
+    "app.extraction.documents.models.documents",
+    "app.extraction.ocr.base",
+    "app.extraction.ocr.preprocessing",
+    "app.extraction.settings",
+    "datetime",
+    "pathlib"
+  ],
+  "app/extraction/documents/__init__.py": [],
+  "app/extraction/documents/models/documents.py": [
+    "enum",
+    "pydantic",
+    "typing"
+  ],
+  "app/extraction/documents/models/__init__.py": [],
+  "app/extraction/documents/validators/aadhaar.py": [],
+  "app/extraction/documents/validators/pan.py": [],
+  "app/extraction/documents/validators/passbook.py": [],
+  "app/extraction/documents/validators/__init__.py": [],
+  "app/extraction/documents/validators/cheque.py": [
+    "app.extraction.documents.models.documents",
+    "app.extraction.documents.validators.passbook"
+  ],
+  "app/extraction/documents/extractors/aadhaar.py": [
+    "app.extraction.documents.models.documents"
+  ],
+  "app/extraction/documents/extractors/pan.py": [
+    "app.extraction.documents.models.documents",
+    "datetime"
+  ],
+  "app/extraction/documents/extractors/passbook.py": [
+    "app.extraction.documents.extractors.labels",
+    "app.extraction.documents.models.documents"
+  ],
+  "app/extraction/documents/extractors/__init__.py": [],
+  "app/extraction/documents/extractors/cheque.py": [
+    "app.extraction.documents.extractors.labels",
+    "app.extraction.documents.models.documents"
+  ],
+  "app/extraction/documents/extractors/labels.py": []
+}

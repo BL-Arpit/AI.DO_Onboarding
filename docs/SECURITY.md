@@ -72,3 +72,31 @@ Primary middleware reference: https://www.starlette.io/middleware/
 Super admins can create account sheets only; owners and HR can create employee/account sheets through their existing directory permissions. Employees cannot open staff sheets. The role matrix's sheet row is therefore source-dependent (super-admin yes for accounts, no for employee roster). Every artifact binds a tenant and role scope and expires after 24 hours. Current soft-delete/account authorization is rechecked for every row on read and download, so an artifact cannot preserve access after a role or tenant change. Only declared visible columns leave the API; snapshot target IDs are internal. No document images, bank-document extraction fields or offer compensation are added to roster sheets.
 
 Artifact creation is an audited read-side projection, not a business mutation; asking to list data creates it without a second business confirmation. Downloads contain exactly the visible filtered/sorted data. CSV cells and headers with formula prefixes are escaped; XLSX cells are explicitly text-typed. No macros or hidden columns are generated. The legacy master export is unchanged.
+
+## Agent V2 security boundary (experimental, default off)
+
+The server authenticates the SQL actor, compiles tenant/row predicates, masks
+columns, validates arguments and confirms mutations. Neither conversation history,
+Markdown nor model tool calls can create SQL, choose an actor or cross a tenant.
+Default compiled account permissions have an old/new role × target × read/write
+equivalence test. Custom-role login is enabled only on V2; legacy endpoint role
+checks remain unchanged, and a compiled grant does not bypass those checks.
+
+| Threat | Enforcement | Remaining limit |
+|---|---|---|
+| Prompt injection / invented authority | Strict tools, catalog allowlist, server authorization, immutable guardrails | Model answers can still be wrong; live evaluation is required |
+| Cross-tenant or employee snooping | Server tenant predicate, self/team scopes, per-row masks | PostgreSQL integration needs a real database run |
+| Reused, stolen or stale confirm token | Hash, actor, tenant, role, policy version, expiry, row versions, one-use state | A running process crash needs manual review |
+| Hidden field leakage | Active catalog, masked queries/exports, history boundary on policy changes | Legacy screens and historical chat are not fully migrated |
+| PII reads | Audit contact/private-field reads and own trace access | Audit retention/encryption policy is operational work |
+| Secret disclosure | Environment-only provider/mail credentials; hashed confirmation/invitation tokens | Provider receives authorized prompt data; operators control its configuration |
+| Formula injection | Existing safe CSV/XLSX export helper | Export row cap is 50,000 |
+| Duplicate job delivery | Stable job keys, leases, activation check, bounded retries | External email is at-least-once |
+| Permission change while a plan is pending | Fresh SQL role/disabled/must-change checks, policy version and row preconditions | Retained service handlers still apply legacy policy too |
+
+A trace is readable only by its original actor in its original tenant, and only
+while the current role and catalog version match its saved version. The read is
+audited. Traces are sensitive operational data, not public debugging artifacts.
+Platform checks protect other super-admin accounts even if an authored rule is
+broadened. Markdown cannot edit passwords, role columns, session tokens or disabled
+flags through employee custom fields.
