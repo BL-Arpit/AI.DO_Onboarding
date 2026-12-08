@@ -14,12 +14,10 @@ COPY requirements.lock ./
 RUN pip install --no-cache-dir -r requirements.lock
 COPY app ./app
 COPY --from=frontend /app/static/react ./app/static/react
-COPY config ./config
 COPY model/doc_classifier.onnx model/labels.json ./model/
 COPY run.py ./
 COPY scripts/reindex_context.py ./scripts/reindex_context.py
 COPY scripts/clear_legacy_vectors.py ./scripts/clear_legacy_vectors.py
-COPY scripts/check_groq_model.py ./scripts/check_groq_model.py
 COPY scripts/fetch_memory_model.py ./scripts/fetch_memory_model.py
 RUN python scripts/fetch_memory_model.py /project/model/memory
 RUN useradd --uid 10001 --create-home onboarding && mkdir -p /project/data && chown -R onboarding:onboarding /project/data
