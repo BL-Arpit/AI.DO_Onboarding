@@ -153,6 +153,19 @@ def initialize_catalog(db):
     for idx in CATALOG_INDEXES:
         db.execute(idx)
 
+    # Ensure pending_actions exists before adding columns (Postgres may not have it yet)
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS pending_actions (
+            token TEXT PRIMARY KEY,
+            actor_id INTEGER NOT NULL,
+            action TEXT NOT NULL,
+            payload TEXT NOT NULL,
+            expires_at DOUBLE PRECISION NOT NULL
+        )
+        """
+    )
+
     # Additive columns on pending_actions for unified proposals
     pending_cols = {
         "tenant_id": "TEXT NOT NULL DEFAULT 'default'",
