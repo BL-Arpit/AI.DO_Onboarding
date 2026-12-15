@@ -34,3 +34,9 @@ cd ../frontend && npm ci && npm test -- --run && npm run build
 ```
 
 Compatibility fixtures derive from the supplied original application schemas. The package was tested locally; your live Render database and deployment have not been accessed. An unexpected older schema is rejected with the missing table/column rather than changed automatically.
+
+## Policy layout compatibility update
+
+The adapter accepts both compiled `spec` rules and older `scope` / `effect` / `conditions_json` rules. Legacy `employee` resource names map to `employees`; `all` means access within the current tenant. Explicit deny rules override grants. Original policy rows and table definitions are untouched. Nonempty legacy conditions have no documented expression language in the archived schema and remain blocked; they are never discarded to grant access. Startup reports the detected layout and untranslated rule count. Run the schema preflight to report columns and counts without printing condition values.
+
+For the reported Render error, replace the application files from this updated package, push to the deployed branch and redeploy with the existing root Dockerfile. Keep DATABASE_URL and DATABASE_LAYOUT=existing. The missing `.env` notice is expected when Render supplies environment variables; it did not cause the reported policy preflight failure.

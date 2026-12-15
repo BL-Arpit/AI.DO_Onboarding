@@ -40,7 +40,7 @@ export class Store {
     const canonical=["tenant","version","must_change","google_sub"].every(k=>names.has(k));
     if(columns.length&&!canonical){
       const {LegacyAdapter}=await import("./legacy-store.js");
-      try{const adapter=await LegacyAdapter.inspect(this);if(!inspectOnly)await adapter.initialize(tables);this.legacy=adapter;this.layout="existing";return this;}catch(error){await this.close();throw error;}
+      try{const adapter=await LegacyAdapter.inspect(this);if(!inspectOnly){const policy=await adapter.policyDiagnostics();console.info(`Existing database: policy_rules layout=${policy.layout}; rules=${policy.rule_count}; untranslated=${policy.blocked_untranslated_rules}.`);if(policy.blocked_untranslated_rules)console.warn("Untranslated policy conditions remain blocked. Run scripts/check-existing-db.mjs for schema diagnostics; original rules are unchanged.");await adapter.initialize(tables);}this.legacy=adapter;this.layout="existing";return this;}catch(error){await this.close();throw error;}
     }
     if(layout==="existing"){await this.close();fail(500,columns.length?"This database is not the supported existing AI.DO schema. No source tables were changed.":"No existing AI.DO users/employees tables found. Check DATABASE_URL; a new database is not required.");}
     this.layout="canonical";if(!inspectOnly)for(const sql of tables)await this.rawRun(sql.replace(" BLOB "," BYTEA "));return this;

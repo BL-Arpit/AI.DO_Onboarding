@@ -2,6 +2,7 @@
 import {readFileSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import {fail} from './store.js';
+import {policyLayout,decodePolicy,resourceAliases,permitsWithDenials} from './legacy-policy.js';
 const defaults=JSON.parse(readFileSync(new URL('../../config/company.json',import.meta.url),'utf8'));
 const bindings=JSON.parse(readFileSync(new URL('../../config/legacy-bindings.json',import.meta.url),'utf8'));
 const q=s=>'"'+String(s).replaceAll('"','""')+'"';
@@ -18,7 +19,7 @@ export class LegacyAdapter{
   if(store.pool){for(const r of rows){if(!columns.has(r.table_name))columns.set(r.table_name,new Map());columns.get(r.table_name).set(r.column_name,r);}}
   else for(const t of await store.rawAll("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")){const fields=await store.rawAll('PRAGMA table_info('+q(t.name)+')');columns.set(t.name,new Map(fields.map(f=>[f.name,f])));}
   for(const[t,required]of Object.entries({users:['id','name','email','role','password'],employees:['id','user_id','created_by','name','email','phone','status','version','fields','verification']}))for(const key of required)if(!columns.get(t)?.has(key))fail(500,`Existing-database preflight: ${t}.${key} is missing. No business tables were changed.`);
-  if(columns.has('policy_rules')&&!['tenant_id','role','resource','action','spec'].every(k=>columns.get('policy_rules').has(k)))fail(500,'Existing policy_rules layout is not supported. No permissions were inferred or replaced.');
+  if(policyLayout(columns.get('policy_rules'))==='unsupported')fail(500,'Unsupported policy_rules columns: '+[...columns.get('policy_rules').keys()].join(', ')+'. Expected compiled spec or legacy scope/effect/conditions_json. No source tables were changed.');
   for(const [table,keys] of Object.entries({"documents": ["id", "employee_id", "kind", "classification", "extraction"], "document_uploads": ["doc_id", "content"], "offer_letters": ["id", "tenant_id", "employee_id", "letter_version", "revision", "status", "delivery", "reference", "terms", "created_at", "updated_at", "valid_until", "created_by"], "offer_files": ["id", "offer_id", "category", "content", "mime", "filename", "size", "sha256", "uploader", "created_at"], "employee_requests": ["id", "tenant_id", "employee_id", "user_id", "message", "fields", "before_values", "status", "version", "created", "reviewed_by", "note", "reviewed"], "workflow_instances": ["tenant_id", "id", "workflow_id", "record_id", "state", "version"], "workflow_tasks": ["tenant_id", "id", "instance_id", "owner", "state", "due", "spec"], "meta_records": ["tenant_id", "entity", "id", "data", "version", "archived"]}))if(columns.has(table))for(const key of keys)if(!columns.get(table).has(key))fail(500,`Unsupported existing ${table}.${key}; source tables were not changed.`);
   let constraints='';
   if(store.pool)constraints=(await store.rawAll("SELECT pg_get_constraintdef(c.oid) definition FROM pg_constraint c JOIN pg_class t ON t.oid=c.conrelid JOIN pg_namespace n ON n.oid=t.relnamespace WHERE t.relname='users' AND n.nspname='public' AND c.contype='c'")).map(r=>r.definition).filter(s=>/\brole\b/i.test(s)).join(' ');
@@ -43,6 +44,11 @@ export class LegacyAdapter{
  tenant(alias,table,fallback="'default'"){return this.col(table,alias,'tenant_id',fallback);}
  owner(e='e'){const tid=this.tenant(e,'employees');return `COALESCE(${e}.user_id,(SELECT u.id FROM ${q('users')} u WHERE lower(u.email)=lower(${e}.email) AND ${this.tenant('u','users')}=${tid} LIMIT 1))`;}
  asText(expr){return this.pg?`(${expr})::text`:expr;}
+ async policyDiagnostics(){
+  const layout=policyLayout(this.columns.get('policy_rules'));
+  const rows=layout?await this.store.rawAll('SELECT * FROM policy_rules'):[];
+  return {layout:layout||'absent',columns:[...(this.columns.get('policy_rules')?.keys()||[])],rule_count:rows.length,blocked_untranslated_rules:rows.filter(row=>decodePolicy(row,layout)._unsupported).length};
+ }
  async initialize(definitions){
   // Add support state only. Never ALTER, DROP, rename, truncate or copy native tables.
   const ddl=[];for(const text of definitions){if(/^CREATE TABLE/.test(text)){const name=/EXISTS (\w+)/.exec(text)[1];if(['users','tenants','records','blobs'].includes(name))continue;ddl.push(text.replace(' BLOB ',' BYTEA ').replace(new RegExp('\\b'+name+'\\b','g'),prefix+name));}}
@@ -210,13 +216,21 @@ export class LegacyAdapter{
   if(this.columns.has('audit')&&io.actor)for(const key of io.auditTargets)await this.writeNative('audit',{employee_id:key,actor:io.actor.id,action:'agent_operation',details:JSON.stringify({source:'agentic_runtime'}),created:new Date().toISOString()},io);
  }
  // A native published permission is an additional restriction, never a grant from model input.
- async grants(actor,resource,action){if(!this.columns.has('policy_rules'))return null;const rules=(await this.store.rawAll('SELECT spec FROM policy_rules WHERE tenant_id=? AND role=? AND resource=? AND action=?',actor.tenant,actor.role,resource,action)).map(r=>parse(r.spec));
- if(rules.some(r=>r.scope==='team')&&this.columns.has('org_positions')){const person=await this.store.rawOne('SELECT id FROM employees WHERE tenant_id=? AND user_id=?',actor.tenant,actor.id);const team=person?await this.store.rawAll('WITH RECURSIVE reports(employee_id) AS (SELECT employee_id FROM org_positions WHERE tenant_id=? AND manager_id=? UNION SELECT p.employee_id FROM org_positions p JOIN reports r ON p.manager_id=r.employee_id WHERE p.tenant_id=?) SELECT employee_id FROM reports',actor.tenant,person.id,actor.tenant):[];for(const r of rules)r._team=new Set(team.map(t=>t.employee_id));}return rules;}
+ async grants(actor,resource,action){
+  const layout=policyLayout(this.columns.get('policy_rules'));if(!layout)return null;
+  const aliases=resourceAliases(resource);
+  const rows=await this.store.rawAll(`SELECT * FROM policy_rules WHERE tenant_id=? AND role IN (?,?) AND resource IN (${[...aliases,'*'].map(()=>'?').join(',')}) AND action IN (?,?)`,actor.tenant,actor.role,'*',...aliases,'*',action,'*');
+  const rules=rows.map(row=>decodePolicy(row,layout));
+  if(rules.some(r=>r.scope==='team')&&this.columns.has('org_positions')){const person=await this.store.rawOne('SELECT id FROM employees WHERE tenant_id=? AND user_id=?',actor.tenant,actor.id);const team=person?await this.store.rawAll('WITH RECURSIVE reports(employee_id) AS (SELECT employee_id FROM org_positions WHERE tenant_id=? AND manager_id=? UNION SELECT p.employee_id FROM org_positions p JOIN reports r ON p.manager_id=r.employee_id WHERE p.tenant_id=?) SELECT employee_id FROM reports',actor.tenant,person.id,actor.tenant):[];for(const r of rules)r._team=new Set(team.map(t=>t.employee_id));}
+  else for(const r of rules)if(r.scope==='team'&&r.effect==='deny')r.scope='tenant';
+  return permitsWithDenials(rules);
+ }
 
- match(rule,actor,target){if(target.tenant!==undefined&&target.tenant!==actor.tenant)return false;if(rule.default_self&&actor.tenant==='default'&&target.id!==actor.id)return false;if(rule.target_roles?.length&&!rule.target_roles.includes(target.role))return false;if(rule.protected_target_self&&target.role===rule.protected_target_self&&target.id!==actor.id)return false;if(rule.scope==='self'&&target.owner!==actor.id&&target.id!==actor.id)return false;if(rule.scope==='team'&&!rule._team?.has(String(target.employee_id||target.id).replace(/^[^:]+:/,'')))return false;return true;}
+ match(rule,actor,target){return this.matchBase(rule,actor,target)&&!(rule._denies||[]).some(deny=>this.matchBase(deny,actor,target));}
+ matchBase(rule,actor,target){if(target.tenant!==undefined&&target.tenant!==actor.tenant)return false;if(rule.default_self&&actor.tenant==='default'&&target.id!==actor.id)return false;if(rule.target_roles?.length&&!rule.target_roles.includes(target.role))return false;if(rule.protected_target_self&&target.role===rule.protected_target_self&&target.id!==actor.id)return false;if(rule.scope==='self'&&target.owner!==actor.id&&target.id!==actor.id)return false;if(rule.scope==='team'&&!rule._team?.has(String(target.employee_id||target.id).replace(/^[^:]+:/,'')))return false;return true;}
  async readPolicy(actor,entity){const resource=['evidence','offers','requests','workflows'].includes(entity)?'employees':entity;const rules=await this.grants(actor,resource,'read');const extra=entity==='offers'?await this.grants(actor,'action:offer.read','execute'):entity==='requests'?await this.grants(actor,entity,'read'):null;if(rules===null)return null;if(!rules.length)return()=>false;return target=>rules.some(rule=>this.match(rule,actor,target))&&(extra===null||extra.some(rule=>this.match(rule,actor,target)));}
  async authorizeOperation(actor,operation,record=null,input={}){
-  const map=bindings[operation];if(!map)return;const rules=await this.grants(actor,map[0],map[1]);if(rules===null)return;const matched=rules.filter(r=>!record||this.match(r,actor,record));if(operation==='employee.update')for(const field of Object.keys(input.changes||{}))if(!matched.some(r=>(!r.fields||r.fields.includes(field))&&!(r.hidden_fields||[]).includes(field)))fail(403,'The existing policy does not allow editing this field.');if(!matched.length)fail(403,'The existing database policy does not allow this operation.');
+  const map=bindings[operation];if(!map)return;const rules=await this.grants(actor,map[0],map[1]);if(rules===null)return;const matched=rules.filter(r=>record?this.match(r,actor,record):!(r._denies||[]).length);if(operation==='employee.update')for(const field of Object.keys(input.changes||{}))if(!matched.some(r=>(!r.fields||r.fields.includes(field))&&!(r.hidden_fields||[]).includes(field)))fail(403,'The existing policy does not allow editing this field.');if(!matched.length)fail(403,'The existing database policy does not allow this operation.');
  }
  async allowedOperation(actor,key,spec){if(this.roles&&spec.steps.some(s=>s.command==='account.invite'&&typeof s.role==='string'&&!this.roles.includes(s.role)))return false;try{await this.authorizeOperation(actor,key);return true;}catch{return false;}}
  async redact(actor,record){if(!['employees','evidence'].includes(record.entity))return record;const rules=await this.grants(actor,'employees','read');if(rules===null)return record;const matching=rules.filter(r=>this.match(r,actor,record));if(!matching.length)fail(404,'Record unavailable.');const pii=matching.some(r=>r.pii);const result={...record};if(record.entity==='evidence'&&!pii)result.fields={};if(record.entity==='employees'){
