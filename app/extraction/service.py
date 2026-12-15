@@ -40,6 +40,7 @@ class DocumentExtractionService:
         try:
             if ocr is None:
                 from app.extraction.ocr.tesseract import TesseractOCRProvider
+
                 ocr = TesseractOCRProvider()
             self.ocr = ocr
         except (FileNotFoundError, RuntimeError) as exc:
@@ -131,7 +132,9 @@ class DocumentExtractionService:
         detection_text = "\n".join(result.text for result in ocr_candidates)
         evidence_type = self.identify_document(detection_text)
         if requested_type is not None and evidence_type != requested_type:
-            raise ValueError("The image does not match the selected document type. Upload a clear document of that type.")
+            raise ValueError(
+                "The image does not match the selected document type. Upload a clear document of that type."
+            )
         detected = evidence_type
         if (
             requested_type is None

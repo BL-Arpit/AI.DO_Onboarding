@@ -114,7 +114,6 @@ def extract_pan(
     date_of_issue = None
 
     for index, line in enumerate(lines):
-
         # Name
         if (
             name is None
@@ -153,7 +152,6 @@ def extract_pan(
             line,
             re.IGNORECASE,
         ):
-
             value = _extract_value_after_label(
                 lines,
                 index,
@@ -178,7 +176,6 @@ def extract_pan(
             line,
             re.IGNORECASE,
         ):
-
             value = _extract_value_after_label(
                 lines,
                 index,

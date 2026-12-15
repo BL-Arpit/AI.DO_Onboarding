@@ -6,6 +6,7 @@ BANK = frozenset({"CHEQUE", "BANK_PASSBOOK"})
 
 def workflow(person):
     from app.services.tenant_metadata import DEFAULT_CONFIG, configuration
+
     config = configuration(person["tenant_id"]) if person.get("tenant_id") else DEFAULT_CONFIG
     govt, bank = config["government_minimum"], config["bank_minimum"]
     documents = person.get("documents", [])
@@ -13,7 +14,8 @@ def workflow(person):
     usable = [
         d
         for d in latest.values()
-        if not d["extraction"].get("is_mock") and d["extraction"].get("status") in {"success", "partial"}
+        if not d["extraction"].get("is_mock")
+        and d["extraction"].get("status") in {"success", "partial"}
     ]
     government = sorted({d["kind"] for d in usable} & set(config["government_types"]))
     banks = sorted({d["kind"] for d in usable} & set(config["bank_types"]))
@@ -25,9 +27,9 @@ def workflow(person):
     reviewed = last("fields_confirmed") > last("document_extracted")
     missing = []
     if len(government) < govt:
-        missing.append(f"{govt-len(government)} more distinct government document type(s)")
+        missing.append(f"{govt - len(government)} more distinct government document type(s)")
     if len(banks) < bank:
-        missing.append(f"{bank-len(banks)} bank document(s)")
+        missing.append(f"{bank - len(banks)} bank document(s)")
     if not reviewed:
         missing.append("field review and confirmation")
     issues = person.get("verification", {}).get("issues", [])

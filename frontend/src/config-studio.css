@@ -1,0 +1,15 @@
+.config-studio { color: var(--text, #292826); max-width: 1500px; margin: auto; padding: 24px; }
+.studio-header { display:flex; justify-content:space-between; gap:24px; align-items:start; }
+.studio-header h2 { font-size:28px; margin:0; }.studio-header p { max-width:650px; color:var(--muted,#73706a); }
+.studio-template { margin:16px 0; }.studio-layout { display:grid; grid-template-columns:170px minmax(320px,1fr) minmax(250px,330px); gap:20px; align-items:start; }
+.studio-layout nav { display:grid; gap:6px; position:sticky; top:12px; }.studio-layout nav button { text-align:left; padding:10px; border:0; background:transparent; border-radius:8px; }
+.studio-layout nav [aria-current=page] { background:var(--panel,#eeeae2); font-weight:700; }
+.studio-editor,.studio-preview,.studio-review,.studio-proposal { border:1px solid var(--border,#dedad2); border-radius:12px; padding:20px; background:var(--surface,#faf9f6); }
+.studio-preview { position:sticky; top:12px; }.studio-row { display:flex; flex-wrap:wrap; gap:12px; align-items:end; border-bottom:1px solid var(--border,#dedad2); padding:12px 0; }
+.config-studio label { display:grid; gap:5px; margin:8px 0; font-size:13px; }.config-studio input,.config-studio select,.config-studio textarea { padding:9px; border:1px solid var(--border,#d4cfc6); border-radius:6px; background:var(--surface,#fff); color:inherit; }
+.config-studio input[type=checkbox] { width:auto; }.config-studio textarea { min-height:90px; width:100%; resize:vertical; }.studio-editor textarea[aria-label] { min-height:320px; font-family:monospace; }
+.config-studio button,.studio-proposal button { padding:9px 12px; border:1px solid var(--border,#d4cfc6); border-radius:7px; cursor:pointer; background:var(--surface,#fff); color:inherit; }.config-studio button:disabled { opacity:.45; cursor:default; }
+.studio-review { margin-top:20px; }.studio-review [role=alert],.studio-proposal [role=alert] { color:#a3342b; }.config-studio table { width:100%; border-collapse:collapse; font-size:12px; }.config-studio td,.config-studio th { text-align:left; padding:8px; border-bottom:1px solid var(--border,#ddd); }
+.studio-proposal { margin-top:16px; }.studio-preview input { width:100%; }.studio-preview h3 { margin-top:20px; }
+@media(max-width:1000px) { .studio-layout { grid-template-columns:150px minmax(0,1fr); }.studio-preview { position:static; grid-column:2; } }
+@media(max-width:650px) { .config-studio { padding:12px; }.studio-layout { grid-template-columns:1fr; }.studio-layout nav { display:flex; overflow:auto; position:static; }.studio-preview { grid-column:auto; }.studio-header { flex-direction:column; } }

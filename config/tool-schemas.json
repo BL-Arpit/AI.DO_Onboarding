@@ -1,0 +1,359 @@
+{
+  "advance_workflow": {
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "maxLength": 1000,
+        "type": "string"
+      },
+      "version": {
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "cancel_pending": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+  },
+  "confirm_pending": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+  },
+  "describe_schema": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+  },
+  "find_entities": {
+    "additionalProperties": false,
+    "properties": {
+      "entity": {
+        "enum": [
+          "employees",
+          "accounts"
+        ],
+        "type": "string"
+      },
+      "text": {
+        "maxLength": 1000,
+        "type": "string"
+      }
+    },
+    "required": [
+      "entity",
+      "text"
+    ],
+    "type": "object"
+  },
+  "generate_document": {
+    "additionalProperties": false,
+    "properties": {
+      "action": {
+        "maxLength": 1000,
+        "type": "string"
+      },
+      "arguments": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "action",
+      "arguments"
+    ],
+    "type": "object"
+  },
+  "open_sheet": {
+    "additionalProperties": false,
+    "properties": {
+      "view": {
+        "maxLength": 1000,
+        "type": "string"
+      }
+    },
+    "required": [
+      "view"
+    ],
+    "type": "object"
+  },
+  "propose_change": {
+    "additionalProperties": false,
+    "properties": {
+      "steps": {
+        "items": {
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "maxLength": 1000,
+              "type": "string"
+            },
+            "arguments": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "action",
+            "arguments"
+          ],
+          "type": "object"
+        },
+        "maxItems": 12,
+        "minItems": 1,
+        "type": "array"
+      }
+    },
+    "required": [
+      "steps"
+    ],
+    "type": "object"
+  },
+  "propose_config_patch": {
+    "additionalProperties": false,
+    "properties": {
+      "company_md": {
+        "maxLength": 100000,
+        "type": "string"
+      },
+      "resolutions": {
+        "type": "object"
+      },
+      "rules_md": {
+        "maxLength": 100000,
+        "type": "string"
+      }
+    },
+    "required": [
+      "company_md",
+      "rules_md"
+    ],
+    "type": "object"
+  },
+  "query_records": {
+    "$defs": {
+      "Filter": {
+        "additionalProperties": false,
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "op": {
+            "default": "eq",
+            "enum": [
+              "eq",
+              "ne",
+              "contains",
+              "in",
+              "lt",
+              "le",
+              "gt",
+              "ge",
+              "is_null"
+            ],
+            "title": "Op",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "items": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ]
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Value"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "Filter",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "entity": {
+        "title": "Entity",
+        "type": "string"
+      },
+      "filters": {
+        "items": {
+          "$ref": "#/$defs/Filter"
+        },
+        "maxItems": 20,
+        "title": "Filters",
+        "type": "array"
+      },
+      "limit": {
+        "default": 100,
+        "maximum": 50000,
+        "minimum": 1,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "maximum": 1000000,
+        "minimum": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "order": {
+        "items": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "maxItems": 3,
+        "title": "Order",
+        "type": "array"
+      },
+      "select": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Select"
+      }
+    },
+    "required": [
+      "entity"
+    ],
+    "title": "Query",
+    "type": "object"
+  },
+  "read_saved_facts": {
+    "additionalProperties": false,
+    "properties": {
+      "record_id": {
+        "maxLength": 1000,
+        "type": "string"
+      },
+      "resource": {
+        "enum": [
+          "onboarding",
+          "offers",
+          "requests",
+          "archived_employees"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "resource"
+    ],
+    "type": "object"
+  },
+  "run_action": {
+    "additionalProperties": false,
+    "properties": {
+      "action": {
+        "maxLength": 1000,
+        "type": "string"
+      },
+      "arguments": {
+        "type": "object"
+      }
+    },
+    "required": [
+      "action",
+      "arguments"
+    ],
+    "type": "object"
+  },
+  "search_help": {
+    "additionalProperties": false,
+    "properties": {
+      "text": {
+        "maxLength": 1000,
+        "type": "string"
+      }
+    },
+    "required": [
+      "text"
+    ],
+    "type": "object"
+  },
+  "start_workflow": {
+    "additionalProperties": false,
+    "properties": {
+      "record_id": {
+        "maxLength": 1000,
+        "type": "string"
+      },
+      "workflow": {
+        "maxLength": 1000,
+        "type": "string"
+      }
+    },
+    "required": [
+      "record_id",
+      "workflow"
+    ],
+    "type": "object"
+  },
+  "search_context": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "text": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      },
+      "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 25
+      }
+    },
+    "required": [
+      "text"
+    ]
+  }
+}

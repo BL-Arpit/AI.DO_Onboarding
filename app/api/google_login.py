@@ -7,11 +7,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.employment import Confirm
 from app.core.auth import csrf_for, digest, hasher, write_access
 from app.repositories.database import audit, connection
 from app.security.policy import authorize_feature
-from app.services import feature_actions, google_login, invitations
+from app.services import google_login, invitations
 
 router = APIRouter(prefix="/api/auth", tags=["Invited sign-in"])
 CLAIM = "aido_invite_claim"
@@ -185,34 +184,6 @@ def link(request: Request, response: Response, user=Depends(write_access)):
         path="/api/auth/google",
     )
     return {"url": url}
-
-
-@router.post("/google/unlink/preview")
-def unlink_preview(user=Depends(write_access)):
-    authorize_feature(user, "identity.unlink")
-    return feature_actions.propose(user, "google.unlink", {})
-
-
-@router.post("/google/unlink/confirm")
-def unlink(body: Confirm, user=Depends(write_access)):
-    authorize_feature(user, "identity.unlink")
-
-    def apply(db, payload):
-        row = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
-        if not row["password_set"] or not invitations.login_policy(db, row)["allow_password"]:
-            raise HTTPException(409, "Set an allowed password before unlinking Google.")
-        db.execute(
-            "DELETE FROM user_identities WHERE user_id=? AND provider='google'", (user["id"],)
-        )
-        db.execute(
-            "UPDATE users SET google_link_blocked=1,account_version=account_version+1 WHERE id=?",
-            (user["id"],),
-        )
-        db.execute("DELETE FROM auth_sessions WHERE user_id=?", (user["id"],))
-        audit(db, None, user["id"], "google_identity_unlinked")
-        return {"sign_in_required": True}
-
-    return feature_actions.consume(user, body.confirmation_id, "google.unlink", apply)
 
 
 @router.post("/password/create")

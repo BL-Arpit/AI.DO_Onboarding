@@ -1,4 +1,5 @@
 """Conservative document-name comparison without fuzzy identity approval."""
+
 import unicodedata
 from collections import Counter
 
@@ -47,9 +48,13 @@ def name_check(expected, extracted):
         }
     return {
         "result": result,
-        "reason": {"match": "same_name", "mismatch": "different_name", "unreadable": "unreadable_name"}[result],
+        "reason": {
+            "match": "same_name",
+            "mismatch": "different_name",
+            "unreadable": "unreadable_name",
+        }[result],
         "review_required": result != "match",
-        "prompt": "" if result == "match" else (
-            "Review the original document and correct the profile or extracted field."
-        ),
+        "prompt": ""
+        if result == "match"
+        else ("Review the original document and correct the profile or extracted field."),
     }

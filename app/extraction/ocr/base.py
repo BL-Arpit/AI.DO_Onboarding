@@ -12,7 +12,6 @@ class OCRProcessingError(Exception):
 
 
 class OCRProvider(ABC):
-
     @abstractmethod
     def extract_text(
         self,

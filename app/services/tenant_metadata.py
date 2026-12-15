@@ -9,20 +9,11 @@ from contextvars import ContextVar
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.core.deployment import deployment_json
 from app.repositories.database import connection
 
 tenant_context = ContextVar("tenant_id", default="default")
-DEFAULT_CONFIG = {
-    "fields": [
-        {"key": key, "label": key.title(), "required": True, "type": "text"}
-        for key in ("name", "email", "phone")
-    ],
-    "government_minimum": 2,
-    "bank_minimum": 1,
-    "government_types": ["PAN_CARD", "AADHAAR_CARD"],
-    "bank_types": ["BANK_PASSBOOK", "CHEQUE"],
-    "stages": ["draft", "submitted", "onboarded"],
-}
+DEFAULT_CONFIG = deployment_json("company-defaults.json")
 
 
 class SchemaField(BaseModel):
@@ -95,14 +86,29 @@ class TenantSchema(BaseModel):
 
 
 def configuration(tenant_id=None):
+    tenant_id = tenant_id or tenant_context.get()
     with connection() as db:
-        row = db.execute(
-            "SELECT config,version,name FROM tenants WHERE id=?",
-            (tenant_id or tenant_context.get(),),
-        ).fetchone()
-    if not row:
-        raise HTTPException(404, "Organization unavailable.")
-    return {"name": row["name"], "version": row["version"], **json.loads(row["config"])}
+        from app.engine.catalog import current
+
+        value = current(db, tenant_id)
+    company = value["company"]
+    groups = {d["id"]: d for d in company["documents"]}
+    government = groups.get("government", {"minimum": 0, "types": []})
+    bank = groups.get("bank", {"minimum": 0, "types": []})
+    return {
+        "name": company["name"],
+        "version": value["version"],
+        "fields": [
+            {k: f[k] for k in ("key", "label", "type", "required")}
+            for f in company["fields"]
+            if not f.get("archived")
+        ],
+        "government_minimum": government["minimum"],
+        "government_types": government["types"],
+        "bank_minimum": bank["minimum"],
+        "bank_types": bank["types"],
+        "stages": [step["id"] for step in company["steps"]],
+    }
 
 
 def create_tenant(db, name, schema, actor):
@@ -130,7 +136,7 @@ def update_schema(tid, schema, expected_version, actor, rename_fields=None, *, d
     ] > len(config["bank_types"]):
         raise HTTPException(422, "Document minimum exceeds available types.")
     external_db = db is not None
-    with (nullcontext(db) if external_db else connection()) as db:
+    with nullcontext(db) if external_db else connection() as db:
         if not external_db:
             db.execute("BEGIN IMMEDIATE")
         old = db.execute("SELECT config,version FROM tenants WHERE id=?", (tid,)).fetchone()
@@ -239,7 +245,9 @@ def update_schema(tid, schema, expected_version, actor, rename_fields=None, *, d
             (tid, version, json.dumps(config), actor, time.time()),
         )
         if external_db:
-            row = db.execute("SELECT name,version,config FROM tenants WHERE id=?", (tid,)).fetchone()
+            row = db.execute(
+                "SELECT name,version,config FROM tenants WHERE id=?", (tid,)
+            ).fetchone()
             return {"name": row["name"], "version": row["version"], **json.loads(row["config"])}
     return configuration(tid)
 
@@ -284,39 +292,3 @@ def validate_metadata(values, tenant_id=None, require_all=False):
     ):
         raise HTTPException(422, "Required employee fields are missing.")
     return values
-
-
-def missing_documents(user, category):
-    """Parameterize the document types and count using the published organization rules."""
-    from app.api.onboarding import staff
-    from app.repositories.database import PostgresConnection
-
-    staff(user)
-    if category not in {"government", "bank"}:
-        raise HTTPException(422, "Select government or bank documents.")
-    tid = user["tenant_id"]
-    config = configuration(tid)
-    kinds, minimum = config[category + "_types"], config[category + "_minimum"]
-    if not kinds or not minimum:
-        return []
-    with connection() as db:
-        placeholders = ",".join("?" for _ in kinds)
-        status = (
-            "(CAST(d.extraction AS jsonb)->>'status')"
-            if isinstance(db, PostgresConnection)
-            else "json_extract(d.extraction,'$.status')"
-        )
-        real = (
-            "COALESCE(CAST(d.extraction AS jsonb)->>'is_mock','false') <> 'true'"
-            if isinstance(db, PostgresConnection)
-            else "COALESCE(json_extract(d.extraction,'$.is_mock'),0) = 0"
-        )
-        rows = db.execute(
-            f"""SELECT e.id,e.name,e.email,e.phone,e.status,e.version FROM employees e
-            WHERE e.tenant_id=? AND e.deleted_at IS NULL AND e.status IN ('draft','submitted')
-            AND (SELECT count(DISTINCT d.kind) FROM documents d WHERE d.employee_id=e.id
-                 AND d.kind IN ({placeholders}) AND {status} IN ('success','partial') AND {real}) < ?
-            ORDER BY e.name,e.id LIMIT 100""",
-            (tid, *kinds, minimum),
-        )
-        return [dict(row) for row in rows]

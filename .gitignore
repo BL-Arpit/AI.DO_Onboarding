@@ -7,3 +7,6 @@ data/
 
 # Rebuilt by the Docker frontend stage. Existing referenced artifacts remain tracked.
 app/static/react/
+
+.hypothesis/
+.ruff_cache/

@@ -1,4 +1,5 @@
 """Private conversation storage, including drafts and single-use confirmations."""
+
 import os
 import re
 import secrets
@@ -26,7 +27,9 @@ def collection():
     uri = os.getenv("MONGODB_URI", "").strip()
     if not uri:
         raise HTTPException(503, "Conversation storage is not configured.")
-    return _client(uri)[os.getenv("MONGODB_DATABASE", "aido")][os.getenv("MONGODB_CONVERSATION_COLLECTION", "onboarding_private_threads_v1")]
+    return _client(uri)[os.getenv("MONGODB_DATABASE", "aido")][
+        os.getenv("MONGODB_CONVERSATION_COLLECTION", "agent_private_threads_v2")
+    ]
 
 
 def _now():
@@ -42,21 +45,23 @@ def public(thread, *, messages=True):
     if messages:
         result["messages"] = thread["messages"]
         result["offset"] = thread.get("offset", 0)
-        state = thread["state"]
-        result["active_setup"] = state.get("setup", {}).get("id")
-        result["active_draft"] = state.get("draft", {}).get("id")
-        result["active_confirmation"] = state.get("pending", {}).get("id")
+        result["active_confirmation"] = (thread["state"].get("agent_pending") or {}).get(
+            "plan_hash"
+        )
     return result
 
 
 def list_threads(user_id):
-    threads = collection().find({"user_id": user_id, "agent": "onboarding", "namespace": "private_single_thread_v1"}, {"title": 1, "updated_at": 1})
+    threads = collection().find(
+        {"user_id": user_id, "agent": "onboarding", "namespace": "private_agent_v2"},
+        {"title": 1, "updated_at": 1},
+    )
     return [public(thread, messages=False) for thread in threads.sort("updated_at", -1)]
 
 
 def create(user_id):
     # Deterministic key makes concurrent create requests idempotent without a race.
-    thread_id = uuid.uuid5(uuid.NAMESPACE_URL, "aido-private-onboarding-v1:" + user_id).hex
+    thread_id = uuid.uuid5(uuid.NAMESPACE_URL, "aido-private-agent-v2:" + user_id).hex
     thread = {
         "_id": thread_id,
         "user_id": user_id,
@@ -66,7 +71,7 @@ def create(user_id):
         "offset": 0,
         "state": {},
         "agent": "onboarding",
-        "namespace": "private_single_thread_v1",
+        "namespace": "private_agent_v2",
         "lease_until": 0,
     }
     result = collection().find_one_and_update(
@@ -81,7 +86,12 @@ def create(user_id):
 def _scope(user_id, thread_id):
     if not re.fullmatch(r"[a-f0-9]{32}", thread_id):
         raise HTTPException(404, "Conversation not found.")
-    return {"_id": thread_id, "user_id": user_id, "agent": "onboarding", "namespace": "private_single_thread_v1"}
+    return {
+        "_id": thread_id,
+        "user_id": user_id,
+        "agent": "onboarding",
+        "namespace": "private_agent_v2",
+    }
 
 
 def read(user_id, thread_id):
@@ -106,13 +116,22 @@ def acquire(user_id, thread_id):
     # Then advance the window using the same lease so each turn has a stable offset.
     if len(thread["messages"]) >= PAGE_SIZE * 2:
         offset = thread.get("offset", 0)
-        key = {"_id": f"{thread_id}:{offset}", "user_id": user_id, "thread_id": thread_id, "offset": offset}
-        archived_pages().update_one(key, {"$setOnInsert": {"messages": thread["messages"][:PAGE_SIZE]}}, upsert=True)
-        thread = collection().find_one_and_update(_lease_scope(thread),
-            {"$set":{"offset":offset+PAGE_SIZE, "messages":thread["messages"][PAGE_SIZE:]}},
-            return_document=ReturnDocument.AFTER)
+        key = {
+            "_id": f"{thread_id}:{offset}",
+            "user_id": user_id,
+            "thread_id": thread_id,
+            "offset": offset,
+        }
+        archived_pages().update_one(
+            key, {"$setOnInsert": {"messages": thread["messages"][:PAGE_SIZE]}}, upsert=True
+        )
+        thread = collection().find_one_and_update(
+            _lease_scope(thread),
+            {"$set": {"offset": offset + PAGE_SIZE, "messages": thread["messages"][PAGE_SIZE:]}},
+            return_document=ReturnDocument.AFTER,
+        )
         if thread is None:
-            raise HTTPException(409,"Conversation changed. Retry.")
+            raise HTTPException(409, "Conversation changed. Retry.")
     return thread
 
 
@@ -123,18 +142,32 @@ def archived_pages():
 
 def older(user_id, thread_id, before):
     thread = read(user_id, thread_id)
-    page = archived_pages().find_one({"thread_id":thread_id,"user_id":user_id,
-        "offset":{"$lt":min(before, thread.get("offset", 0))}}, sort=[("offset",-1)])
-    return {"messages":page["messages"],"offset":page["offset"]} if page else {"messages":[],"offset":0}
+    page = archived_pages().find_one(
+        {
+            "thread_id": thread_id,
+            "user_id": user_id,
+            "offset": {"$lt": min(before, thread.get("offset", 0))},
+        },
+        sort=[("offset", -1)],
+    )
+    return (
+        {"messages": page["messages"], "offset": page["offset"]}
+        if page
+        else {"messages": [], "offset": 0}
+    )
 
 
 def message_at(thread, index):
     offset = thread.get("offset", 0)
     if offset <= index < offset + len(thread["messages"]):
-        return thread["messages"][index-offset]
+        return thread["messages"][index - offset]
     if 0 <= index < offset:
-        page = archived_pages().find_one({"_id":f"{thread['_id']}:{index // PAGE_SIZE * PAGE_SIZE}",
-                                          "user_id":thread["user_id"]})
+        page = archived_pages().find_one(
+            {
+                "_id": f"{thread['_id']}:{index // PAGE_SIZE * PAGE_SIZE}",
+                "user_id": thread["user_id"],
+            }
+        )
         if page:
             return page["messages"][index % PAGE_SIZE]
     return None

@@ -58,15 +58,22 @@ class Settings:
     def load(cls):
         env = os.getenv("APP_ENV", "demo")
         url = (
-            os.getenv("APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://127.0.0.1:8000"
-        ).strip().rstrip("/")
+            (os.getenv("APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://127.0.0.1:8000")
+            .strip()
+            .rstrip("/")
+        )
         parsed = urlsplit(url)
         # The public origin must also pass the Host header check.
-        hosts = tuple(dict.fromkeys(
-            host.strip().lower()
-            for host in (parsed.hostname or "localhost", *os.getenv("TRUSTED_HOSTS", "").split(","))
-            if host.strip()
-        ))
+        hosts = tuple(
+            dict.fromkeys(
+                host.strip().lower()
+                for host in (
+                    parsed.hostname or "localhost",
+                    *os.getenv("TRUSTED_HOSTS", "").split(","),
+                )
+                if host.strip()
+            )
+        )
         return cls(
             env,
             url,
@@ -118,9 +125,14 @@ class Settings:
             raise ValueError("Invalid document resource limits.")
         if not self.trusted_hosts or "*" in self.trusted_hosts:
             raise ValueError("Set explicit TRUSTED_HOSTS; wildcard access is not supported.")
-        if self.database_url and urlsplit(self.database_url).scheme not in ("postgres", "postgresql"):
+        if self.database_url and urlsplit(self.database_url).scheme not in (
+            "postgres",
+            "postgresql",
+        ):
             raise ValueError("DATABASE_URL must be a PostgreSQL URL.")
         if not self.database_url and (self.production or os.getenv("RENDER", "").lower() == "true"):
-            raise MissingDatabaseConfiguration("Set DATABASE_URL to persistent PostgreSQL before starting on Render.")
+            raise MissingDatabaseConfiguration(
+                "Set DATABASE_URL to persistent PostgreSQL before starting on Render."
+            )
         if self.production and (parsed.scheme != "https" or self.document_mode == "mock_pan"):
             raise ValueError("Production requires HTTPS APP_URL and a real OCR provider.")

@@ -51,7 +51,7 @@ def _vector(tokens: list[str]) -> list[float]:
         padded = "^" + word + "$"
         features = [("w:" + word, 2.0)]
         features += [
-            (f"{size}:{padded[offset:offset + size]}", 1.0)
+            (f"{size}:{padded[offset : offset + size]}", 1.0)
             for size in (2, 3)
             for offset in range(len(padded) - size + 1)
         ]
@@ -93,7 +93,7 @@ def _ensure_collection(client: httpx.Client, path: str) -> None:
         if response.status_code == 409:
             response = client.get(path)
     response.raise_for_status()
-    index=client.put(path + "/index",json={"field_name":"tenant_id","field_schema":"keyword"})
+    index = client.put(path + "/index", json={"field_name": "tenant_id", "field_schema": "keyword"})
     if index.status_code != 409:
         index.raise_for_status()
 
@@ -109,15 +109,20 @@ def _point(person: dict) -> dict:
     return {
         "id": _point_id(person["id"]),
         "vector": _vector(tokens),
-        "payload": {"employee_id": person["id"], "signature": _index_signature(person), "tenant_id":tenant_context.get()},
+        "payload": {
+            "employee_id": person["id"],
+            "signature": _index_signature(person),
+            "tenant_id": tenant_context.get(),
+        },
     }
 
 
 def index_employee(employee_id: str) -> bool:
     from app.services.context_index import drain, enqueue
-    tid=tenant_context.get()
+
+    tid = tenant_context.get()
     with connection() as db:
-        enqueue(db,'employee',employee_id,tid)
+        enqueue(db, "employee", employee_id, tid)
     return bool(drain(tid))
 
 
@@ -135,11 +140,15 @@ def reindex_employees() -> int:
         for row in rows:
             batch.append(_point(dict(row)))
             if len(batch) == 64:
-                client.put(path + "/points", params={"wait": "true"}, json={"points": batch}).raise_for_status()
+                client.put(
+                    path + "/points", params={"wait": "true"}, json={"points": batch}
+                ).raise_for_status()
                 count += len(batch)
                 batch.clear()
         if batch:
-            client.put(path + "/points", params={"wait": "true"}, json={"points": batch}).raise_for_status()
+            client.put(
+                path + "/points", params={"wait": "true"}, json={"points": batch}
+            ).raise_for_status()
             count += len(batch)
         return count
 
@@ -158,11 +167,16 @@ def exact_employee_matches(query: str, user: dict) -> list[dict]:
     with connection() as db:
         if "@" in value or re.fullmatch(r"[a-fA-F0-9]{24}", value):
             row = db.execute(
-                _DIRECTORY + " AND (id=? OR LOWER(email)=?)", (tenant_context.get(), value.lower(), value.lower())
+                _DIRECTORY + " AND (id=? OR LOWER(email)=?)",
+                (tenant_context.get(), value.lower(), value.lower()),
             ).fetchone()
             if row:
                 return [dict(row)]
-    return [row for row in _roster() if _name_key(row["name"]) == _name_key(value)] if "@" not in value else []
+    return (
+        [row for row in _roster() if _name_key(row["name"]) == _name_key(value)]
+        if "@" not in value
+        else []
+    )
 
 
 def _require_staff(user: dict) -> None:
@@ -172,7 +186,10 @@ def _require_staff(user: dict) -> None:
 
 def _roster() -> list[dict]:
     with connection() as db:
-        return [dict(row) for row in db.execute(_DIRECTORY + " ORDER BY name, id", (tenant_context.get(),))]
+        return [
+            dict(row)
+            for row in db.execute(_DIRECTORY + " ORDER BY name, id", (tenant_context.get(),))
+        ]
 
 
 def search_employees(query: str, user: dict, *, limit: int = 5) -> list[dict]:
@@ -200,7 +217,9 @@ def search_employees(query: str, user: dict, *, limit: int = 5) -> list[dict]:
             employee_id = payload.get("employee_id")
             if not isinstance(employee_id, str) or employee_id in seen:
                 continue
-            row = db.execute(_DIRECTORY + " AND id=?", (tenant_context.get(), employee_id)).fetchone()
+            row = db.execute(
+                _DIRECTORY + " AND id=?", (tenant_context.get(), employee_id)
+            ).fetchone()
             if row and payload.get("signature") == _index_signature(dict(row)):
                 matches.append(dict(row))
                 seen.add(employee_id)

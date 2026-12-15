@@ -43,3 +43,10 @@ def block_external_test_http(monkeypatch):
 
     monkeypatch.setattr(httpx.HTTPTransport, "handle_request", denied)
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", denied_async)
+
+
+@pytest.fixture(autouse=True)
+def isolated_model_settings(monkeypatch):
+    for name in ("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("GROQ_MODEL", "synthetic-tool-model")

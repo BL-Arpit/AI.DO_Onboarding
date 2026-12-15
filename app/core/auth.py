@@ -72,7 +72,9 @@ def bootstrap_test_hr():
     if not raw_email and not password:
         return
     if not 8 <= len(password) <= 256:
-        raise RuntimeError("Set TEST_HR_PASSWORD to 8 to 256 characters to enable the test HR account.")
+        raise RuntimeError(
+            "Set TEST_HR_PASSWORD to 8 to 256 characters to enable the test HR account."
+        )
     from app.schemas.employee import EmployeeInput
 
     email = EmployeeInput.email_clean(raw_email or "hr-test@example.com")
@@ -97,24 +99,40 @@ async def current_user(request: Request, token: str | None = Depends(cookie)):
             "SELECT users.*,auth_sessions.expires,auth_sessions.last_seen FROM users JOIN auth_sessions ON users.id=auth_sessions.user_id WHERE token_hash=?",
             (digest(token or ""),),
         ).fetchone()
-        if not row or row["disabled"] or (row["must_change"] and (row["temp_expires"] or 0) <= now) or row["expires"] <= now or row["last_seen"] + settings.idle_seconds <= now:
+        if (
+            not row
+            or row["disabled"]
+            or (row["must_change"] and (row["temp_expires"] or 0) <= now)
+            or row["expires"] <= now
+            or row["last_seen"] + settings.idle_seconds <= now
+        ):
             if token:
                 db.execute("DELETE FROM auth_sessions WHERE token_hash=?", (digest(token),))
             raise HTTPException(401, "Please sign in.")
-        if row["role"] not in ("owner", "hr_admin", "employee", "super_admin"):
+        from app.engine.catalog import current
+
+        allowed_roles = current(db, row["tenant_id"])["company"]["roles"]
+        if row["role"] not in allowed_roles:
             raise HTTPException(403, "This account has no access.")
         db.execute(
             "UPDATE auth_sessions SET last_seen=? WHERE token_hash=?",
             (now, digest(token)),
         )
     from app.services.tenant_metadata import tenant_context
+
     tenant_context.set(row["tenant_id"])
     from app.services.employment import session_fields
+
     extra = session_fields(row, request.url.path, request.method)
-    user = {**{k: row[k] for k in ("id", "name", "email", "role", "must_change", "tenant_id")}, **extra}
+    user = {
+        **{k: row[k] for k in ("id", "name", "email", "role", "must_change", "tenant_id")},
+        **extra,
+    }
     from app.core.context import actor_context
+
     actor_context.set(user)
     from app.core.context import pending_invite_links
+
     pending_invite_links.set({})
     return user
 
@@ -169,15 +187,27 @@ def authenticate(email, password, ip, response):
     with connection() as db:
         row = db.execute("SELECT * FROM users WHERE email=?", (email.strip().lower(),)).fetchone()
         valid = password_matches(password, row["password"] if row else DUMMY)
-        if not row or not valid or row["disabled"] or (row["must_change"] and (row["temp_expires"] or 0) <= now):
+        if (
+            not row
+            or not valid
+            or row["disabled"]
+            or (row["must_change"] and (row["temp_expires"] or 0) <= now)
+        ):
             raise HTTPException(401, "Invalid email or password.")
         from app.services.employment import check_login
+
         check_login(row)
         from app.core.features import enabled
-        if enabled('FEATURE_GOOGLE_LOGIN'):
+
+        if enabled("FEATURE_GOOGLE_LOGIN"):
             from app.services.invitations import login_policy
-            if row['invitation_status']=='invited' or not row['password_set'] or not login_policy(db,row)['allow_password']:
-                raise HTTPException(401,'Invalid email or password.')
+
+            if (
+                row["invitation_status"] == "invited"
+                or not row["password_set"]
+                or not login_policy(db, row)["allow_password"]
+            ):
+                raise HTTPException(401, "Invalid email or password.")
         if not row["password"].startswith("$argon2") or hasher.check_needs_rehash(row["password"]):
             db.execute(
                 "UPDATE users SET password=? WHERE id=?",
@@ -201,18 +231,24 @@ def bootstrap_super_admin():
     if not email and not password:
         return
     from app.schemas.employee import EmployeeInput
+
     email = EmployeeInput.email_clean(email)
     if not 8 <= len(password) <= 256:
         raise RuntimeError("Set SUPER_ADMIN_PASSWORD to 8 to 256 characters.")
     with connection() as db:
         db.execute("BEGIN IMMEDIATE")
-        existing=db.execute("SELECT role FROM users WHERE email=?", (email,)).fetchone()
+        existing = db.execute("SELECT role FROM users WHERE email=?", (email,)).fetchone()
         if existing:
             if existing["role"] != "super_admin":
-                raise RuntimeError("SUPER_ADMIN_EMAIL belongs to an existing account with another role.")
+                raise RuntimeError(
+                    "SUPER_ADMIN_EMAIL belongs to an existing account with another role."
+                )
             return
-        uid=secrets.token_hex(16)
-        db.execute("INSERT INTO users(id,email,name,role,password,tenant_id) VALUES(?,?,?,?,?,?)",
-            (uid,email,"Super Admin","super_admin",hasher.hash(password),"default"))
+        uid = secrets.token_hex(16)
+        db.execute(
+            "INSERT INTO users(id,email,name,role,password,tenant_id) VALUES(?,?,?,?,?,?)",
+            (uid, email, "Super Admin", "super_admin", hasher.hash(password), "default"),
+        )
         from app.services.context_index import enqueue
-        enqueue(db,'account',uid,'default')
+
+        enqueue(db, "account", uid, "default")

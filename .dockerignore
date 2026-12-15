@@ -11,3 +11,7 @@ upload
 
 frontend/node_modules
 frontend/.vite
+
+verification
+.hypothesis
+.ruff_cache

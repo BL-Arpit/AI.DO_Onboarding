@@ -1,0 +1,86 @@
+{
+  "TYPES": {
+    "text": "text",
+    "number": "number",
+    "date": "date",
+    "email": "email",
+    "phone": "phone",
+    "yes no": "boolean",
+    "person": "person",
+    "file": "file"
+  },
+  "HEADINGS": {
+    "about the company": "company",
+    "company": "company",
+    "company details": "company",
+    "employee details we collect": "fields",
+    "employee details": "fields",
+    "fields": "fields",
+    "documents we ask for": "documents",
+    "documents": "documents",
+    "steps for a new employee": "steps",
+    "steps": "steps",
+    "lists i want to see": "views",
+    "lists": "views",
+    "offer letter": "offer"
+  },
+  "DOC_NAMES": {
+    "aadhaar": "AADHAAR_CARD",
+    "aadhar": "AADHAAR_CARD",
+    "आधार": "AADHAAR_CARD",
+    "pan": "PAN_CARD",
+    "voter id": "VOTER_ID",
+    "passport": "PASSPORT",
+    "passbook": "BANK_PASSBOOK",
+    "cancelled cheque": "CHEQUE",
+    "photo": "PHOTO"
+  },
+  "ALIASES": {
+    "name": [
+      "name",
+      "full name",
+      "employee name",
+      "naam",
+      "नाम",
+      "पूरा नाम"
+    ],
+    "email": [
+      "email",
+      "work email",
+      "email address",
+      "ईमेल"
+    ],
+    "phone": [
+      "phone",
+      "phone number",
+      "mobile",
+      "mobile number",
+      "contact no",
+      "contact number",
+      "phon number",
+      "फोन",
+      "मोबाइल"
+    ],
+    "joining_date": [
+      "date of joining",
+      "joining date",
+      "doj",
+      "date of joinning"
+    ],
+    "department": [
+      "department",
+      "dept",
+      "विभाग"
+    ],
+    "manager_id": [
+      "reports to",
+      "manager",
+      "reporting manager"
+    ],
+    "address": [
+      "address",
+      "adress",
+      "पता"
+    ]
+  }
+}

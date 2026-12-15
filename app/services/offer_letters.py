@@ -19,6 +19,7 @@ from fastapi import HTTPException
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.core.deployment import deployment_json
 from app.repositories.database import audit, connection
 from app.security.policy import authorize_feature
 from app.services import employment
@@ -30,15 +31,7 @@ MIMES = {
     "png": "image/png",
     "jpeg": "image/jpeg",
 }
-STATES = {
-    "draft": {"sent", "withdrawn"},
-    "sent": {"signed_copy_received", "expired", "withdrawn"},
-    "signed_copy_received": {"hr_verified", "rejected", "withdrawn"},
-    "rejected": {"signed_copy_received", "withdrawn", "expired"},
-    "hr_verified": {"withdrawn"},
-    "withdrawn": set(),
-    "expired": set(),
-}
+STATES = {key: set(value) for key, value in deployment_json("offer-transitions.json").items()}
 
 
 class Component(BaseModel):
@@ -98,7 +91,10 @@ def validate_returned_copy(db, identifier, content):
         "SELECT 1 FROM offer_files WHERE offer_id=? AND category IN ('generated_pdf','generated_docx') AND sha256=?",
         (identifier, digest),
     ).fetchone():
-        raise HTTPException(422, "This is the unchanged unsigned offer. Sign it and upload the returned copy. HR must still verify the signature.")
+        raise HTTPException(
+            422,
+            "This is the unchanged unsigned offer. Sign it and upload the returned copy. HR must still verify the signature.",
+        )
 
 
 def public(db, row):
@@ -138,15 +134,9 @@ def context(db, actor, person, terms, reference):
             409, "Restore/reactivate the employee account before preparing an offer."
         )
     company = db.execute("SELECT name FROM tenants WHERE id=?", (actor["tenant_id"],)).fetchone()
-    version = db.execute(
-        "SELECT configuration FROM company_config_md_versions WHERE tenant_id=? ORDER BY version DESC LIMIT 1",
-        (actor["tenant_id"],),
-    ).fetchone()
-    address = (
-        json.loads(version["configuration"]).get("company", {}).get("address", "")
-        if version
-        else ""
-    )
+    from app.engine.catalog import current
+
+    address = current(db, actor["tenant_id"])["company"].get("address", "")
     owner = db.execute(
         "SELECT name FROM users WHERE tenant_id=? AND role='owner' AND disabled=0",
         (actor["tenant_id"],),
@@ -318,10 +308,10 @@ def dispatch(identifier, actor):
             (identifier,),
         ).fetchone()
         email = person["email"]
-    from app.api.onboarding import _gmail_config
+    from app.services.mail import gmail_credentials
 
     try:
-        token, sender = _gmail_config()
+        token, sender = gmail_credentials()
     except HTTPException:
         outcome = "delivery_failed"
     else:

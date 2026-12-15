@@ -40,8 +40,6 @@ KNOWN_BANKS = [
 ]
 
 
-
-
 def _is_placeholder(value: str | None) -> bool:
     if not value:
         return True
@@ -65,7 +63,7 @@ def _normalize_date(
     digits = re.sub(r"\D", "", value)
 
     if len(digits) == 8:
-        return f"{digits[:2]}/" f"{digits[2:4]}/" f"{digits[4:]}"
+        return f"{digits[:2]}/{digits[2:4]}/{digits[4:]}"
 
     return value.strip()
 
@@ -169,7 +167,6 @@ def _extract_amount(
 ) -> str | None:
 
     for index, line in enumerate(lines):
-
         normalized = line.strip().lower()
 
         if normalized in {
@@ -217,7 +214,6 @@ def extract_cheque(
     account_number = None
 
     for line in lines:
-
         match = re.match(
             r"^\s*(?:account\s+number|"
             r"account\s+no\.?|"
@@ -233,9 +229,7 @@ def extract_cheque(
             break
 
     if account_number is None:
-
         for line in lines:
-
             match = ACCOUNT_PATTERN.search(line)
 
             if match:
@@ -245,7 +239,6 @@ def extract_cheque(
     ifsc = None
 
     for line in lines:
-
         match = IFSC_PATTERN.search(line)
 
         if match:

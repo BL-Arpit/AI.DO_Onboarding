@@ -1,1 +1,0 @@
-app/services/chat_memory.py:9: unused variable 'first_message_index' (100% confidence)

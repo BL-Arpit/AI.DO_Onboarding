@@ -1,0 +1,26 @@
+{
+  "draft": [
+    "sent",
+    "withdrawn"
+  ],
+  "expired": [],
+  "hr_verified": [
+    "withdrawn"
+  ],
+  "rejected": [
+    "expired",
+    "signed_copy_received",
+    "withdrawn"
+  ],
+  "sent": [
+    "expired",
+    "signed_copy_received",
+    "withdrawn"
+  ],
+  "signed_copy_received": [
+    "hr_verified",
+    "rejected",
+    "withdrawn"
+  ],
+  "withdrawn": []
+}

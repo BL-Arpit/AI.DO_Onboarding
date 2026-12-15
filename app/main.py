@@ -39,45 +39,62 @@ def create_app():
             log.error("Persistent PostgreSQL is not configured. Set DATABASE_URL and redeploy.")
             yield
             return
+        from app.engine.storage import initialize as initialize_engine
+
+        initialize_engine()
         initialize()
         from app.repositories.feature_schema import initialize as initialize_features
+
         initialize_features()
         from app.services.context_index import initialize as initialize_context_index
 
         initialize_context_index()
-        from app.api.administration import initialize as initialize_administration
-        from app.services.data_reset import reset_if_requested
+        from app.engine.storage import columns
+        from app.repositories.database import connection
 
-        reset_mode = reset_if_requested()
-        if reset_mode:
-            # Restore the default tenant after its configuration has been purged.
-            initialize()
-        if not reset_mode:
-            if not os.getenv("SUPER_ADMIN_EMAIL") or os.getenv("BOOTSTRAP_PASSWORD"):
-                bootstrap()
-            bootstrap_test_hr()
+        with connection() as db:
+            if "account_version" not in columns(db, "users"):
+                db.execute(
+                    "ALTER TABLE users ADD COLUMN account_version INTEGER NOT NULL DEFAULT 1"
+                )
+            from app.engine.records import ensure
+
+            ensure(db)
         bootstrap_super_admin()
-        initialize_administration()
+        if not os.getenv("SUPER_ADMIN_EMAIL"):
+            bootstrap()
+        bootstrap_test_hr()
         app.state.pipeline = DocumentPipeline(settings)
         app.state.pipeline.ready()
         import asyncio
         from contextlib import suppress
 
-        from app.services.context_index import worker
+        from app.engine.delivery import install as install_delivery
+        from app.engine.domain import install as install_domain
+        from app.engine.jobs import worker
 
-        indexing = asyncio.create_task(worker()) if os.getenv("QDRANT_URL", "").strip() else None
+        install_delivery()
+        install_domain()
+        background = asyncio.create_task(worker())
+        context_background = None
+        if os.getenv("QDRANT_URL", "").strip():
+            from app.services.context_index import worker as context_worker
+
+            context_background = asyncio.create_task(context_worker())
         try:
             yield
         finally:
-            if indexing:
-                indexing.cancel()
+            tasks = [background] + ([context_background] if context_background else [])
+            for task in tasks:
+                task.cancel()
+            for task in tasks:
                 with suppress(asyncio.CancelledError):
-                    await indexing
+                    await task
 
     app = FastAPI(
-        title="AI.DO Onboarding",
-        version="3.0.0",
-        description="Single-server authenticated onboarding, confirmed chat CRUD and role-scoped document submission.",
+        title="AI.DO Agentic",
+        version="4.0.0",
+        description="Agent-only onboarding with catalog tools and one reviewed action pipeline.",
         lifespan=lifespan,
         responses={
             code: {"model": ErrorResponse}
@@ -111,50 +128,29 @@ def create_app():
         www_redirect=False,
     )
     app.add_middleware(RequestSecurity, settings=settings)
-    from app.api import administration, auth, conversations, identity, onboarding, organizations
+    from app.api import agent_records, agent_v2, auth, conversations
 
-    for router in (
-        auth.router,
-        onboarding.router,
-        conversations.router,
-        organizations.router,
-        administration.router,
-        identity.router,
-    ):
+    for router in (auth.router, conversations.router, agent_v2.router, agent_records.router):
         app.include_router(router)
+    from app.core.features import flags
 
-    from app.core.features import flags, employment_enabled
-    if flags()['FEATURE_OFFER_LETTER']:
-        from app.api.offers import router as offers_router
-        app.include_router(offers_router)
-    if flags()['FEATURE_SHEET_VIEWER']:
-        from app.api.sheets import router as sheets_router
-        app.include_router(sheets_router)
-        @app.get('/sheets/{identifier}',include_in_schema=False)
-        def sheet_page(identifier:str,user=Depends(current_user)):
-            from app.services.sheets import read
-            read(user,identifier)
-            built=ROOT/'app/static/react/index.html'
-            return FileResponse(built) if built.is_file() else HTMLResponse('frontend not built',status_code=503)
-    if flags()['FEATURE_GOOGLE_LOGIN']:
+    if flags()["FEATURE_GOOGLE_LOGIN"]:
         from app.api.google_login import router as google_router
+
         app.include_router(google_router)
-        @app.get('/login',include_in_schema=False)
-        def invited_login():
-            built=ROOT/'app/static/react/index.html'
-            return FileResponse(built) if built.is_file() else HTMLResponse('frontend not built',status_code=503)
-    if flags()["FEATURE_COMPANY_CONFIG_MD"]:
-        from app.api.company_config import router as company_config_router
-        app.include_router(company_config_router)
-    if employment_enabled():
-        from app.api.employment import router as employment_router
-        app.include_router(employment_router)
-    if any(flags().values()):
-        from app.api.feature_actions import router as feature_actions_router
-        app.include_router(feature_actions_router)
-        @app.get("/api/features", include_in_schema=False)
-        def feature_flags():
-            return flags()
+
+    @app.get("/api/features", include_in_schema=False)
+    def feature_flags():
+        return flags()
+
+    @app.get("/login", include_in_schema=False)
+    def invited_login():
+        built = ROOT / "app/static/react/index.html"
+        return (
+            FileResponse(built)
+            if built.is_file()
+            else HTMLResponse("frontend not built", status_code=503)
+        )
 
     @app.exception_handler(HTTPException)
     async def http_error(request, exc):
@@ -256,12 +252,21 @@ def create_app():
         return schema
 
     app.openapi = documented_openapi
-    app.mount("/assets/react", StaticFiles(directory=ROOT / "app/static/react", check_dir=False), name="react-assets")
-    app.mount("/assets/api-docs", StaticFiles(directory=ROOT / "app/static/api-docs"), name="api-docs-assets")
+    app.mount(
+        "/assets/react",
+        StaticFiles(directory=ROOT / "app/static/react", check_dir=False),
+        name="react-assets",
+    )
+    app.mount(
+        "/assets/api-docs",
+        StaticFiles(directory=ROOT / "app/static/api-docs"),
+        name="api-docs-assets",
+    )
 
     @app.get("/assets/favicon.svg", include_in_schema=False)
     def asset_favicon():
         return FileResponse(ROOT / "app/static/favicon.svg", media_type="image/svg+xml")
+
     return app
 
 

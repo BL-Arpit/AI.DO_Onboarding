@@ -1,15 +1,24 @@
-# Validation scope
+# Validation — AI.DO Agentic Full
 
-Current acceptance result: **57 passed**. Frontend production build passed.
+Validated 14 December 2026 with Python 3.12 on Linux.
 
-Current acceptance command:
+| Check | Result |
+| --- | --- |
+| Backend: `RUN_LOCAL_POSTGRES=1 pytest -q` | **83 passed**, 0 failed, 0 skipped |
+| Frontend: `npm test` | **15 passed** across 3 files |
+| Frontend: `npm run build` | Passed; built assets included |
+| Python: `ruff check app tests scripts` | Passed |
+| Python: `python -m compileall -q app scripts` | Passed |
+| Real local OCR | Tesseract extracted synthetic PAN data through the full pipeline |
+| Database migration | SQLite and real local PostgreSQL checks passed |
+| Source preservation | All 117 original Python files and all original backend/frontend tests retained |
+| Setup helper | Generated random credentials and refused to overwrite existing .env |
+| Compose and deployment JSON | Parsed successfully; Docker runtime not exercised |
 
-```bash
-python -m pytest tests/test_authoritative_workflow.py tests/test_company_identity.py tests/test_company_roleplays.py tests/test_contextual_planner.py tests/test_groq_provider.py tests/test_smollm_agent.py tests/test_guided_onboarding.py tests/test_data_reset.py -q
-```
+Two upstream test deprecation warnings remain (AnyIO/pytest and Starlette/httpx); they did not fail tests.
 
-This exercises authentication, SQL mutations, confirmation/state, role rules, current identity, separate registration/owner assignment, safe vector snapshots, rollback/retry and stale/cross-company index rejection. Services are mocked; SQLite stands in for Postgres. The React production build is checked with `npm run build --prefix frontend`.
+The original 74-test backend suite is retained. Nine restoration tests were added, including generic model transport, typed runtime settings, pipeline separation, local OCR, context behavior and master workbook access. The frontend includes one additional test for the master workbook link.
 
-The repository also retains old test modules for earlier `/api/chat`, `/api/employees`, CNN/provider and owner-led schema flows. The exploratory full test run reported 97 passed and 24 failed. These tests are not all migrated to the current role/API contract; the complete suite is NOT green. In particular, old employee-directory tests expect the retired legacy Qdrant index; the new business-index behavior is tested separately. Current worker/identity tests were expanded after that exploratory run.
+External services were not called with real account credentials. Model-provider HTTP is replayed with synthetic responses; invitation/offer delivery is mocked; cloud OCR responses are mocked; conversation tests use mongomock. Qdrant/encoder retrieval and Google/Gmail/model deployment connectivity remain configuration checks for the operator. No real-browser acceptance suite or Docker build/run was performed here.
 
-Do not present these results as a production certification. Live PostgreSQL migrations/constraints, real Groq planning quality/rate limits, real Gmail delivery, deployed OCR and browser layout were not exercised in this environment. Existing data must be backed up before a production schema migration. No cloud database reset, legacy-index deletion or live deployment was performed.
+The supported older SQL layouts were tested; this does not claim arbitrary database schema compatibility. The compact package's different SQLite schema is not directly interchangeable with the full application's database.

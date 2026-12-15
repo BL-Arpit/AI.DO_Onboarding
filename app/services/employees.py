@@ -20,7 +20,10 @@ BASIC = {"name", "email", "phone", "client", "track"}
 
 def get_employee(db, eid, details=True):
     person = record(
-        db.execute("SELECT * FROM employees WHERE id=? AND tenant_id=? AND deleted_at IS NULL", (eid, tenant_context.get())).fetchone()
+        db.execute(
+            "SELECT * FROM employees WHERE id=? AND tenant_id=? AND deleted_at IS NULL",
+            (eid, tenant_context.get()),
+        ).fetchone()
     )
     if not person:
         raise HTTPException(404, "Employee not found.")
@@ -47,7 +50,8 @@ def list_employees(query=""):
         rows = [
             record(r)
             for r in db.execute(
-                f"SELECT * FROM employees WHERE tenant_id=? AND deleted_at IS NULL ORDER BY {db.row_order} DESC", (tenant_context.get(),)
+                f"SELECT * FROM employees WHERE tenant_id=? AND deleted_at IS NULL ORDER BY {db.row_order} DESC",
+                (tenant_context.get(),),
             )
         ]
     query = query.strip().casefold()
@@ -69,10 +73,12 @@ def check_version(person, version):
 
 
 def create_employee(db, data, user):
-    tenant_id=user.get("tenant_id", tenant_context.get())
+    tenant_id = user.get("tenant_id", tenant_context.get())
     tenant_context.set(tenant_id)
-    metadata=validate_metadata(data.get("metadata", {}),tenant_id,require_all=True)
-    person = EmployeeInput.model_validate({k:v for k,v in data.items() if k != "metadata"}).model_dump()
+    metadata = validate_metadata(data.get("metadata", {}), tenant_id, require_all=True)
+    person = EmployeeInput.model_validate(
+        {k: v for k, v in data.items() if k != "metadata"}
+    ).model_dump()
     eid = secrets.token_hex(12)
     try:
         db.execute(
@@ -96,7 +102,8 @@ def create_employee(db, data, user):
             "An employee with that email already exists, including retained deleted records.",
         )
     from app.services.employment import pending
-    pending(db,"employees",eid,user["id"])
+
+    pending(db, "employees", eid, user["id"])
     audit(db, eid, user["id"], "employee_added", "chat_or_api")
     return get_employee(db, eid)
 
@@ -105,19 +112,20 @@ def update_employee(db, eid, version, fields, user):
     person = get_employee(db, eid)
     check_version(person, version)
     if not fields:
-        raise HTTPException(422,"Provide a field to update.")
-    extra = {k:v for k,v in fields.items() if k not in BASIC}
+        raise HTTPException(422, "Provide a field to update.")
+    extra = {k: v for k, v in fields.items() if k not in BASIC}
     merged = {**person["metadata"], **extra}
     if extra:
         validate_metadata(merged, person["tenant_id"], require_all=True)
-    fields = {k:v for k,v in fields.items() if k in BASIC}
+    fields = {k: v for k, v in fields.items() if k in BASIC}
     cleaned = EmployeeInput.model_validate({**{k: person[k] for k in BASIC}, **fields}).model_dump()
     try:
         db.execute(
             "UPDATE employees SET name=?,email=?,phone=?,client=?,track=?,metadata=?,verification=CASE WHEN ? THEN '{}' ELSE verification END,version=version+1 WHERE id=?",
             (
                 *(cleaned[k] for k in ("name", "email", "phone", "client", "track")),
-                json.dumps(merged), "name" in fields,
+                json.dumps(merged),
+                "name" in fields,
                 eid,
             ),
         )
@@ -147,7 +155,9 @@ def save_document(db, eid, version, result, user):
     if fingerprint:
         for document in person["documents"]:
             if document["kind"] != kind and document["classification"].get("sha256") == fingerprint:
-                raise HTTPException(409, "This file is already attached as a different document type.")
+                raise HTTPException(
+                    409, "This file is already attached as a different document type."
+                )
         classification["sha256"] = fingerprint
     fields = person["fields"]
     fields[kind] = result["extraction"]["extracted_data"]

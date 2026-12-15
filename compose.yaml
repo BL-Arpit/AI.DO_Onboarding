@@ -4,8 +4,15 @@ services:
     env_file: .env
     environment:
       BIND_HOST: 0.0.0.0
+      DATABASE_URL: "postgresql://aido:${POSTGRES_PASSWORD:?Generate .env with scripts/init_env.py}@postgres:5432/aido"
+      MONGODB_URI: mongodb://mongo:27017
       DATABASE_PATH: /project/data/onboarding.sqlite
-      TRUSTED_HOSTS: "${TRUSTED_HOSTS},127.0.0.1"
+      TRUSTED_HOSTS: "${TRUSTED_HOSTS:-127.0.0.1,localhost},127.0.0.1"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
     ports: ["127.0.0.1:8000:8000"]
     volumes: ["app_data:/project/data"]
     read_only: true
@@ -13,5 +20,35 @@ services:
     cap_drop: ["ALL"]
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: aido
+      POSTGRES_DB: aido
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Generate .env with scripts/init_env.py}"
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aido -d aido"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    restart: unless-stopped
+  mongo:
+    image: mongo:7
+    volumes: ["mongo_data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    profiles: ["memory"]
+    volumes: ["qdrant_data:/qdrant/storage"]
+    restart: unless-stopped
 volumes:
   app_data:
+  postgres_data:
+  mongo_data:
+  qdrant_data:

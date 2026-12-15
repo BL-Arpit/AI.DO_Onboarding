@@ -2,36 +2,24 @@
 
 from fastapi import HTTPException
 
+from app.core.deployment import deployment_json
+
 READ_ROLES = {
-    "super_admin": ("super_admin", "owner", "hr_admin", "employee"),
-    "owner": ("super_admin", "owner", "hr_admin", "employee"),
-    "hr_admin": ("hr_admin", "employee"),
-    "employee": ("employee",),
+    key: tuple(value) for key, value in deployment_json("access-policy.json")["READ_ROLES"].items()
 }
 EDIT_ROLES = {
-    "super_admin": ("super_admin", "owner", "hr_admin", "employee"),
-    "owner": ("hr_admin", "employee"),
-    "hr_admin": ("employee",),
-    "employee": (),
+    key: tuple(value) for key, value in deployment_json("access-policy.json")["EDIT_ROLES"].items()
 }
 
 
 def authorize_account(actor, target, *, write=False):
-    if actor.get("must_change"):
-        raise HTTPException(403, "Change your temporary password first.")
-    if actor["tenant_id"] != target["tenant_id"]:
-        raise HTTPException(404, "Account unavailable.")
-    if actor["tenant_id"] == "default" and actor["id"] != target["id"]:
-        raise HTTPException(404, "Account unavailable.")
-    roles = EDIT_ROLES if write else READ_ROLES
-    if target["role"] not in roles.get(actor["role"], ()):
-        raise HTTPException(
-            403, "Your role cannot edit this account." if write else "Account unavailable."
-        )
-    if write and target["role"] == "super_admin" and target["id"] != actor["id"]:
-        raise HTTPException(404, "Account unavailable.")
-    if actor["role"] == "employee" and target["id"] != actor["id"]:
-        raise HTTPException(404, "Account unavailable.")
+    from app.engine.catalog import current
+    from app.engine.policy import authorize
+    from app.repositories.database import connection
+
+    with connection() as db:
+        current(db, actor["tenant_id"])
+        return authorize(db, actor, "accounts", "update" if write else "read", target)
 
 
 def vector_filter(actor):
@@ -45,37 +33,29 @@ def vector_filter(actor):
         must.append({"key": "user_id", "match": {"value": actor["id"]}})
     return {"must": must}
 
+
 # Optional feature actions: never accept a role from a model, Markdown or URL.
 FEATURE_ACTIONS = {
-    'company_config.read': ('super_admin',),
-    'company_config.write': ('super_admin',),
-    'employment.manage': ('super_admin', 'owner', 'hr_admin'),
-    'sheets.create': ('super_admin', 'owner', 'hr_admin'),
-    'sheets.read': ('super_admin', 'owner', 'hr_admin'),
-    'sheets.download': ('super_admin', 'owner', 'hr_admin'),
-    'offer.generate': ('super_admin', 'owner', 'hr_admin'),
-    'offer.send': ('super_admin', 'owner', 'hr_admin'),
-    'offer.verify': ('super_admin', 'owner', 'hr_admin'),
-    'offer.read': ('super_admin', 'owner', 'hr_admin', 'employee'),
-    'offer.upload': ('super_admin', 'owner', 'hr_admin', 'employee'),
-    'identity.link': ('super_admin', 'owner', 'hr_admin', 'employee'),
-    'identity.unlink': ('super_admin', 'owner', 'hr_admin', 'employee'),
+    key: tuple(value)
+    for key, value in deployment_json("access-policy.json")["FEATURE_ACTIONS"].items()
 }
-INVITE_ROLES = {'super_admin': ('owner',), 'owner': ('hr_admin',), 'hr_admin': ('employee',), 'employee': ()}
+INVITE_ROLES = {
+    key: tuple(value)
+    for key, value in deployment_json("access-policy.json")["INVITE_ROLES"].items()
+}
 
 
 def authorize_feature(actor, action, target=None):
-    if actor.get('must_change') or actor.get('role') not in FEATURE_ACTIONS.get(action, ()):
-        raise HTTPException(403, 'This feature action is unavailable for your role.')
-    if target is not None:
-        if target['tenant_id'] != actor['tenant_id']:
-            raise HTTPException(404, 'Resource unavailable.')
-        if actor['role'] == 'employee' and target.get('user_id') != actor['id']:
-            raise HTTPException(404, 'Resource unavailable.')
+    from app.engine.catalog import current
+    from app.engine.policy import authorize
+    from app.repositories.database import connection
+
+    with connection() as db:
+        current(db, actor["tenant_id"])
+        return authorize(db, actor, "action:" + action, "execute", target)
 
 
 def authorize_invitation(actor, role, tenant_id):
-    if actor.get('must_change') or role not in INVITE_ROLES.get(actor['role'], ()):
-        raise HTTPException(403, 'This invitation is unavailable for your role.')
-    if tenant_id != actor['tenant_id']:
-        raise HTTPException(404, 'Resource unavailable.')
+    if tenant_id != actor["tenant_id"]:
+        raise HTTPException(404, "Resource unavailable.")
+    return authorize_feature(actor, "invite." + role)

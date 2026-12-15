@@ -10,7 +10,6 @@ def _extract_label_value(
 
     for index, line in enumerate(lines):
         for label in labels:
-
             match = re.match(
                 rf"^\s*{re.escape(label)}" rf"\s*(?::|-)?\s*(.*)$",
                 line,

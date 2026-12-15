@@ -6,16 +6,11 @@ from pathlib import Path
 from openpyxl import Workbook, load_workbook
 from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
+from app.core.deployment import deployment_json
 from app.schemas.employee import clean_person
 
 # Deliberately explicit aliases: no guessing which personal data column is a name.
-ALIASES = {
-    "name": ("name", "fullname", "employeename", "candidatename", "nameofemployee"),
-    "email": ("email", "emailid", "emailaddress", "mailid"),
-    "phone": ("phone", "phonenumber", "mobile", "mobilenumber", "contactnumber"),
-    "client": ("client", "clientname", "company", "companyname"),
-    "track": ("track", "resourcetrack"),
-}
+ALIASES = deployment_json("excel-columns.json")
 HEADERS = {alias: key for key, aliases in ALIASES.items() for alias in aliases}
 
 
@@ -69,8 +64,8 @@ def parse_excel(content, filename, sheet_name=None, schema_fields=()):
             ]
         if not rows:
             raise ValueError("The worksheet is empty.")
-        custom = {f["key"]:f for f in schema_fields if f["key"] not in ALIASES}
-        extra = {re.sub("[^a-z0-9]", "", f["label"].lower()):key for key,f in custom.items()}
+        custom = {f["key"]: f for f in schema_fields if f["key"] not in ALIASES}
+        extra = {re.sub("[^a-z0-9]", "", f["label"].lower()): key for key, f in custom.items()}
         mapping = {}
         configured_keys = {f["key"] for f in schema_fields}
         for i, header in enumerate(rows[0][0]):
@@ -95,7 +90,7 @@ def parse_excel(content, filename, sheet_name=None, schema_fields=()):
             person, issues = clean_person(data)
             meta = {}
             for key, field in custom.items():
-                value = data.get(key,"")
+                value = data.get(key, "")
                 if not value:
                     if field["required"]:
                         issues.append(f"{field['label']} is required.")
@@ -104,9 +99,12 @@ def parse_excel(content, filename, sheet_name=None, schema_fields=()):
                     if field["type"] == "number":
                         value = float(value)
                     elif field["type"] == "boolean":
-                        value = {"true": True, "false": False, "yes": True, "no": False}[value.lower()]
+                        value = {"true": True, "false": False, "yes": True, "no": False}[
+                            value.lower()
+                        ]
                     elif field["type"] == "date":
                         from datetime import date
+
                         value = date.fromisoformat(value.split(" ")[0]).isoformat()
                     meta[key] = value
                 except (ValueError, KeyError):
@@ -161,7 +159,10 @@ def master_table(employees):
         return result
 
     people = list(employees)
-    fields = [{**flatten(person.get("fields", {})), **flatten(person.get("metadata", {}), "employee")} for person in people]
+    fields = [
+        {**flatten(person.get("fields", {})), **flatten(person.get("metadata", {}), "employee")}
+        for person in people
+    ]
     extra = sorted({key for person in fields for key in person})
     columns = [
         "Hash Value",
@@ -212,31 +213,40 @@ def export_excel(employees):
 def export_grid(columns, rows, format):
     """Export exactly the visible grid; never add hidden columns or formulas."""
     import csv
+
     def grid_text(value):
-        return value if isinstance(value,str) else cell_text(value)
-    if format == 'csv':
-        output = io.StringIO(newline='')
+        return value if isinstance(value, str) else cell_text(value)
+
+    if format == "csv":
+        output = io.StringIO(newline="")
         writer = csv.writer(output)
+
         def literal(value):
-            text = ILLEGAL_CHARACTERS_RE.sub('', grid_text(value))
-            return "'" + text if text and (text[0] in '=+-@\t\r' or text.lstrip().startswith(('=','+','-','@'))) else text
-        writer.writerow([literal(c['label']) for c in columns])
+            text = ILLEGAL_CHARACTERS_RE.sub("", grid_text(value))
+            return (
+                "'" + text
+                if text
+                and (text[0] in "=+-@\t\r" or text.lstrip().startswith(("=", "+", "-", "@")))
+                else text
+            )
+
+        writer.writerow([literal(c["label"]) for c in columns])
         for row in rows:
-            writer.writerow([literal(row[c['key']]) for c in columns])
-        return ('\ufeff'+output.getvalue()).encode('utf-8')
+            writer.writerow([literal(row[c["key"]]) for c in columns])
+        return ("\ufeff" + output.getvalue()).encode("utf-8")
     workbook = Workbook()
     sheet = workbook.active
-    sheet.title = 'Onboarding'
-    sheet.append([ILLEGAL_CHARACTERS_RE.sub('',grid_text(c['label'])) for c in columns])
+    sheet.title = "Onboarding"
+    sheet.append([ILLEGAL_CHARACTERS_RE.sub("", grid_text(c["label"])) for c in columns])
     for row in rows:
-        sheet.append([ILLEGAL_CHARACTERS_RE.sub('',grid_text(row[c['key']])) for c in columns])
+        sheet.append([ILLEGAL_CHARACTERS_RE.sub("", grid_text(row[c["key"]])) for c in columns])
     for row in sheet:
         for cell in row:
-            cell.data_type='s'
-            cell.number_format='@'
-    sheet.freeze_panes='A2'
-    sheet.auto_filter.ref=sheet.dimensions
-    output=io.BytesIO()
+            cell.data_type = "s"
+            cell.number_format = "@"
+    sheet.freeze_panes = "A2"
+    sheet.auto_filter.ref = sheet.dimensions
+    output = io.BytesIO()
     workbook.save(output)
     workbook.close()
     return output.getvalue()

@@ -12,7 +12,9 @@ def components():
     from safetensors.numpy import load_file
     from tokenizers import Tokenizer
 
-    root = Path(os.getenv("EMBEDDING_PATH", "/project/model/memory"))
+    from app.core.config import ROOT
+
+    root = Path(os.getenv("EMBEDDING_PATH") or str(ROOT / "model/memory"))
     if not (root / "tokenizer.json").is_file():
         raise FileNotFoundError("Local memory encoder missing.")
     return Tokenizer.from_file(str(root / "tokenizer.json")), load_file(root / "model.safetensors")[

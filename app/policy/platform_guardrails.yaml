@@ -1,0 +1,14 @@
+version: 1
+immutable:
+  - tenant_isolation
+  - authenticated_actor_only
+  - retain_super_admin_access
+  - never_execute_model_sql
+  - confirm_all_writes
+  - audit_pii_reads
+  - archive_instead_of_delete
+protected_fields: [id, tenant_id, role, password, token_hash, disabled]
+required_identity_fields: [name, email]
+bulk_confirmation_cap: 100
+max_read_rows: 50000
+max_plan_steps: 12

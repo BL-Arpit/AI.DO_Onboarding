@@ -48,8 +48,6 @@ KNOWN_BANKS = [
 ]
 
 
-
-
 def _extract_bank_name(lines: list[str]) -> str | None:
     """
     Extract the bank name even when OCR places other-language

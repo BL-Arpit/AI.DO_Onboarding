@@ -20,8 +20,10 @@ def test_document_name_policy(expected, extracted, result):
 
 
 def test_missing_ocr_fields_are_unreadable():
-    from app.api.onboarding import name_checks
-    person = {"name": "Arpit Sahu", "documents": [
-        {"kind": "PAN_CARD", "extraction": {"extracted_data": None}}
-    ], "workflow": {"government_types": ["PAN_CARD"]}}
-    assert name_checks(person)[0]["result"] == "unreadable"
+    from app.engine.records import name_checks
+    class EmptyAudit:
+        def execute(self, *args):
+            return []
+    person = {"id": "record", "name": "Arpit Sahu", "fields": "{}"}
+    docs = [{"id": "pan", "kind": "PAN_CARD", "extraction": {"extracted_data": None}}]
+    assert name_checks(EmptyAudit(), person, docs)[0]["result"] == "unreadable"

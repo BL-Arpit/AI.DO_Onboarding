@@ -159,8 +159,10 @@ class DocumentPipeline:
             from app.extraction.ocr.base import OCRProcessingError
 
             models = {
-                "PAN_CARD": PanCardData, "AADHAAR_CARD": AadhaarData,
-                "BANK_PASSBOOK": BankPassbookData, "CHEQUE": ChequeData,
+                "PAN_CARD": PanCardData,
+                "AADHAAR_CARD": AadhaarData,
+                "BANK_PASSBOOK": BankPassbookData,
+                "CHEQUE": ChequeData,
             }
             service = self.service()
             try:
@@ -168,15 +170,28 @@ class DocumentPipeline:
                     temporary, DocumentType(document_type) if document_type else None
                 )
             except OCRProcessingError:
-                raise HTTPException(422, "I could not identify this document from the image. Please upload a clear, upright copy of an accepted document. It has not been added to your checklist.") from None
+                raise HTTPException(
+                    422,
+                    "I could not identify this document from the image. Please upload a clear, upright copy of an accepted document. It has not been added to your checklist.",
+                ) from None
             except ValueError:
-                raise HTTPException(422, "The document does not match the selected type. Choose the correct type and upload a clear copy; the file has not been added.") from None
+                raise HTTPException(
+                    422,
+                    "The document does not match the selected type. Choose the correct type and upload a clear copy; the file has not been added.",
+                ) from None
             kind = extraction["document_type"]
             if kind not in models:
-                raise HTTPException(422, "Choose the document type to continue. Automatic classification could not identify it.")
-            fields = models[kind].model_validate(extraction.get("extracted_data") or {}).model_dump()
+                raise HTTPException(
+                    422,
+                    "Choose the document type to continue. Automatic classification could not identify it.",
+                )
+            fields = (
+                models[kind].model_validate(extraction.get("extracted_data") or {}).model_dump()
+            )
             extraction["extracted_data"] = fields
-            ocr_source = "google_vision" if self.settings.document_mode == "google_vision" else "local_ocr"
+            ocr_source = (
+                "google_vision" if self.settings.document_mode == "google_vision" else "local_ocr"
+            )
             classification = {
                 "document_type": extraction["document_type"],
                 "source": "explicit_type" if document_type else ocr_source,

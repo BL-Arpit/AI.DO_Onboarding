@@ -83,10 +83,12 @@ class OCRPreprocessor:
                 # The blue channel can preserve dark text lost in grayscale.
                 scale = min(2, 2200 / max(width, height))
                 with original.getchannel("B") as blue:
-                    variants.append(blue.resize(
-                        (max(1, round(width * scale)), max(1, round(height * scale))),
-                        Image.Resampling.BICUBIC,
-                    ))
+                    variants.append(
+                        blue.resize(
+                            (max(1, round(width * scale)), max(1, round(height * scale))),
+                            Image.Resampling.BICUBIC,
+                        )
+                    )
                 # Small PAN labels can disappear when the card fills only a
                 # portion of a camera photo. Retain the full-frame view and
                 # add a larger, thresholded view to recover those fields.
@@ -194,9 +196,7 @@ class OCRPreprocessor:
             )
             variants.append(Image.fromarray(adaptive))
             for threshold in (160, 195):
-                variants.append(
-                    enhanced.point(lambda pixel, t=threshold: (255 if pixel > t else 0))
-                )
+                variants.append(enhanced.point(lambda pixel, t=threshold: 255 if pixel > t else 0))
 
         return variants
 

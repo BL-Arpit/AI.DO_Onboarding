@@ -1,0 +1,32 @@
+{
+  "client": [
+    "client",
+    "clientname",
+    "company",
+    "companyname"
+  ],
+  "email": [
+    "email",
+    "emailid",
+    "emailaddress",
+    "mailid"
+  ],
+  "name": [
+    "name",
+    "fullname",
+    "employeename",
+    "candidatename",
+    "nameofemployee"
+  ],
+  "phone": [
+    "phone",
+    "phonenumber",
+    "mobile",
+    "mobilenumber",
+    "contactnumber"
+  ],
+  "track": [
+    "track",
+    "resourcetrack"
+  ]
+}

@@ -105,10 +105,10 @@ def deliver(invited):
 
 
 def send_link(email, company, inviter, role, link):
-    from app.api.onboarding import _gmail_config
+    from app.services.mail import gmail_credentials
 
     try:
-        token, sender = _gmail_config()
+        token, sender = gmail_credentials()
     except HTTPException:
         return False
     message = EmailMessage()
@@ -119,7 +119,7 @@ def send_link(email, company, inviter, role, link):
         f"{inviter} invited you to {company} as {role}.\nSign in: {link}\nThis invitation expires in 72 hours."
     )
     message.add_alternative(
-        f'<p>{escape(inviter)} invited you to {escape(company)} as {escape(role)}.</p><p><a href="{escape(link,quote=True)}">Accept invitation</a></p><p>Expires in 72 hours.</p>',
+        f'<p>{escape(inviter)} invited you to {escape(company)} as {escape(role)}.</p><p><a href="{escape(link, quote=True)}">Accept invitation</a></p><p>Expires in 72 hours.</p>',
         subtype="html",
     )
     try:

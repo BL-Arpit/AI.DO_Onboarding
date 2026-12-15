@@ -32,6 +32,24 @@ if __name__ == "__main__":
         content,
         flags=re.MULTILINE,
     )
+    content = re.sub(
+        r"^SUPER_ADMIN_EMAIL=.*$",
+        lambda m: "SUPER_ADMIN_EMAIL=" + args.email,
+        content,
+        flags=re.MULTILINE,
+    )
+    content = re.sub(
+        r"^SUPER_ADMIN_PASSWORD=.*$",
+        lambda m: "SUPER_ADMIN_PASSWORD=" + secrets.token_urlsafe(24),
+        content,
+        flags=re.MULTILINE,
+    )
+    content = re.sub(
+        r"^POSTGRES_PASSWORD=.*$",
+        lambda m: "POSTGRES_PASSWORD=" + secrets.token_urlsafe(32),
+        content,
+        flags=re.MULTILINE,
+    )
     try:
         descriptor = os.open(ROOT / ".env", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         with os.fdopen(descriptor, "w") as file:

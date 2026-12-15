@@ -22,10 +22,12 @@ class GoogleVisionOCRProvider(OCRProvider):
     def extract_text(self, file_path: str | Path) -> OCRResult:
         image = base64.b64encode(Path(file_path).read_bytes()).decode("ascii")
         request = {
-            "requests": [{
-                "image": {"content": image},
-                "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
-            }]
+            "requests": [
+                {
+                    "image": {"content": image},
+                    "features": [{"type": "DOCUMENT_TEXT_DETECTION"}],
+                }
+            ]
         }
         try:
             with httpx.Client(timeout=httpx.Timeout(25, connect=5), trust_env=False) as client:

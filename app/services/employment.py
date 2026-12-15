@@ -82,6 +82,10 @@ def session_fields(row, path, method):
                 "/api/auth/password",
                 "/api/auth/password/create",
             )
+            or path.startswith("/api/agent/")
+            or path.startswith("/api/actions/")
+            or path.startswith("/api/conversations")
+            or path == "/api/features"
             or path == "/api/onboarding/me"
             or path.startswith("/api/onboarding/me/")
             or path.startswith("/api/auth/google/")

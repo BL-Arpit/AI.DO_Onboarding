@@ -35,7 +35,7 @@ class TesseractOCRProvider(OCRProvider):
         resolved = tesseract_path or shutil.which("tesseract")
         if not resolved:
             raise FileNotFoundError(
-                "Tesseract was not found. Install it and set TESSERACT_PATH, " "or add it to PATH."
+                "Tesseract was not found. Install it and set TESSERACT_PATH, or add it to PATH."
             )
         self.tesseract_path = resolved
         self.language = language
@@ -43,7 +43,7 @@ class TesseractOCRProvider(OCRProvider):
 
         if not Path(resolved).is_file():
             raise FileNotFoundError(
-                "Configured Tesseract executable does not exist. " "Check TESSERACT_PATH."
+                "Configured Tesseract executable does not exist. Check TESSERACT_PATH."
             )
 
         pytesseract.pytesseract.tesseract_cmd = resolved
@@ -98,8 +98,9 @@ class TesseractOCRProvider(OCRProvider):
                     view = cv2.threshold(scaled, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
                 else:
                     scaled = cv2.resize(crop, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-                    view = cv2.threshold(cv2.medianBlur(scaled, 3), 0, 255,
-                                         cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+                    view = cv2.threshold(
+                        cv2.medianBlur(scaled, 3), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+                    )[1]
                 whitelist = " -c tessedit_char_whitelist=0123456789/-" if field == "dob" else ""
                 text = pytesseract.image_to_string(
                     view,

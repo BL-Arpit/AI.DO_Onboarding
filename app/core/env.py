@@ -1,4 +1,5 @@
 """Bounded integer parsing with caller-owned legacy error contracts."""
+
 import os
 
 
