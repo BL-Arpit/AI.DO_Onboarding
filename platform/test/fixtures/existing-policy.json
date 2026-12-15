@@ -1,0 +1,689 @@
+[
+  {
+    "action": "read",
+    "default_self": true,
+    "pii": true,
+    "resource": "accounts",
+    "role": "super_admin",
+    "scope": "tenant",
+    "target_roles": [
+      "super_admin",
+      "owner",
+      "hr_admin",
+      "employee"
+    ]
+  },
+  {
+    "action": "read",
+    "default_self": true,
+    "pii": true,
+    "resource": "accounts",
+    "role": "owner",
+    "scope": "tenant",
+    "target_roles": [
+      "super_admin",
+      "owner",
+      "hr_admin",
+      "employee"
+    ]
+  },
+  {
+    "action": "read",
+    "default_self": true,
+    "pii": true,
+    "resource": "accounts",
+    "role": "hr_admin",
+    "scope": "tenant",
+    "target_roles": [
+      "hr_admin",
+      "employee"
+    ]
+  },
+  {
+    "action": "read",
+    "default_self": true,
+    "pii": true,
+    "resource": "accounts",
+    "role": "employee",
+    "scope": "self",
+    "target_roles": [
+      "employee"
+    ]
+  },
+  {
+    "action": "update",
+    "default_self": true,
+    "protected_target_self": "super_admin",
+    "resource": "accounts",
+    "role": "super_admin",
+    "target_roles": [
+      "super_admin",
+      "owner",
+      "hr_admin",
+      "employee"
+    ]
+  },
+  {
+    "action": "update",
+    "default_self": true,
+    "protected_target_self": null,
+    "resource": "accounts",
+    "role": "owner",
+    "target_roles": [
+      "hr_admin",
+      "employee"
+    ]
+  },
+  {
+    "action": "update",
+    "default_self": true,
+    "protected_target_self": null,
+    "resource": "accounts",
+    "role": "hr_admin",
+    "target_roles": [
+      "employee"
+    ]
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:company_config.read",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:company_config.write",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:employment.manage",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:employment.manage",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:employment.manage",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.create",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.create",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.create",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.read",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.read",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.read",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.download",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.download",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:sheets.download",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.generate",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.generate",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.generate",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.send",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.send",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.send",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.verify",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.verify",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.verify",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.read",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.read",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.read",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.read",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.upload",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.upload",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.upload",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.upload",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.link",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.link",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.link",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.link",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.unlink",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.unlink",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.unlink",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:identity.unlink",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:invite.owner",
+    "role": "super_admin"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:invite.hr_admin",
+    "role": "owner"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:invite.employee",
+    "role": "hr_admin"
+  },
+  {
+    "action": "read",
+    "resource": "catalog",
+    "role": "super_admin"
+  },
+  {
+    "action": "read",
+    "resource": "help",
+    "role": "super_admin"
+  },
+  {
+    "action": "read",
+    "resource": "catalog",
+    "role": "owner"
+  },
+  {
+    "action": "read",
+    "resource": "help",
+    "role": "owner"
+  },
+  {
+    "action": "read",
+    "resource": "catalog",
+    "role": "hr_admin"
+  },
+  {
+    "action": "read",
+    "resource": "help",
+    "role": "hr_admin"
+  },
+  {
+    "action": "read",
+    "resource": "catalog",
+    "role": "employee"
+  },
+  {
+    "action": "read",
+    "resource": "help",
+    "role": "employee"
+  },
+  {
+    "action": "read",
+    "pii": true,
+    "resource": "employees",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "read",
+    "pii": true,
+    "resource": "employees",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "read",
+    "pii": true,
+    "resource": "employees",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "read",
+    "pii": true,
+    "resource": "employees",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "create",
+    "pii": true,
+    "resource": "employees",
+    "role": "hr_admin"
+  },
+  {
+    "action": "update",
+    "pii": true,
+    "resource": "employees",
+    "role": "hr_admin"
+  },
+  {
+    "action": "archive",
+    "pii": true,
+    "resource": "employees",
+    "role": "hr_admin"
+  },
+  {
+    "action": "restore",
+    "pii": true,
+    "resource": "employees",
+    "role": "hr_admin"
+  },
+  {
+    "action": "publish",
+    "resource": "configuration",
+    "role": "super_admin"
+  },
+  {
+    "action": "execute",
+    "resource": "action:company.rename",
+    "role": "super_admin"
+  },
+  {
+    "action": "read",
+    "resource": "requests",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "read",
+    "resource": "requests",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "read",
+    "resource": "requests",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "resource": "action:workflow.advance",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "resource": "action:workflow.advance",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "create",
+    "resource": "requests",
+    "role": "employee"
+  },
+  {
+    "action": "read",
+    "resource": "jobs",
+    "role": "super_admin"
+  },
+  {
+    "action": "read",
+    "resource": "jobs",
+    "role": "owner"
+  },
+  {
+    "action": "read",
+    "resource": "jobs",
+    "role": "hr_admin"
+  },
+  {
+    "action": "execute",
+    "resource": "action:company.setup",
+    "role": "super_admin"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.attach",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.attach",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.correct",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.correct",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.audit",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.audit",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.audit",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.audit",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:document.name_review",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:employee.bulk_create",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:request.create",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:request.cancel",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:request.decision",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:request.decision",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:onboarding.submit",
+    "role": "employee",
+    "scope": "self"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:onboarding.review",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:invitation.resend",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:invitation.resend",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:invitation.resend",
+    "role": "hr_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.transition",
+    "role": "super_admin",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.transition",
+    "role": "owner",
+    "scope": "tenant"
+  },
+  {
+    "action": "execute",
+    "pii": true,
+    "resource": "action:offer.transition",
+    "role": "hr_admin",
+    "scope": "tenant"
+  }
+]

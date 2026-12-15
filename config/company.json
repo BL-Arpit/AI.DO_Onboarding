@@ -1,0 +1,88 @@
+{
+  "company": {
+    "name": "AI.DO",
+    "address": "",
+    "signatory": "",
+    "instructions": "Ask for missing information. Never invent evidence or successful changes."
+  },
+  "fields": [
+    {
+      "key": "name",
+      "label": "Name",
+      "type": "string",
+      "required": true,
+      "archived": false
+    },
+    {
+      "key": "email",
+      "label": "Email",
+      "type": "string",
+      "required": true,
+      "archived": false,
+      "format": "email"
+    },
+    {
+      "key": "phone",
+      "label": "Phone",
+      "type": "string",
+      "required": true,
+      "archived": false
+    }
+  ],
+  "documents": [
+    {
+      "id": "government",
+      "minimum": 2,
+      "types": [
+        "PAN_CARD",
+        "AADHAAR_CARD"
+      ]
+    },
+    {
+      "id": "bank",
+      "minimum": 1,
+      "types": [
+        "BANK_PASSBOOK",
+        "CHEQUE"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "employees",
+      "label": "Employees",
+      "entity": "employees",
+      "columns": [
+        "name",
+        "email",
+        "phone",
+        "status",
+        "employment_status"
+      ]
+    }
+  ],
+  "workflows": {
+    "onboarding": {
+      "steps": [
+        {
+          "id": "documents",
+          "owner": "employee",
+          "due_days": 3
+        },
+        {
+          "id": "review",
+          "owner": "hr_admin",
+          "due_days": 2
+        },
+        {
+          "id": "complete",
+          "owner": "hr_admin",
+          "due_days": 0
+        }
+      ]
+    }
+  },
+  "templates": {
+    "offer": "{{company.name}}\n{{company.address}}\n\nOFFER OF EMPLOYMENT\n\nDear {{record.employee_name}},\nWe are pleased to offer you the position of {{record.terms.designation}} in {{record.terms.department}}.\n\nWork location: {{record.terms.work_location}}\nJoining date: {{record.terms.joining_date}}\nReporting manager: {{record.terms.reporting_manager}}\nEmployment type: {{record.terms.employment_type}}\nCompensation: {{record.terms.currency}} {{annual_total}} annually\n{{compensation}}\nProbation: {{record.terms.probation}}\nWorking hours: {{record.terms.working_hours}}\nLeave policy: {{record.terms.leave_policy}}\nNotice period: {{record.terms.notice_period}}\nOffer valid until: {{record.terms.valid_until}}\n\nFor {{company.name}}\n{{company.signatory}}\n\nThis draft requires company legal review before sending."
+  }
+}

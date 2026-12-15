@@ -1,12 +1,7 @@
 .env
-.venv/
+node_modules/
 __pycache__/
-.pytest_cache/
+.venv/
 data/
+frontend/dist/
 *.sqlite*
-
-# Rebuilt by the Docker frontend stage. Existing referenced artifacts remain tracked.
-app/static/react/
-
-.hypothesis/
-.ruff_cache/

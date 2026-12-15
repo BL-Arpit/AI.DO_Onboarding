@@ -1,43 +1,33 @@
 services:
-  app:
-    build: .
+  platform:
+    build:
+      context: .
+      dockerfile: platform.Dockerfile
     env_file: .env
     environment:
-      BIND_HOST: 0.0.0.0
-      DATABASE_URL: "postgresql://aido:${POSTGRES_PASSWORD:?Generate .env with scripts/init_env.py}@postgres:5432/aido"
-      MONGODB_URI: mongodb://mongo:27017
-      DATABASE_PATH: /project/data/onboarding.sqlite
-      TRUSTED_HOSTS: "${TRUSTED_HOSTS:-127.0.0.1,localhost},127.0.0.1"
+      DATABASE_LAYOUT: existing
+      AGENT_URL: http://agent:8001
+    ports: ["127.0.0.1:3000:3000"]
+    volumes: ["platform_data:/project/data"]
     depends_on:
-      postgres:
+      agent:
         condition: service_healthy
-      mongo:
-        condition: service_healthy
-    ports: ["127.0.0.1:8000:8000"]
-    volumes: ["app_data:/project/data"]
-    read_only: true
-    tmpfs: ["/tmp:size=256m,mode=1777"]
-    cap_drop: ["ALL"]
-    security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
-  postgres:
-    image: postgres:16-alpine
+  agent:
+    build:
+      context: .
+      dockerfile: agent.Dockerfile
     environment:
-      POSTGRES_USER: aido
-      POSTGRES_DB: aido
-      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Generate .env with scripts/init_env.py}"
-    volumes: ["postgres_data:/var/lib/postgresql/data"]
+      SERVICE_SECRET: "${SERVICE_SECRET:?Run init-env.mjs}"
+      PLATFORM_INTERNAL_URL: http://platform:3000
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.groq.com/openai/v1}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_MODEL: "${LLM_MODEL:-}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GROQ_MODEL: "${GROQ_MODEL:-}"
+      GROQ_BASE_URL: "${GROQ_BASE_URL:-}"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U aido -d aido"]
-      interval: 5s
-      timeout: 5s
-      retries: 15
-    restart: unless-stopped
-  mongo:
-    image: mongo:7
-    volumes: ["mongo_data:/data/db"]
-    healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -48,7 +38,5 @@ services:
     volumes: ["qdrant_data:/qdrant/storage"]
     restart: unless-stopped
 volumes:
-  app_data:
-  postgres_data:
-  mongo_data:
+  platform_data:
   qdrant_data:

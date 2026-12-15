@@ -1,0 +1,3583 @@
+{
+  "entities": {
+    "employees": {
+      "label": "Employees",
+      "read": {
+        "super_admin": "tenant",
+        "owner": "tenant",
+        "hr_admin": "tenant",
+        "operation": "tenant",
+        "hr_approver": "tenant",
+        "employee": "self"
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "submitted",
+              "onboarded",
+              "offboarded"
+            ]
+          },
+          "employment_status": {
+            "enum": [
+              "inactive",
+              "active"
+            ]
+          },
+          "status_reason": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "verification": {
+            "type": "object"
+          },
+          "last_maker": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone",
+          "status",
+          "employment_status",
+          "last_maker"
+        ],
+        "additionalProperties": false
+      },
+      "unique": [
+        [
+          "email"
+        ],
+        [
+          "owner"
+        ]
+      ],
+      "relations": {
+        "evidence": {
+          "entity": "evidence",
+          "where": {
+            "employee_id": {
+              "$": "record.id"
+            }
+          },
+          "latest_by": "kind",
+          "order": [
+            "uploaded_at",
+            "source_sequence"
+          ]
+        }
+      },
+      "workflow": {
+        "field": "status",
+        "events": {
+          "submit": {
+            "from": [
+              "draft"
+            ],
+            "to": "submitted",
+            "checks": [
+              {
+                "test": {
+                  "op": "every",
+                  "args": [],
+                  "list": {
+                    "$": "config.documents"
+                  },
+                  "as": "requirement",
+                  "test": {
+                    "op": "gte",
+                    "args": [
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "op": "distinct",
+                            "args": [
+                              {
+                                "op": "filter",
+                                "args": [],
+                                "list": {
+                                  "$": "related.evidence"
+                                },
+                                "as": "proof",
+                                "test": {
+                                  "op": "and",
+                                  "args": [
+                                    {
+                                      "op": "eq",
+                                      "args": [
+                                        {
+                                          "$": "proof.usable"
+                                        },
+                                        true
+                                      ]
+                                    },
+                                    {
+                                      "op": "in",
+                                      "args": [
+                                        {
+                                          "$": "proof.kind"
+                                        },
+                                        {
+                                          "$": "requirement.types"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "key": "kind"
+                          }
+                        ]
+                      },
+                      {
+                        "$": "requirement.minimum"
+                      }
+                    ]
+                  }
+                },
+                "message": "Complete the configured document requirements."
+              },
+              {
+                "test": {
+                  "op": "every",
+                  "args": [],
+                  "list": {
+                    "$": "related.evidence"
+                  },
+                  "as": "proof",
+                  "test": {
+                    "op": "or",
+                    "args": [
+                      {
+                        "op": "eq",
+                        "args": [
+                          {
+                            "$": "proof.name_review.accepted"
+                          },
+                          true
+                        ]
+                      },
+                      {
+                        "op": "and",
+                        "args": [
+                          {
+                            "op": "present",
+                            "args": [
+                              {
+                                "$": "proof.fields.name"
+                              }
+                            ]
+                          },
+                          {
+                            "op": "eq",
+                            "args": [
+                              {
+                                "op": "normalize",
+                                "args": [
+                                  {
+                                    "$": "proof.fields.name"
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "normalize",
+                                "args": [
+                                  {
+                                    "$": "record.name"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "message": "Review missing or mismatched document names."
+              }
+            ]
+          },
+          "onboard": {
+            "from": [
+              "submitted"
+            ],
+            "to": "onboarded",
+            "checks": [
+              {
+                "test": {
+                  "op": "every",
+                  "args": [],
+                  "list": {
+                    "$": "config.documents"
+                  },
+                  "as": "requirement",
+                  "test": {
+                    "op": "gte",
+                    "args": [
+                      {
+                        "op": "len",
+                        "args": [
+                          {
+                            "op": "distinct",
+                            "args": [
+                              {
+                                "op": "filter",
+                                "args": [],
+                                "list": {
+                                  "$": "related.evidence"
+                                },
+                                "as": "proof",
+                                "test": {
+                                  "op": "and",
+                                  "args": [
+                                    {
+                                      "op": "eq",
+                                      "args": [
+                                        {
+                                          "$": "proof.usable"
+                                        },
+                                        true
+                                      ]
+                                    },
+                                    {
+                                      "op": "in",
+                                      "args": [
+                                        {
+                                          "$": "proof.kind"
+                                        },
+                                        {
+                                          "$": "requirement.types"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            ],
+                            "key": "kind"
+                          }
+                        ]
+                      },
+                      {
+                        "$": "requirement.minimum"
+                      }
+                    ]
+                  }
+                },
+                "message": "Document requirements are incomplete."
+              },
+              {
+                "test": {
+                  "op": "every",
+                  "args": [],
+                  "list": {
+                    "$": "related.evidence"
+                  },
+                  "as": "proof",
+                  "test": {
+                    "op": "or",
+                    "args": [
+                      {
+                        "op": "eq",
+                        "args": [
+                          {
+                            "$": "proof.name_review.accepted"
+                          },
+                          true
+                        ]
+                      },
+                      {
+                        "op": "and",
+                        "args": [
+                          {
+                            "op": "present",
+                            "args": [
+                              {
+                                "$": "proof.fields.name"
+                              }
+                            ]
+                          },
+                          {
+                            "op": "eq",
+                            "args": [
+                              {
+                                "op": "normalize",
+                                "args": [
+                                  {
+                                    "$": "proof.fields.name"
+                                  }
+                                ]
+                              },
+                              {
+                                "op": "normalize",
+                                "args": [
+                                  {
+                                    "$": "record.name"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "message": "Document names need review."
+              },
+              {
+                "test": {
+                  "op": "ne",
+                  "args": [
+                    {
+                      "$": "record.last_maker"
+                    },
+                    {
+                      "$": "actor.id"
+                    }
+                  ]
+                },
+                "message": "A different person must approve this application."
+              }
+            ]
+          },
+          "reopen": {
+            "from": [
+              "submitted",
+              "onboarded"
+            ],
+            "to": "draft",
+            "checks": []
+          },
+          "offboard": {
+            "from": [
+              "draft",
+              "submitted",
+              "onboarded"
+            ],
+            "to": "offboarded",
+            "checks": [
+              {
+                "test": {
+                  "op": "present",
+                  "args": [
+                    {
+                      "$": "input.reason"
+                    }
+                  ]
+                },
+                "message": "Provide an offboarding reason."
+              }
+            ]
+          },
+          "restore": {
+            "from": [
+              "offboarded"
+            ],
+            "to": "draft",
+            "checks": []
+          }
+        }
+      },
+      "context_fields": [
+        "name",
+        "status",
+        "department",
+        "designation",
+        "skills"
+      ],
+      "dynamic_fields": true,
+      "master_expand": {
+        "entity": "evidence",
+        "foreign_key": "employee_id",
+        "group_field": "kind",
+        "values_field": "fields",
+        "order_field": "uploaded_at"
+      },
+      "acyclic_fields": [
+        "manager_id"
+      ]
+    },
+    "evidence": {
+      "label": "Evidence",
+      "read": {
+        "super_admin": "tenant",
+        "owner": "tenant",
+        "hr_admin": "tenant",
+        "operation": "tenant",
+        "hr_approver": "tenant",
+        "employee": "self"
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "blob_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "sha": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "fields": {
+            "type": "object"
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "name_review": {
+            "type": "object"
+          },
+          "uploaded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "source_sequence": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "employee_id",
+          "kind",
+          "blob_id",
+          "sha",
+          "fields",
+          "usable"
+        ],
+        "additionalProperties": false
+      },
+      "unique": [
+        [
+          "employee_id",
+          "sha"
+        ]
+      ],
+      "relations": {
+        "employee": {
+          "entity": "employees",
+          "id": {
+            "$": "record.employee_id"
+          }
+        }
+      },
+      "attachment_fields": [
+        {
+          "path": "blob_id"
+        }
+      ]
+    },
+    "offers": {
+      "label": "Offer letters",
+      "read": {
+        "super_admin": "tenant",
+        "owner": "tenant",
+        "hr_admin": "tenant",
+        "employee": "self"
+      },
+      "self_condition": {
+        "op": "ne",
+        "args": [
+          {
+            "$": "record.status"
+          },
+          "draft"
+        ]
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "employee_name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "terms": {
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "sent",
+              "signed_copy_received",
+              "hr_verified",
+              "rejected",
+              "withdrawn",
+              "expired"
+            ]
+          },
+          "delivery": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "files": {
+            "type": "array"
+          },
+          "signed_blob": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_name",
+          "terms",
+          "status",
+          "delivery",
+          "files"
+        ],
+        "additionalProperties": false
+      },
+      "workflow": {
+        "field": "status",
+        "events": {
+          "send": {
+            "from": [
+              "draft"
+            ],
+            "to": "sent",
+            "checks": [
+              {
+                "test": {
+                  "op": "gte",
+                  "args": [
+                    {
+                      "$": "record.terms.valid_until"
+                    },
+                    {
+                      "$": "today"
+                    }
+                  ]
+                },
+                "message": "This offer has expired."
+              },
+              {
+                "test": {
+                  "op": "eq",
+                  "args": [
+                    {
+                      "$": "input.legal_review_confirmed"
+                    },
+                    true
+                  ]
+                },
+                "message": "Confirm legal review before delivery."
+              }
+            ]
+          },
+          "signed": {
+            "from": [
+              "sent",
+              "rejected"
+            ],
+            "to": "signed_copy_received",
+            "checks": [
+              {
+                "test": {
+                  "op": "gte",
+                  "args": [
+                    {
+                      "$": "record.terms.valid_until"
+                    },
+                    {
+                      "$": "today"
+                    }
+                  ]
+                },
+                "message": "This offer has expired."
+              }
+            ]
+          },
+          "verify": {
+            "from": [
+              "signed_copy_received"
+            ],
+            "to": "hr_verified",
+            "checks": [
+              {
+                "test": {
+                  "op": "gte",
+                  "args": [
+                    {
+                      "$": "record.terms.valid_until"
+                    },
+                    {
+                      "$": "today"
+                    }
+                  ]
+                },
+                "message": "This offer has expired."
+              },
+              {
+                "test": {
+                  "op": "present",
+                  "args": [
+                    {
+                      "$": "record.signed_blob"
+                    }
+                  ]
+                },
+                "message": "Attach the signed copy first."
+              }
+            ]
+          },
+          "reject": {
+            "from": [
+              "signed_copy_received"
+            ],
+            "to": "rejected",
+            "checks": []
+          },
+          "withdraw": {
+            "from": [
+              "draft",
+              "sent",
+              "signed_copy_received",
+              "hr_verified",
+              "rejected"
+            ],
+            "to": "withdrawn",
+            "checks": []
+          },
+          "expire": {
+            "from": [
+              "sent",
+              "rejected"
+            ],
+            "to": "expired",
+            "checks": [
+              {
+                "test": {
+                  "op": "lt",
+                  "args": [
+                    {
+                      "$": "record.terms.valid_until"
+                    },
+                    {
+                      "$": "today"
+                    }
+                  ]
+                },
+                "message": "The offer has not expired."
+              }
+            ]
+          }
+        }
+      },
+      "attachment_fields": [
+        {
+          "path": "files",
+          "many": true,
+          "id": "id"
+        },
+        {
+          "path": "signed_blob"
+        }
+      ]
+    },
+    "requests": {
+      "label": "Employee requests",
+      "read": {
+        "super_admin": "tenant",
+        "owner": "tenant",
+        "hr_admin": "tenant",
+        "employee": "self"
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "subject_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "changes": {
+            "type": "object"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "approved",
+              "rejected",
+              "cancelled"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "employee_id",
+          "subject_version",
+          "message",
+          "changes",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "relations": {
+        "employee": {
+          "entity": "employees",
+          "id": {
+            "$": "record.employee_id"
+          }
+        }
+      }
+    },
+    "workflows": {
+      "label": "Workflows",
+      "read": {
+        "super_admin": "tenant",
+        "owner": "tenant",
+        "hr_admin": "tenant",
+        "operation": "tenant",
+        "employee": "self"
+      },
+      "schema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "definition": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "state": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "tasks": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "employee_id",
+          "definition",
+          "state",
+          "tasks"
+        ],
+        "additionalProperties": false
+      },
+      "unique": [
+        [
+          "employee_id",
+          "definition"
+        ]
+      ]
+    }
+  },
+  "operations": {
+    "company.setup": {
+      "label": "Set up company",
+      "roles": [
+        "super_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "owner_name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "owner_email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "name",
+          "owner_name",
+          "owner_email"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "tenant.create",
+          "name": {
+            "$": "input.name"
+          },
+          "as": "company"
+        },
+        {
+          "command": "account.invite",
+          "role": "owner",
+          "name": {
+            "$": "input.owner_name"
+          },
+          "email": {
+            "$": "input.owner_email"
+          },
+          "tenant": {
+            "$": "steps.company.id"
+          },
+          "as": "owner"
+        },
+        {
+          "command": "account.assign_tenant",
+          "id": {
+            "$": "actor.id"
+          },
+          "tenant": {
+            "$": "steps.company.id"
+          }
+        }
+      ],
+      "checks": [],
+      "exclusive": true
+    },
+    "invite.owner": {
+      "label": "Invite owner",
+      "roles": [
+        "super_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.invite",
+          "role": "owner",
+          "name": {
+            "$": "input.name"
+          },
+          "email": {
+            "$": "input.email"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "invite.hr_admin": {
+      "label": "Invite hr admin",
+      "roles": [
+        "owner"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.invite",
+          "role": "hr_admin",
+          "name": {
+            "$": "input.name"
+          },
+          "email": {
+            "$": "input.email"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "invite.operation": {
+      "label": "Invite operation",
+      "roles": [
+        "owner"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.invite",
+          "role": "operation",
+          "name": {
+            "$": "input.name"
+          },
+          "email": {
+            "$": "input.email"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "invite.hr_approver": {
+      "label": "Invite hr approver",
+      "roles": [
+        "owner"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.invite",
+          "role": "hr_approver",
+          "name": {
+            "$": "input.name"
+          },
+          "email": {
+            "$": "input.email"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "invite.recruiter": {
+      "label": "Invite recruiter",
+      "roles": [
+        "owner"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.invite",
+          "role": "recruiter",
+          "name": {
+            "$": "input.name"
+          },
+          "email": {
+            "$": "input.email"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "invite.employee": {
+      "label": "Invite employee",
+      "roles": [
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.invite",
+          "role": "employee",
+          "name": {
+            "$": "input.name"
+          },
+          "email": {
+            "$": "input.email"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "account.update": {
+      "label": "Update account",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.update",
+          "id": {
+            "$": "input.id"
+          },
+          "changes": {
+            "$": "input.changes"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "account.reset": {
+      "label": "Reset account",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.reset",
+          "id": {
+            "$": "input.id"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "account.disable": {
+      "label": "Disable account",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.disable",
+          "id": {
+            "$": "input.id"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "account.resend": {
+      "label": "Resend account",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.resend",
+          "id": {
+            "$": "input.id"
+          }
+        }
+      ],
+      "checks": []
+    },
+    "employee.create": {
+      "label": "Add employee",
+      "roles": [
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "values": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "values"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "account.invite",
+          "role": "employee",
+          "name": {
+            "$": "input.values.name"
+          },
+          "email": {
+            "$": "input.values.email"
+          },
+          "as": "account"
+        },
+        {
+          "command": "record.create",
+          "entity": "employees",
+          "owner": {
+            "$": "steps.account.id"
+          },
+          "values": {
+            "$merge": [
+              {
+                "$": "input.values"
+              },
+              {
+                "status": "draft",
+                "employment_status": "inactive",
+                "last_maker": {
+                  "$": "actor.id"
+                },
+                "verification": {}
+              }
+            ]
+          },
+          "as": "employee"
+        }
+      ],
+      "checks": [],
+      "field_inputs": [
+        "values"
+      ]
+    },
+    "employee.update": {
+      "label": "Update employee",
+      "roles": [
+        "hr_admin",
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "changes": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "$merge": [
+              {
+                "$": "input.changes"
+              },
+              {
+                "last_maker": {
+                  "$": "actor.id"
+                },
+                "verification": {}
+              }
+            ]
+          }
+        },
+        {
+          "command": "account.update",
+          "id": {
+            "$": "record.owner"
+          },
+          "changes": {
+            "op": "pick",
+            "args": [
+              {
+                "$": "input.changes"
+              }
+            ],
+            "keys": [
+              "name",
+              "email",
+              "phone"
+            ]
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "record.status"
+              },
+              "draft"
+            ]
+          },
+          "message": "Return the record to draft before editing."
+        }
+      ],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff",
+      "field_inputs": [
+        "changes"
+      ]
+    },
+    "onboarding.submit": {
+      "label": "Submit onboarding",
+      "roles": [
+        "employee",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "submit"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "onboarding.onboard": {
+      "label": "Approve onboarding",
+      "roles": [
+        "hr_admin",
+        "operation",
+        "hr_approver"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "onboard"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "onboarding.reopen": {
+      "label": "Return for correction",
+      "roles": [
+        "hr_admin",
+        "operation",
+        "hr_approver"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "reopen"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "onboarding.offboard": {
+      "label": "Offboard employee",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "offboard"
+        },
+        {
+          "command": "record.patch",
+          "values": {
+            "employment_status": "inactive",
+            "status_reason": "offboarded"
+          }
+        },
+        {
+          "command": "account.disable",
+          "id": {
+            "$": "record.owner"
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "onboarding.restore": {
+      "label": "Restore employee",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "restore"
+        },
+        {
+          "command": "record.unarchive"
+        },
+        {
+          "command": "record.patch",
+          "values": {
+            "employment_status": "inactive",
+            "verification": {},
+            "status_reason": "pending_verification"
+          }
+        },
+        {
+          "command": "account.enable",
+          "id": {
+            "$": "record.owner"
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        },
+        "allow_archived": true
+      },
+      "owner": "self_or_staff"
+    },
+    "employee.archive": {
+      "label": "Archive employee",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "status": "offboarded",
+            "employment_status": "inactive"
+          }
+        },
+        {
+          "command": "record.archive"
+        },
+        {
+          "command": "account.disable",
+          "id": {
+            "$": "record.owner"
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "document.attach": {
+      "label": "Attach extracted evidence",
+      "roles": [
+        "hr_admin",
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "blob_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "kind": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "blob_id",
+          "kind",
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "blob.link",
+          "id": {
+            "$": "input.blob_id"
+          },
+          "owner": {
+            "$": "record.owner"
+          },
+          "as": "blob",
+          "require_text": true
+        },
+        {
+          "command": "record.create",
+          "entity": "evidence",
+          "owner": {
+            "$": "record.owner"
+          },
+          "values": {
+            "employee_id": {
+              "$": "record.id"
+            },
+            "kind": {
+              "$": "input.kind"
+            },
+            "blob_id": {
+              "$": "steps.blob.id"
+            },
+            "sha": {
+              "$": "steps.blob.sha"
+            },
+            "fields": {
+              "$": "input.fields"
+            },
+            "usable": true,
+            "name_review": {},
+            "uploaded_at": {
+              "$": "now"
+            }
+          },
+          "as": "proof"
+        },
+        {
+          "command": "record.patch",
+          "values": {
+            "last_maker": {
+              "$": "actor.id"
+            },
+            "verification": {}
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "record.status"
+              },
+              "draft"
+            ]
+          },
+          "message": "Return the record to draft before editing."
+        },
+        {
+          "test": {
+            "op": "in",
+            "args": [
+              {
+                "$": "input.kind"
+              },
+              {
+                "op": "flatten",
+                "args": [
+                  {
+                    "op": "map",
+                    "list": {
+                      "$": "config.documents"
+                    },
+                    "as": "requirement",
+                    "value": {
+                      "$": "requirement.types"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "message": "Choose a configured document type."
+        }
+      ],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "document.correct": {
+      "label": "Correct extracted fields",
+      "roles": [
+        "hr_admin",
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fields": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "fields"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "fields": {
+              "$": "input.fields"
+            },
+            "name_review": {}
+          }
+        },
+        {
+          "command": "record.patch",
+          "entity": "employees",
+          "target": {
+            "$": "related.employee.id"
+          },
+          "values": {
+            "last_maker": {
+              "$": "actor.id"
+            },
+            "verification": {}
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "related.employee.status"
+              },
+              "draft"
+            ]
+          },
+          "message": "Return the employee record to draft before correcting evidence."
+        }
+      ],
+      "target": {
+        "entity": "evidence",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "document.name_review": {
+      "label": "Review document name",
+      "roles": [
+        "hr_admin",
+        "operation",
+        "hr_approver"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "accepted": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 5
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "accepted",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "name_review": {
+              "accepted": {
+                "$": "input.accepted"
+              },
+              "reason": {
+                "$": "input.reason"
+              },
+              "reviewer": {
+                "$": "actor.id"
+              }
+            }
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "ne",
+            "args": [
+              {
+                "$": "record.owner"
+              },
+              {
+                "$": "actor.id"
+              }
+            ]
+          },
+          "message": "Another person must review the evidence."
+        }
+      ],
+      "target": {
+        "entity": "evidence",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "document.audit": {
+      "label": "Run consistency audit",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin",
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "verification": {
+              "checked": true,
+              "requirements_met": {
+                "op": "every",
+                "args": [],
+                "list": {
+                  "$": "config.documents"
+                },
+                "as": "requirement",
+                "test": {
+                  "op": "gte",
+                  "args": [
+                    {
+                      "op": "len",
+                      "args": [
+                        {
+                          "op": "distinct",
+                          "args": [
+                            {
+                              "op": "filter",
+                              "args": [],
+                              "list": {
+                                "$": "related.evidence"
+                              },
+                              "as": "proof",
+                              "test": {
+                                "op": "and",
+                                "args": [
+                                  {
+                                    "op": "eq",
+                                    "args": [
+                                      {
+                                        "$": "proof.usable"
+                                      },
+                                      true
+                                    ]
+                                  },
+                                  {
+                                    "op": "in",
+                                    "args": [
+                                      {
+                                        "$": "proof.kind"
+                                      },
+                                      {
+                                        "$": "requirement.types"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ],
+                          "key": "kind"
+                        }
+                      ]
+                    },
+                    {
+                      "$": "requirement.minimum"
+                    }
+                  ]
+                }
+              },
+              "names_consistent": {
+                "op": "every",
+                "args": [],
+                "list": {
+                  "$": "related.evidence"
+                },
+                "as": "proof",
+                "test": {
+                  "op": "or",
+                  "args": [
+                    {
+                      "op": "eq",
+                      "args": [
+                        {
+                          "$": "proof.name_review.accepted"
+                        },
+                        true
+                      ]
+                    },
+                    {
+                      "op": "and",
+                      "args": [
+                        {
+                          "op": "present",
+                          "args": [
+                            {
+                              "$": "proof.fields.name"
+                            }
+                          ]
+                        },
+                        {
+                          "op": "eq",
+                          "args": [
+                            {
+                              "op": "normalize",
+                              "args": [
+                                {
+                                  "$": "proof.fields.name"
+                                }
+                              ]
+                            },
+                            {
+                              "op": "normalize",
+                              "args": [
+                                {
+                                  "$": "record.name"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "employee.bulk_create": {
+      "label": "Import workbook",
+      "roles": [
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "blob_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "blob_id"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "bulk.import",
+          "id": {
+            "$": "input.blob_id"
+          },
+          "operation": "employee.create"
+        }
+      ],
+      "checks": []
+    },
+    "request.create": {
+      "label": "Request a correction",
+      "roles": [
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 3
+          },
+          "changes": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "phone": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "employee_id",
+          "version",
+          "message",
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.create",
+          "entity": "requests",
+          "owner": {
+            "$": "actor.id"
+          },
+          "values": {
+            "employee_id": {
+              "$": "record.id"
+            },
+            "subject_version": {
+              "$": "record.version"
+            },
+            "message": {
+              "$": "input.message"
+            },
+            "changes": {
+              "$": "input.changes"
+            },
+            "status": "pending"
+          },
+          "as": "request"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.employee_id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "request.cancel": {
+      "label": "Cancel request",
+      "roles": [
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "status": "cancelled",
+            "note": {
+              "$": "input.note"
+            }
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "record.status"
+              },
+              "pending"
+            ]
+          },
+          "message": "Request already reviewed."
+        }
+      ],
+      "target": {
+        "entity": "requests",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "request.reject": {
+      "label": "Reject request",
+      "roles": [
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "status": "rejected",
+            "note": {
+              "$": "input.note"
+            }
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "record.status"
+              },
+              "pending"
+            ]
+          },
+          "message": "Request already reviewed."
+        }
+      ],
+      "target": {
+        "entity": "requests",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "request.approve": {
+      "label": "Approve request",
+      "roles": [
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "target": {
+            "$": "related.employee.id"
+          },
+          "entity": "employees",
+          "values": {
+            "$": "record.changes"
+          }
+        },
+        {
+          "command": "account.update",
+          "id": {
+            "$": "related.employee.owner"
+          },
+          "changes": {
+            "$": "record.changes"
+          }
+        },
+        {
+          "command": "record.patch",
+          "values": {
+            "status": "approved",
+            "note": {
+              "$": "input.note"
+            }
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "record.status"
+              },
+              "pending"
+            ]
+          },
+          "message": "Request already reviewed."
+        },
+        {
+          "test": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "related.employee.version"
+              },
+              {
+                "$": "record.subject_version"
+              }
+            ]
+          },
+          "message": "Employee changed. Request a fresh correction."
+        }
+      ],
+      "target": {
+        "entity": "requests",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "offer.generate": {
+      "label": "Generate offer letter",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "employee_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "terms": {
+            "type": "object",
+            "properties": {
+              "designation": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "department": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "work_location": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "reporting_manager": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "joining_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "valid_until": {
+                "type": "string",
+                "format": "date"
+              },
+              "employment_type": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "probation": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "compensation": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 20,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "maxLength": 2000
+                    },
+                    "annual_amount": {
+                      "type": "number",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "label",
+                    "annual_amount"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "working_hours": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "leave_policy": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "notice_period": {
+                "type": "string",
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "designation",
+              "department",
+              "work_location",
+              "reporting_manager",
+              "joining_date",
+              "valid_until",
+              "employment_type",
+              "currency",
+              "compensation",
+              "notice_period"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "employee_id",
+          "employee_version",
+          "terms"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.create",
+          "entity": "offers",
+          "owner": {
+            "$": "record.owner"
+          },
+          "values": {
+            "employee_id": {
+              "$": "record.id"
+            },
+            "employee_name": {
+              "$": "record.name"
+            },
+            "terms": {
+              "$": "input.terms"
+            },
+            "status": "draft",
+            "delivery": "not_sent",
+            "files": []
+          },
+          "as": "offer"
+        },
+        {
+          "command": "artifact.render",
+          "template": "offer",
+          "target": {
+            "$": "steps.offer.id"
+          },
+          "entity": "offers",
+          "as": "files"
+        },
+        {
+          "command": "record.patch",
+          "target": {
+            "$": "steps.offer.id"
+          },
+          "entity": "offers",
+          "values": {
+            "files": {
+              "$": "steps.files"
+            }
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "present",
+            "args": [
+              {
+                "$": "config.company.address"
+              }
+            ]
+          },
+          "message": "Configure the company address first."
+        },
+        {
+          "test": {
+            "op": "present",
+            "args": [
+              {
+                "$": "config.company.signatory"
+              }
+            ]
+          },
+          "message": "Configure the signatory first."
+        }
+      ],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.employee_id"
+        },
+        "version": {
+          "$": "input.employee_version"
+        }
+      }
+    },
+    "offer.send": {
+      "label": "Send offer",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legal_review_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "send"
+        },
+        {
+          "command": "email.enqueue",
+          "template": "offer",
+          "recipient": {
+            "$": "record.owner"
+          },
+          "record": {
+            "$": "record.id"
+          },
+          "subject": "Your offer letter",
+          "text": "Please review your offer letter in AI.DO.",
+          "state_field": "status",
+          "required_state": "sent",
+          "files_field": "files"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "offers",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "offer.verify": {
+      "label": "Verify offer",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legal_review_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "verify"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "offers",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "offer.reject": {
+      "label": "Reject offer",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legal_review_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "reject"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "offers",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "offer.withdraw": {
+      "label": "Withdraw offer",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legal_review_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "withdraw"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "offers",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "offer.expire": {
+      "label": "Expire offer",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legal_review_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "expire"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "offers",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "offer.signed": {
+      "label": "Upload signed offer",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin",
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "blob_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "blob_id"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "blob.link",
+          "id": {
+            "$": "input.blob_id"
+          },
+          "owner": {
+            "$": "record.owner"
+          }
+        },
+        {
+          "command": "record.transition",
+          "event": "signed"
+        },
+        {
+          "command": "record.patch",
+          "values": {
+            "signed_blob": {
+              "$": "input.blob_id"
+            }
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "offers",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "employment.change": {
+      "label": "Change employment state",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "state",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.patch",
+          "values": {
+            "employment_status": {
+              "$": "input.state"
+            },
+            "status_reason": {
+              "$": "input.reason"
+            }
+          }
+        },
+        {
+          "command": "account.status",
+          "id": {
+            "$": "record.owner"
+          },
+          "disabled": {
+            "op": "eq",
+            "args": [
+              {
+                "$": "input.state"
+              },
+              "inactive"
+            ]
+          }
+        }
+      ],
+      "checks": [
+        {
+          "test": {
+            "op": "ne",
+            "args": [
+              {
+                "$": "record.status"
+              },
+              "offboarded"
+            ]
+          },
+          "message": "Restore this employee first."
+        }
+      ],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "workflow.start": {
+      "label": "Start configured workflow",
+      "roles": [
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "definition": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "definition"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "workflow.start",
+          "definition": {
+            "$": "input.definition"
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
+    },
+    "workflow.advance": {
+      "label": "Advance workflow",
+      "roles": [
+        "hr_admin",
+        "operation",
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "workflow.advance"
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "workflows",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      },
+      "owner": "self_or_staff"
+    },
+    "configuration.publish": {
+      "label": "Publish company configuration",
+      "roles": [
+        "super_admin",
+        "owner"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "config": {
+            "type": "object"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "config",
+          "expected_revision"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "config.publish",
+          "value": {
+            "$": "input.config"
+          },
+          "expected": {
+            "$": "input.expected_revision"
+          }
+        }
+      ],
+      "checks": [],
+      "exclusive": true
+    },
+    "configuration.restore": {
+      "label": "Restore company settings",
+      "roles": [
+        "super_admin",
+        "owner"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "history_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "history_id",
+          "expected_revision"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "config.restore",
+          "id": {
+            "$": "input.history_id"
+          },
+          "expected": {
+            "$": "input.expected_revision"
+          }
+        }
+      ],
+      "checks": [],
+      "exclusive": true
+    },
+    "employee.restore": {
+      "label": "Restore employee",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "restore"
+        },
+        {
+          "command": "record.unarchive"
+        },
+        {
+          "command": "record.patch",
+          "values": {
+            "employment_status": "inactive",
+            "verification": {},
+            "status_reason": "pending_verification"
+          }
+        },
+        {
+          "command": "account.enable",
+          "id": {
+            "$": "record.owner"
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "employees",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        },
+        "allow_archived": true
+      },
+      "owner": "self_or_staff"
+    },
+    "configuration.publish_document": {
+      "label": "Publish settings document",
+      "roles": [
+        "super_admin",
+        "owner"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "document": {
+            "type": "string",
+            "maxLength": 150000
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "document",
+          "expected_revision"
+        ],
+        "additionalProperties": false
+      },
+      "checks": [],
+      "steps": [
+        {
+          "command": "config.publish",
+          "value": {
+            "$": "input.document"
+          },
+          "expected": {
+            "$": "input.expected_revision"
+          }
+        }
+      ],
+      "exclusive": true
+    },
+    "delivery.resolve": {
+      "label": "Resolve uncertain delivery",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "expected_status": {
+            "enum": [
+              "delivery_unknown",
+              "failed",
+              "pending"
+            ]
+          },
+          "resolution": {
+            "enum": [
+              "completed",
+              "cancelled",
+              "pending"
+            ]
+          },
+          "mailbox_checked": {
+            "const": true
+          }
+        },
+        "required": [
+          "id",
+          "expected_status",
+          "resolution",
+          "mailbox_checked"
+        ],
+        "additionalProperties": false
+      },
+      "checks": [],
+      "steps": [
+        {
+          "command": "job.resolve",
+          "id": {
+            "$": "input.id"
+          },
+          "expected": {
+            "$": "input.expected_status"
+          },
+          "status": {
+            "$": "input.resolution"
+          }
+        }
+      ]
+    },
+    "plan.execute": {
+      "label": "Review a multi-step plan",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin",
+        "operation",
+        "hr_approver",
+        "recruiter",
+        "employee"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "properties": {
+                "operation": {
+                  "type": "string"
+                },
+                "input": {
+                  "type": "object"
+                }
+              },
+              "required": [
+                "operation",
+                "input"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "checks": [],
+      "steps": [
+        {
+          "command": "operation.sequence",
+          "steps": {
+            "$": "input.steps"
+          }
+        }
+      ]
+    }
+  },
+  "invites": {
+    "super_admin": [
+      "owner"
+    ],
+    "owner": [
+      "hr_admin",
+      "operation",
+      "hr_approver",
+      "recruiter"
+    ],
+    "hr_admin": [
+      "employee"
+    ],
+    "employee": []
+  },
+  "account_reads": {
+    "super_admin": [
+      "super_admin",
+      "owner",
+      "hr_admin",
+      "operation",
+      "hr_approver",
+      "recruiter",
+      "employee"
+    ],
+    "owner": [
+      "hr_admin",
+      "operation",
+      "hr_approver",
+      "recruiter",
+      "employee"
+    ],
+    "hr_admin": [
+      "employee"
+    ]
+  },
+  "default_entity": "employees",
+  "roles": [
+    "super_admin",
+    "owner",
+    "hr_admin",
+    "operation",
+    "hr_approver",
+    "recruiter",
+    "employee"
+  ],
+  "account_scope": {
+    "employee": "self"
+  },
+  "protected_fields": [
+    "id",
+    "entity",
+    "owner",
+    "version",
+    "archived",
+    "role",
+    "password",
+    "tenant",
+    "status",
+    "employment_status",
+    "status_reason",
+    "verification",
+    "last_maker"
+  ],
+  "identity_fields": [
+    "name",
+    "email"
+  ],
+  "role_limits": {
+    "owner": 1,
+    "super_admin": 1
+  }
+}

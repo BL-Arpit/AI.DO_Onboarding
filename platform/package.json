@@ -1,0 +1,26 @@
+{
+  "name": "aido-platform",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=../.env src/server.js",
+    "test": "node --test test/*.test.js",
+    "check": "node --check src/server.js && node --check src/engine.js && node --check src/connectors.js"
+  },
+  "dependencies": {
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1",
+    "argon2": "0.44.0",
+    "docx": "9.5.1",
+    "google-auth-library": "10.0.0",
+    "nodemailer": "7.0.10",
+    "pdfkit": "0.17.2",
+    "pg": "8.16.3",
+    "xlsx": "0.18.5",
+    "yaml": "2.8.1"
+  }
+}

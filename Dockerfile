@@ -1,25 +1,26 @@
-FROM node:22-slim AS frontend
-WORKDIR /frontend
-COPY frontend/package.json frontend/package-lock.json ./
+FROM node:24-bookworm-slim AS ui
+WORKDIR /build/frontend
+COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
-FROM python:3.12-slim
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 BIND_HOST=0.0.0.0 OMP_THREAD_LIMIT=1 DOCUMENT_MODE=tesseract
-ENV OPENBLAS_NUM_THREADS=1
+FROM python:3.12-slim-bookworm
+COPY --from=ui /usr/local/bin/node /usr/local/bin/node
+COPY --from=ui /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && apt-get update && apt-get install -y --no-install-recommends libstdc++6 tesseract-ocr tesseract-ocr-eng poppler-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /project
-RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng libglib2.0-0 libgomp1 && rm -rf /var/lib/apt/lists/*
-COPY requirements.lock ./
-RUN pip install --no-cache-dir -r requirements.lock
-COPY app ./app
-COPY --from=frontend /app/static/react ./app/static/react
+COPY agent/requirements.lock ./agent/requirements.lock
+RUN pip install --no-cache-dir -r agent/requirements.lock
+COPY platform/package*.json ./platform/
+RUN cd platform && npm ci --omit=dev --no-audit --no-fund
+COPY platform/src ./platform/src
+COPY agent/pipeline.py ./agent/pipeline.py
 COPY config ./config
-COPY model ./model/
-COPY run.py ./
 COPY scripts ./scripts
-RUN useradd --uid 10001 --create-home onboarding && mkdir -p /project/data && chown -R onboarding:onboarding /project/data
-USER onboarding
-EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --retries=3 CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')" || exit 1
-CMD ["python","run.py"]
+COPY --from=ui /build/frontend/dist ./frontend/dist
+RUN useradd --uid 10001 --create-home aido && mkdir /project/data && chown aido:aido /project/data
+USER aido
+ENV NODE_ENV=production DATABASE_LAYOUT=existing PORT=10000
+EXPOSE 10000
+CMD ["node","--env-file-if-exists=.env","scripts/start.mjs"]

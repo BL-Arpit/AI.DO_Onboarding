@@ -1,0 +1,10 @@
+{
+  "max_steps": 8,
+  "max_turn_tokens": 20000,
+  "timeout_seconds": 60,
+  "output_tokens": 1200,
+  "history_turns": 6,
+  "history_chars": 1200,
+  "tool_chars": 16000,
+  "allow_local_http": false
+}

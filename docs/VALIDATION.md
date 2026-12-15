@@ -1,24 +1,21 @@
-# Validation — AI.DO Agentic Full
-
-Validated 14 December 2026 with Python 3.12 on Linux.
+# Validation — 15 December 2026
 
 | Check | Result |
 | --- | --- |
-| Backend: `RUN_LOCAL_POSTGRES=1 pytest -q` | **83 passed**, 0 failed, 0 skipped |
-| Frontend: `npm test` | **15 passed** across 3 files |
-| Frontend: `npm run build` | Passed; built assets included |
-| Python: `ruff check app tests scripts` | Passed |
-| Python: `python -m compileall -q app scripts` | Passed |
-| Real local OCR | Tesseract extracted synthetic PAN data through the full pipeline |
-| Database migration | SQLite and real local PostgreSQL checks passed |
-| Source preservation | All 117 original Python files and all original backend/frontend tests retained |
-| Setup helper | Generated random credentials and refused to overwrite existing .env |
-| Compose and deployment JSON | Parsed successfully; Docker runtime not exercised |
+| Platform suite, SQLite | 25 passed; optional Python bridge and PostgreSQL checks run separately |
+| Real Python bridge + complete generic platform suite with PostgreSQL enabled | 20 passed, zero skipped |
+| Existing database compatibility suite, SQLite | 7 passed |
+| Existing PostgreSQL compatibility fixture | 6 PostgreSQL checks plus 1 incompatible SQLite schema check passed |
+| Python agent suite | 3 passed |
+| Python Ruff | Passed |
+| React tests | 5 passed |
+| React production build | Passed |
+| Root combined launcher | Both Python and JavaScript health endpoints passed; shutdown checked |
+| Read-only schema preflight | Passed against the existing SQLite fixture |
+| Python pipeline boundary | Pipeline file byte-identical to the preceding thin-pipeline runtime |
 
-Two upstream test deprecation warnings remain (AnyIO/pytest and Starlette/httpx); they did not fail tests.
+The compatibility fixtures derive from the original application's SQL schemas and startup additions. Tests exercise original password hashes/IDs, unchanged native table definitions, external native updates visible immediately, confirmed employee create/update, stale and denied writes, documents and raw bytes, employee extracted fields, requests, workflows/tasks, offer PDF/DOCX bytes in the original file tables, and rejection of incompatible schemas before support tables are created. The PostgreSQL fixture retains the original restrictive role constraint.
 
-The original 74-test backend suite is retained. Nine restoration tests were added, including generic model transport, typed runtime settings, pipeline separation, local OCR, context behavior and master workbook access. The frontend includes one additional test for the master workbook link.
+27 distinct JavaScript test cases passed across the local runs, including the optional real bridge and PostgreSQL checks. Compatibility checks were also repeated with PostgreSQL. No live user database, production credentials, model account, mail account, Google OAuth account or Qdrant service was accessed. Docker is unavailable here, so the images were not built or run; the launch command was smoke-tested directly. React tests use jsdom, not browser acceptance. Unknown source schemas fail preflight rather than being changed automatically.
 
-External services were not called with real account credentials. Model-provider HTTP is replayed with synthetic responses; invitation/offer delivery is mocked; cloud OCR responses are mocked; conversation tests use mongomock. Qdrant/encoder retrieval and Google/Gmail/model deployment connectivity remain configuration checks for the operator. No real-browser acceptance suite or Docker build/run was performed here.
-
-The supported older SQL layouts were tested; this does not claim arbitrary database schema compatibility. The compact package's different SQLite schema is not directly interchangeable with the full application's database.
+For deployment, keep the existing DATABASE_URL, use the root Dockerfile, and set DATABASE_LAYOUT=existing. Native business tables remain authoritative; source sessions, pending actions and job queues are not replayed. Existing company settings are translated on initial connection. Native permission and role constraints are preserved and can restrict which recipes are available.

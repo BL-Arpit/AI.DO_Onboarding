@@ -1,0 +1,170 @@
+{
+  "company.setup": [
+    "action:company.setup",
+    "execute"
+  ],
+  "invite.owner": [
+    "action:invite.owner",
+    "execute"
+  ],
+  "invite.hr_admin": [
+    "action:invite.hr_admin",
+    "execute"
+  ],
+  "invite.employee": [
+    "action:invite.employee",
+    "execute"
+  ],
+  "invite.operation": [
+    "action:invite.operation",
+    "execute"
+  ],
+  "invite.hr_approver": [
+    "action:invite.hr_approver",
+    "execute"
+  ],
+  "invite.recruiter": [
+    "action:invite.recruiter",
+    "execute"
+  ],
+  "account.update": [
+    "accounts",
+    "update"
+  ],
+  "account.reset": [
+    "accounts",
+    "update"
+  ],
+  "account.disable": [
+    "accounts",
+    "update"
+  ],
+  "account.resend": [
+    "action:invitation.resend",
+    "execute"
+  ],
+  "employee.create": [
+    "employees",
+    "create"
+  ],
+  "employee.update": [
+    "employees",
+    "update"
+  ],
+  "employee.archive": [
+    "employees",
+    "archive"
+  ],
+  "employee.restore": [
+    "employees",
+    "restore"
+  ],
+  "onboarding.submit": [
+    "action:onboarding.submit",
+    "execute"
+  ],
+  "onboarding.onboard": [
+    "action:onboarding.review",
+    "execute"
+  ],
+  "onboarding.reopen": [
+    "action:onboarding.review",
+    "execute"
+  ],
+  "onboarding.offboard": [
+    "action:onboarding.review",
+    "execute"
+  ],
+  "onboarding.restore": [
+    "employees",
+    "restore"
+  ],
+  "document.attach": [
+    "action:document.attach",
+    "execute"
+  ],
+  "document.correct": [
+    "action:document.correct",
+    "execute"
+  ],
+  "document.audit": [
+    "action:document.audit",
+    "execute"
+  ],
+  "document.name_review": [
+    "action:document.name_review",
+    "execute"
+  ],
+  "employee.bulk_create": [
+    "action:employee.bulk_create",
+    "execute"
+  ],
+  "request.create": [
+    "action:request.create",
+    "execute"
+  ],
+  "request.cancel": [
+    "action:request.cancel",
+    "execute"
+  ],
+  "request.approve": [
+    "action:request.decision",
+    "execute"
+  ],
+  "request.reject": [
+    "action:request.decision",
+    "execute"
+  ],
+  "offer.generate": [
+    "action:offer.generate",
+    "execute"
+  ],
+  "offer.send": [
+    "action:offer.send",
+    "execute"
+  ],
+  "offer.verify": [
+    "action:offer.verify",
+    "execute"
+  ],
+  "offer.reject": [
+    "action:offer.transition",
+    "execute"
+  ],
+  "offer.withdraw": [
+    "action:offer.transition",
+    "execute"
+  ],
+  "offer.expire": [
+    "action:offer.transition",
+    "execute"
+  ],
+  "offer.signed": [
+    "action:offer.upload",
+    "execute"
+  ],
+  "employment.change": [
+    "action:employment.manage",
+    "execute"
+  ],
+  "workflow.start": [
+    "employees",
+    "create"
+  ],
+  "workflow.advance": [
+    "action:workflow.advance",
+    "execute"
+  ],
+  "configuration.publish": [
+    "configuration",
+    "publish"
+  ],
+  "configuration.publish_document": [
+    "configuration",
+    "publish"
+  ],
+  "configuration.restore": [
+    "configuration",
+    "publish"
+  ]
+}
