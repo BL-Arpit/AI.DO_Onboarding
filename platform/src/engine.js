@@ -172,6 +172,7 @@ export class Engine {
     const { config, revision } = await this.config(actor);
     const permitted=[];for(const [key,spec] of Object.entries(blueprint.operations))if(spec.roles.includes(actor.role)&&await this.store.allowedOperation(actor,key,spec))permitted.push({id:key,label:spec.label,schema:operationSchema(spec,config)});
     return {
+      account_groups: blueprint.account_groups || {},
       company: config.company,
       ...(permitted.some(op => op.id === "configuration.publish") ? {configuration: config} : {}),
       revision,

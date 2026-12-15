@@ -192,7 +192,10 @@ def run(turn, transport=None):
                 except (ValueError, KeyError, SchemaError) as exc:
                     output = {"error": str(exc)[:200]}
                 if isinstance(output, dict) and output.get("ui"):
-                    cards.append(output["ui"])
+                    card = output["ui"]
+                    empty_table = card.get("kind") == "table" and not card.get("rows")
+                    if not empty_table and card not in cards:
+                        cards.append(card)
                 if isinstance(output, dict) and output.get("proposal"):
                     return {
                         "answer": "Review the proposed change below.",

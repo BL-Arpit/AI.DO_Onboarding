@@ -927,3 +927,22 @@ test('HR checker is restricted to reviewing onboarding rather than creating acco
   await assert.rejects(w.e.propose(checker,'employee.create',{values:{name:'Denied',email:'denied@test.example',phone:'123'}}),/not permitted/);
  }finally{await w.s.close();}
 });
+
+test('approver roster reads configured account groups even when employee and workflow collections are empty',async()=>{
+ const w=await world();try{
+  assert.equal((await w.e.query(w.a.owner,'employees')).length,0);
+  const result=await tool(w.e,w.a.owner,'list_accounts',{group:'hr_approvers'});
+  assert.deepEqual(result.accounts.map(u=>u.role).sort(),['hr_admin','operation']);
+  assert.equal(result.count,2);assert.equal(result.ui.title,'HR approvers');
+  assert.ok(result.accounts.every(u=>!('password' in u)&&!('tenant' in u)));
+  const other=id();await w.s.run('INSERT INTO tenants VALUES(?,?,?,1)',other,'Other company',JSON.stringify(defaults));
+  await w.s.run('INSERT INTO users(id,tenant,name,email,role,password,must_change) VALUES(?,?,?,?,?,?,0)',id(),other,'Hidden','hidden@test.example','hr_approver','unused');
+  await w.s.run('UPDATE users SET disabled=1 WHERE id=?',w.a.operation.id);
+  assert.equal((await tool(w.e,w.a.owner,'list_accounts',{group:'hr_approvers'})).count,1);
+  assert.equal((await tool(w.e,w.a.owner,'list_accounts',{group:'hr_approvers',include_disabled:true})).count,2);
+  const empty=await tool(w.e,w.a.owner,'list_accounts',{roles:['hr_approver']});
+  assert.equal(empty.count,0);assert.equal(empty.empty_message,'The list is empty.');
+  assert.equal((await tool(w.e,w.a.employee,'list_accounts',{group:'hr_approvers'})).count,0);
+  assert.equal((await w.e.catalog(w.a.owner)).account_groups.hr_approvers.roles.includes('hr_admin'),true);
+ }finally{await w.s.close();}
+});

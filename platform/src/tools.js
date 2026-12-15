@@ -90,8 +90,8 @@ const definitions = {
     schema: obj(),
   },
   list_accounts: {
-    description: "List permitted accounts without credentials.",
-    schema: obj(),
+    description: "List user accounts in the current company, including HR approvers/checkers, owners and HR admins. Use this for people assigned to roles; employees and workflows are not account rosters. Optional group/roles filters intersect existing read permissions. Never returns credentials.",
+    schema: obj({group:{type:"string",enum:Object.keys(blueprint.account_groups || {})},roles:{type:"array",minItems:1,uniqueItems:true,items:{type:"string",enum:blueprint.roles}},include_disabled:{type:"boolean"}}),
   },
 };
 export const functions = () =>
@@ -226,6 +226,9 @@ export async function tool(engine, actor, name, args) {
   }
   if (name === "list_accounts") {
     const allowed = blueprint.account_reads[actor.role] || [];
+    const group = args.group ? blueprint.account_groups?.[args.group] : null;
+    if (args.group && !group) fail(422,"Unknown account group.");
+    if (args.roles && (!Array.isArray(args.roles) || !args.roles.length || args.roles.some(role=>!blueprint.roles.includes(role)))) fail(422,"Unknown account role.");
     let users = (
       await engine.store.all(
         "SELECT id,name,email,role,disabled FROM users WHERE tenant=?",
@@ -234,9 +237,14 @@ export async function tool(engine, actor, name, args) {
     ).filter((u) => allowed.includes(u.role) || u.id === actor.id);
     const native=await engine.store.readPolicy(actor,"accounts");
     if(native)users=users.filter(u=>native({...u,tenant:actor.tenant}));
+    users=users.filter(u=>(args.include_disabled || !u.disabled) && (!group || group.roles.includes(u.role)) && (!args.roles || args.roles.includes(u.role)));
+    await engine.store.audit(actor,"accounts.read",{group:args.group || null,roles:args.roles || null,count:users.length});
     return {
       accounts: users,
-      ui: { kind: "table", title: "Accounts", rows: users },
+      count: users.length,
+      visibility: "permitted_accounts_only",
+      empty_message: users.length ? null : "The list is empty.",
+      ui: { kind: "table", title: group?.label || "Accounts", columns:["name","email","role"], rows: users, empty_message:"The list is empty." },
     };
   }
   if (name === "search_context") {

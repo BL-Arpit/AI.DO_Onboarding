@@ -70,3 +70,9 @@ npm --prefix frontend run build
 Optional PostgreSQL checks use a dedicated disposable test database. Set `PG_TEST_URL` and `PG_HISTORY_TEST_URL`; compatibility-fixture resets additionally require explicit `ALLOW_TEST_DATABASE_RESET=yes` and must never point at production. `RUN_AGENT_INTEGRATION=1` enables the real Python bridge test.
 
 Local checks pass; the user's live Render deployment, MongoDB, PostgreSQL and model/mail accounts have not been accessed or changed. The supplied private environment file is not included in the package.
+
+## Role lists and empty results
+
+The agent uses `list_accounts` for role rosters, with optional `group` or `roles` filters. `config/blueprint.json` defines `account_groups.hr_approvers` as HR admins and dedicated checker roles; membership is configuration, not a Python intent handler. Queries use the existing users table and intersect company and native read permissions. Empty employee/workflow collections do not establish whether approver accounts exist.
+
+When a requested list is empty, the agent is instructed to reply only “The list is empty.” Empty structured tables are omitted, including older saved result cards. Identical cards are deduplicated within a turn. Assistant prose does not render SVG; stray SVG blocks and standalone SVG labels are removed. This does not modify source history.

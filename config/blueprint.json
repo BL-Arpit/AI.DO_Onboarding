@@ -3654,5 +3654,16 @@
   "identity_fields": [
     "name",
     "email"
-  ]
+  ],
+  "account_groups": {
+    "hr_approvers": {
+      "label": "HR approvers",
+      "roles": [
+        "hr_admin",
+        "hr_approver",
+        "operation"
+      ],
+      "description": "Accounts eligible to review and approve onboarding; HR admins and dedicated HR checkers."
+    }
+  }
 }
