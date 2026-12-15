@@ -50,3 +50,11 @@ Keep your existing Groq environment variables. The supplied model ID `qwen/qwen3
 The connection failure shown in chat did not include its underlying exception. It is not proof that the configured model or key is invalid. The provider connection was not tested against the user's live Groq account. If it still fails after deployment, the chat error category and sanitized Render log code/status will identify the next issue.
 
 Guided company settings publish through the generic configuration recipe. Native database policies remain authoritative. The older raw prose authoring language and permission-edit publication are not implemented by the generic runtime: unsupported edits are rejected explicitly rather than silently applied. Current native policies and fields are preserved.
+
+## Plain conversational messages
+
+The agent is instructed to answer naturally in plain sentences, without Markdown decoration, canned identity introductions or unnecessary email addresses. Identity still comes from authenticated account data, not a fixed name/company reply. The React renderer removes common Markdown delimiters from assistant prose, including older saved answers; user messages are displayed unchanged. Review and confirmation cards remain available for real actions. The main workspace uses a plain chat layout with no sidebar, drawer, history navigation or workspace menu. Sign out is the only bottom account control. Existing conversations are retained in storage.
+
+## Plain chat layout
+
+The sidebar and top navigation menu are removed. The current conversation scrolls above the composer; Sign out remains at the bottom, including on mobile. File attachment and reviewed action cards remain available in chat. No saved conversations or database records are deleted.
