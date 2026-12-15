@@ -359,6 +359,20 @@
                   ]
                 },
                 "message": "A different person must approve this application."
+              },
+              {
+                "test": {
+                  "op": "ne",
+                  "args": [
+                    {
+                      "$": "record.owner"
+                    },
+                    {
+                      "$": "actor.id"
+                    }
+                  ]
+                },
+                "message": "A different person must approve the employee\u2019s application."
               }
             ]
           },
@@ -995,7 +1009,7 @@
       "checks": []
     },
     "invite.hr_approver": {
-      "label": "Invite hr approver",
+      "label": "Invite approver",
       "roles": [
         "owner"
       ],

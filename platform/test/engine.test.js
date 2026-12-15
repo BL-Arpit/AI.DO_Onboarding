@@ -864,3 +864,12 @@ test("the agent can compose dependent operations into one atomic reviewed plan",
     await w.s.close();
   }
 });
+test('owner can invite an approver and a separate approver can approve submitted onboarding',async()=>{
+ const w=await world();try{
+  await apply(w,w.a.owner,'invite.hr_approver',{name:'Independent Approver',email:'approver@test.example'});
+  let approver=await w.s.one('SELECT * FROM users WHERE email=?','approver@test.example');assert.equal(approver.role,'hr_approver');await w.s.run('UPDATE users SET must_change=0 WHERE id=?',approver.id);approver=await w.s.one('SELECT * FROM users WHERE id=?',approver.id);
+  let row=await employee(w);for(const kind of ['PAN_CARD','AADHAAR_CARD','CHEQUE'])row=await attach(w,row,kind);await apply(w,w.a.employee,'onboarding.submit',{id:row.id,version:row.version});row=await w.e.read(approver,'employees',row.id);
+  await w.s.run('UPDATE users SET role=? WHERE id=?','hr_approver',w.a.employee.id);const maker=await w.s.one('SELECT * FROM users WHERE id=?',w.a.employee.id);await assert.rejects(w.e.propose(maker,'onboarding.onboard',{id:row.id,version:row.version}));
+  await apply(w,approver,'onboarding.onboard',{id:row.id,version:row.version});assert.equal((await w.e.read(approver,'employees',row.id)).status,'onboarded');
+ }finally{await w.s.close();}
+});

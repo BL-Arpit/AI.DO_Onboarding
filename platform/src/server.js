@@ -11,6 +11,7 @@ import { functions, tool, visible } from "./tools.js";
 import { mimeOf, ocr, workbook, runJob } from "./connectors.js";
 import { drainIndex } from "./memory.js";
 import {legacyUi,oldMessages} from "./legacy-ui.js";
+import {ConversationHistory} from "./conversation-history.js";
 const ajv = new Ajv({ strict: false });
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const contentTypes = {
@@ -57,6 +58,7 @@ export async function createServer({
   deliver,
   agentFetch = fetch,
   background = true,
+  historySource,
 } = {}) {
   process.umask(0o077);
   store =
@@ -67,6 +69,7 @@ export async function createServer({
     ));
   await auth.bootstrap(store, defaults);
   const engine = new Engine(store);
+  const history=historySource||new ConversationHistory(store);
   const origin = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || "http://localhost:3000").replace(
     /\/$/,
     "",
@@ -97,7 +100,7 @@ export async function createServer({
       if(data?.csrf)data={...data,csrf_token:data.csrf};
       if(data?.user&&data.csrf)data={...data,csrf_token:data.csrf,user:{...data.user,tenant_id:data.user.tenant}};
       if(originalPath.startsWith('/api/conversations')){
-        if(originalPath.endsWith('/turn')&&status<400&&responseActor){const threadId=originalPath.split('/')[3];const messages=await store.all('SELECT * FROM messages WHERE thread=? AND tenant=? AND actor=? ORDER BY created,id',threadId,responseActor.tenant,responseActor.id);data={id:threadId,messages:oldMessages(messages.map(m=>({...m,cards:JSON.parse(m.cards)})))};}
+        if(originalPath.endsWith('/turn')&&status<400&&responseActor){const threadId=decodeURIComponent(originalPath.split('/')[3]);data=await history.page(responseActor,threadId);data={...data,messages:oldMessages(data.messages)};}
         else if(data?.messages)data={...data,messages:oldMessages(data.messages)};
       }
       if(originalPath.startsWith('/api/actions/')&&!originalPath.endsWith('/propose')&&status<400)data={type:'action_result',status:data.applied?'completed':'cancelled',completed:[]};
@@ -152,10 +155,10 @@ export async function createServer({
         }
         fail(404, "Internal route unavailable.");
       }
-      if (req.method === "GET" && (p === "/" || p.startsWith("/assets/"))) {
+      if (req.method === "GET" && (p === "/" || p === "/login" || p.startsWith("/assets/"))) {
         const dist = resolve(root, "frontend/dist"),
           target =
-            p === "/" ? resolve(dist, "index.html") : resolve(dist, "." + p);
+            (p === "/" || p === "/login") ? resolve(dist, "index.html") : resolve(dist, "." + p);
         if (!target.startsWith(dist + "/") || !existsSync(target))
           fail(404, "Build the React frontend first.");
         res.writeHead(200, {
@@ -561,14 +564,9 @@ export async function createServer({
         });
         return res.end(bytes);
       }
-      if (p === "/api/threads" && req.method === "GET")
-        return send(
-          await store.all(
-            "SELECT * FROM threads WHERE tenant=? AND actor=?",
-            a.tenant,
-            a.id,
-          ),
-        );
+      if (p === "/api/threads" && req.method === "GET"){
+        const listing=await history.list(a);return send(originalPath.startsWith('/api/conversations')?listing:listing.conversations);
+      }
       if (p === "/api/threads" && req.method === "POST") {
         const key = id();
         await store.run(
@@ -581,23 +579,10 @@ export async function createServer({
         return send({ id: key, messages: [] });
       }
       if (/^\/api\/threads\/[^/]+$/.test(p) && req.method === "GET") {
-        const key = p.split("/").at(-1),
-          thread = await store.one(
-            "SELECT * FROM threads WHERE id=? AND tenant=? AND actor=?",
-            key,
-            a.tenant,
-            a.id,
-          );
-        if (!thread) fail(404, "Conversation unavailable.");
-        const before = Number(url.searchParams.get("before") || Date.now() + 1);
-        const messages = await store.all(
-          "SELECT * FROM messages WHERE thread=? AND created<? ORDER BY created DESC,id DESC LIMIT 60",
-          key,
-          before,
-        );
+        const key=decodeURIComponent(p.split('/').at(-1));const page=await history.page(a,key,url.searchParams.get('cursor'));
         const rendered = [];
-        for (const message of messages.reverse()) {
-          const cards = JSON.parse(message.cards);
+        for (const message of page.messages) {
+          const cards = message.cards||[];
           for (const card of cards)
             if (card.kind === "proposal") {
               const saved = await store.one(
@@ -615,9 +600,10 @@ export async function createServer({
             }
           rendered.push({ ...message, cards });
         }
-        return send({ ...thread, messages: rendered });
+        return send({...page,messages:rendered});
       }
       if (/^\/api\/threads\/[^/]+\/turn$/.test(p) && req.method === "POST") {
+        await history.ensureWritable(a,decodeURIComponent(p.split('/')[3]));
         await auth.throttle(store, "chat:" + a.id, 30);
         const b = await body(req, 20000);
         if (
@@ -626,7 +612,7 @@ export async function createServer({
           b.text.length > 6000
         )
           fail(422, "Use a message of 1–6000 characters.");
-        const key = p.split("/")[3],
+        const key = decodeURIComponent(p.split("/")[3]),
           thread = await store.one(
             "SELECT * FROM threads WHERE id=? AND tenant=? AND actor=?",
             key,
@@ -652,12 +638,7 @@ export async function createServer({
         let answer;
         try {
           const catalog = await engine.catalog(a);
-          const history = (
-            await store.all(
-              "SELECT role,content FROM messages WHERE thread=? ORDER BY created DESC LIMIT 12",
-              key,
-            )
-          ).reverse();
+          const chatHistory=(await history.page(a,key)).messages.slice(-12).map(m=>({role:m.role,content:m.content}));
           const response = await agentFetch(
             (process.env.AGENT_URL || "http://127.0.0.1:8001") + "/run",
             {
@@ -682,7 +663,7 @@ export async function createServer({
                     Date.now(),
                   ),
                 },
-                history,
+                history:chatHistory,
               }),
               signal: AbortSignal.timeout(65000),
             },
@@ -758,6 +739,7 @@ export async function createServer({
   });
   server.on("close", () => {
     if (timer) clearInterval(timer);
+    void history.close().catch(()=>{});
   });
   return { server, store, engine };
 }

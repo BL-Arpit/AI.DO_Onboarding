@@ -4,6 +4,7 @@ import {tool} from './tools.js';
 import {fail} from './store.js';
 const human=s=>String(s||'').replaceAll('_',' ');
 export function oldCard(card){
+ if(card.kind==='historical')return {type:'attachment_result',title:card.title,message:card.text};
  if(card.kind==='proposal')return {type:'action_proposal',token:card.id,steps:[{action:card.title||'proposed change'}],dry_run:[{count:card.changes?.length||0,sample:(card.changes||[]).map(c=>({name:c.after?.name||c.label||c.id||c.entity}))}],unchanged:['unrelated records'],...(card.result?{type:'action_result',status:card.result==='confirm'?'completed':card.result==='cancel'?'cancelled':'expired'}:{})};
  if(card.kind==='table')return {type:'runtime_table',...card};
  if(card.kind==='record')return {type:'runtime_record',...card};

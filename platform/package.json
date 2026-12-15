@@ -17,6 +17,7 @@
     "argon2": "0.44.0",
     "docx": "9.5.1",
     "google-auth-library": "10.0.0",
+    "mongodb": "6.21.0",
     "nodemailer": "7.0.10",
     "pdfkit": "0.17.2",
     "pg": "8.16.3",

@@ -1,19 +1,19 @@
-# Validation — original UI restoration, 15 December 2026
+# Validation — restored UI and history, 15 December 2026
 
-- The earlier palette, fonts and base CSS rules are retained; scoped plain-layout styles remove the navigation columns. Original React components and fonts are restored; transport and response mapping connect them to the new runtime.
-- Frontend: 15 component tests passed; production build passed with local font assets.
-- Python: 7 tests passed, including configured Qwen instruct mode, authenticated identity context, API-key rejection, rate limits and output-budget exhaustion. Only synthetic requests/credentials were used.
-- JavaScript: 31 tests passed with the real Python bridge enabled; 1 optional PostgreSQL check skipped in the current run. Existing SQLite/native-policy regression checks pass. Earlier PostgreSQL compatibility checks are retained as historical validation, not a live-database check for this update.
-- Added an HTTP test for original UI login/session, schema, conversation, authenticated identity, reviewed employee creation, settings preview, native tool identity, and manual offer delivery without enqueuing an email.
-- All prior native database adapters and policy schema compatibility are retained. No production database was accessed.
-- Python still contains no database, OCR, onboarding business handlers or arbitrary SQL. Qwen-specific request settings are data in runtime.json, not an application rewrite.
+| Check | Result |
+| --- | --- |
+| JavaScript suite with real local PostgreSQL and Python bridge enabled | 40 passed, zero skipped |
+| React component suite | 21 passed |
+| React production build | Passed |
+| Python pipeline/provider tests | 7 passed in preceding run; Python unchanged in this update |
+| Native policy-layout compatibility | Retained, regression suite passes |
 
-The supplied private environment file was inspected only for configuration; it is not packaged or sent to a model. Its provider is Groq and the model ID is preserved. Groq documents this model and its instruct-mode setting at https://console.groq.com/docs/model/qwen/qwen3.8-27b . The observed generic interruption could have multiple underlying causes; no live provider error/status was supplied and the user's live account was not tested. The update reports specific sanitized error categories instead of claiming the connection is verified.
+The restored top controls expose the original screens without a global left sidebar. Sign out remains at the bottom. React tests cover resuming the latest saved chat without a startup create request, switching conversations, prepending older messages, retained results, attachment staging, bottom logout and owner access to the approver invitation form.
 
-Docker is unavailable here; images were not built or run. React tests use jsdom, not visual browser acceptance. Original UI raw prose authoring and policy-edit publication require further runtime support; unsupported edits fail explicitly. Guided settings and supported reviewed tasks use the existing interpreter.
+History tests cover the original Mongo conversation shape and archived offset pages using a read-only fixture, native pre-Mongo SQL tables, modern SQL history, duplicate timestamps at pagination boundaries, tenant/user isolation, read-only old proposals, continuation without copying source history, and visible Mongo outage warnings. A real local PostgreSQL server verifies SQL history listing and timestamp pagination. The live MongoDB account was not contacted; the Mongo driver was installed and its adapter exercised against a deterministic collection fixture.
 
-## Plain-message display update
+The approver regression invites an hr_approver through the owner recipe, submits a complete application, rejects a maker's self-approval, and permits a separate approver to onboard it. Existing native role constraints and policy rules can restrict availability; no live account is created by these tests.
 
-Frontend suite: 19 tests passed; production build passed. Four new tests cover bold Markdown in existing answers, preservation of punctuation/email/arithmetic, plain link/code display and safe literal HTML text. The formatter is applied only to assistant messages; it does not generate HTML or change user text. The model instruction requests natural plain prose without identity templates. Navigation is now removed as requested: no sidebar, drawer or history list; a bottom Sign out control remains. Backend and database code are unchanged by this update.
+Original business tables and historical Mongo records are not altered by history reading. Only a new continuation header and new messages are written when the user continues an earlier conversation. Old pending actions, leases and confirmation tokens are not reactivated. Sensitive connection details and the uploaded environment file are excluded from the package.
 
-Plain-layout validation: 19 frontend tests and production build pass. The updated workspace test verifies navigation is absent and the bottom Sign out action uses the authenticated CSRF-protected logout endpoint. Backend and stored conversation data are unchanged.
+Docker images were not built here. React tests use jsdom rather than visual browser acceptance. Live Render, MongoDB, PostgreSQL, Groq, SMTP/OAuth and Qdrant connections were not accessed. Guided settings work through the existing interpreter; older raw prose authoring and permission-edit publication remain unsupported and reject edits explicitly.
