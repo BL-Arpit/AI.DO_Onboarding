@@ -40,9 +40,23 @@ Replace the example IP with the model PC's reachable LAN/VPN IP. Restart or rede
 
 The caller is the AI.DO backend, not the user's browser. Render cannot reach a home LAN IP directly. For Render, provide a reachable authenticated HTTPS reverse proxy/tunnel (`https://your-model-host/v1`), set `OLLAMA_API_KEY` to its bearer token, and leave `OLLAMA_ALLOW_PRIVATE_HTTP=0`; alternatively connect Render and the host through a properly configured VPN. Binding 0.0.0.0 alone does not create that connection. Restrict port 11434 to trusted LAN/VPN callers; Ollama's normal local API does not authenticate requests. Do not expose that unauthenticated port directly to the public internet. No Groq key is sent to Ollama.
 
-The current 60-second per-turn budget still applies, so CPU-only inference can time out. Test endpoint reachability from the application host, then test tool selection, record lookup and a reviewed action. This package was tested with simulated Ollama responses; no model download, PC connection or live inference benchmark was performed.
+Local Ollama defaults to a 240-second model request budget and 300-second total turn budget. Set `OLLAMA_REQUEST_TIMEOUT_SECONDS` and `OLLAMA_TURN_TIMEOUT_SECONDS` on the application server to change these (positive integers up to 600). The platform wait, tool capability and conversation lease track the turn budget. Connection establishment is limited to 10 seconds; a connection timeout is reported separately from a slow response. CPU-only inference can still exceed its budget. Test endpoint reachability from the application host, then test tool selection, record lookup and a reviewed action. This package was tested with simulated Ollama responses; no model download, PC connection or live inference benchmark was performed.
 
 Official references:
 - https://ollama.com/library/qwen3.5
 - https://ollama.com/library/qwen3
 - https://docs.ollama.com/api/openai-compatibility
+
+
+## Check a timeout from Windows PowerShell
+
+Run from the machine hosting the AI.DO backend (a successful test from your laptop does not prove Render connectivity):
+
+```powershell
+Invoke-RestMethod http://192.168.1.58:11434/api/tags
+
+$body = @{model="qwen3.5:4b"; messages=@(@{role="user";content="Say hello in one short sentence."}); max_tokens=32; reasoning_effort="none"} | ConvertTo-Json -Depth 5
+Invoke-RestMethod http://192.168.1.58:11434/v1/chat/completions -Method Post -ContentType "application/json" -Body $body -TimeoutSec 240
+```
+
+Use the exact `OLLAMA_MODEL` value if different. The first call confirms the model is installed; the second tests real inference. Keep Ollama running on the model PC. If the first call succeeds but the second stalls, inspect the Ollama host logs and CPU/GPU utilization. Do not assume an open TCP port proves inference works.

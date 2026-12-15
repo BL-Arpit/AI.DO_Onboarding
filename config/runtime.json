@@ -24,8 +24,11 @@
         "qwen3:4b",
         "qwen2.5:7b"
       ],
-      "request_timeout_seconds": 60,
-      "reasoning_effort": "none"
+      "request_timeout_seconds": 240,
+      "reasoning_effort": "none",
+      "turn_timeout_seconds": 300,
+      "turn_timeout_env": "OLLAMA_TURN_TIMEOUT_SECONDS",
+      "request_timeout_env": "OLLAMA_REQUEST_TIMEOUT_SECONDS"
     }
   }
 }

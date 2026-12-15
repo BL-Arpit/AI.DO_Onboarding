@@ -1,5 +1,5 @@
 import http from "node:http";
-import {modelProviders,selectProvider} from "./model-providers.js";
+import {modelProviders,selectProvider,turnTimeoutSeconds} from "./model-providers.js";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, extname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -615,6 +615,8 @@ export async function createServer({
         )
           fail(422, "Use a message of 1–6000 characters.");
         const provider = selectProvider(b.provider);
+        const agentTimeoutMs = (turnTimeoutSeconds(provider) + 10) * 1000;
+        const leaseMs = agentTimeoutMs + 20000;
         const key = decodeURIComponent(p.split("/")[3]),
           thread = await store.one(
             "SELECT * FROM threads WHERE id=? AND tenant=? AND actor=?",
@@ -627,7 +629,7 @@ export async function createServer({
         await store.batch([
           {
             sql: "UPDATE threads SET version=version+1,lease=? WHERE id=? AND version=? AND lease<?",
-            params: [Date.now() + 90000, key, thread.version, Date.now()],
+            params: [Date.now() + leaseMs, key, thread.version, Date.now()],
             expect: 1,
           },
         ]);
@@ -636,7 +638,7 @@ export async function createServer({
           "INSERT INTO runs VALUES(?,?,?)",
           auth.hash(capability),
           a.session_hash,
-          Date.now() + 90000,
+          Date.now() + leaseMs,
         );
         let answer;
         try {
@@ -669,7 +671,7 @@ export async function createServer({
                 },
                 history:chatHistory,
               }),
-              signal: AbortSignal.timeout(65000),
+              signal: AbortSignal.timeout(agentTimeoutMs),
             },
           );
           if (!response.ok) fail(502, "Agent service unavailable.");

@@ -12,3 +12,11 @@ export function selectProvider(value){
  if(id&&!modelProviders().options.some(p=>p.id===id))fail(422,'The selected model provider is not configured.');
  return id;
 }
+
+export function turnTimeoutSeconds(provider){
+ const profile=profiles[provider]||{};
+ const raw=(profile.turn_timeout_env && process.env[profile.turn_timeout_env]) || profile.turn_timeout_seconds || 60;
+ const seconds=Number(raw);
+ if(!Number.isInteger(seconds)||seconds<1||seconds>600)fail(422,'Model turn timeout must be an integer from 1 to 600 seconds.');
+ return seconds;
+}

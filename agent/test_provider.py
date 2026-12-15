@@ -65,3 +65,24 @@ def test_remote_plain_http_requires_explicit_private_opt_in():
             try:model_connection('ollama',settings)
             except ValueError:pass
             else:raise AssertionError('Unapproved HTTP endpoint accepted')
+
+def test_ollama_timeouts_distinguish_connect_from_inference():
+    from pipeline import provider_failure
+    request=httpx.Request('POST','http://192.168.1.58:11434/v1/chat/completions')
+    a=provider_failure(httpx.ConnectTimeout('connect',request=request),[],provider='ollama')
+    b=provider_failure(httpx.ReadTimeout('read',request=request),[],provider='ollama')
+    assert a['error_code']=='model_connect_timeout'
+    assert b['error_code']=='model_inference_timeout'
+    assert 'pending changes' not in b['answer']
+
+def test_ollama_timeout_budget_is_configurable_and_bounded():
+    from pipeline import timeout_seconds,ROOT
+    profile=json.loads((ROOT/'config/runtime.json').read_text())['providers']['ollama']
+    with patch.dict(os.environ,{'OLLAMA_TURN_TIMEOUT_SECONDS':'300','OLLAMA_REQUEST_TIMEOUT_SECONDS':'240'}):
+        assert timeout_seconds(profile,'turn_timeout_seconds',60)==300
+        assert timeout_seconds(profile,'request_timeout_seconds',30)==240
+    for invalid in ['0','601','forever','1.5']:
+        with patch.dict(os.environ,{'OLLAMA_TURN_TIMEOUT_SECONDS':invalid}):
+            try:timeout_seconds(profile,'turn_timeout_seconds',60)
+            except ValueError:pass
+            else:raise AssertionError('Invalid budget accepted')

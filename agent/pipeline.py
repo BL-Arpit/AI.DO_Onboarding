@@ -28,7 +28,7 @@ class Turn(BaseModel):
     history: list[dict] = Field(default_factory=list, max_length=20)
 
 
-def provider_failure(exc, cards, stage="model"):
+def provider_failure(exc, cards, stage="model", provider=None):
     status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
     detail = {}
     if isinstance(exc, httpx.HTTPStatusError):
@@ -49,6 +49,11 @@ def provider_failure(exc, cards, stage="model"):
         code, answer = "model_provider_unavailable", "The model provider is temporarily unavailable. Your pending changes remain available for review."
     else:
         code, answer = "model_connection", "The model provider could not be reached. Check the server network and provider endpoint."
+    if provider == "ollama" and stage == "model" and isinstance(exc, httpx.TimeoutException):
+        if isinstance(exc, httpx.ConnectTimeout):
+            code, answer = "model_connect_timeout", "The app server could not connect to Ollama in time. Check the endpoint and network route."
+        else:
+            code, answer = "model_inference_timeout", "Ollama did not finish the response in time. Check the model PC and its inference speed."
     if stage == "platform":
         code, answer = "agent_tools_unavailable", "The agent could not reach its authenticated workspace tools. Check the platform and agent service connection."
     logging.getLogger("aido.agent").warning("Agent request failed: stage=%s status=%s type=%s code=%s", stage, status, type(exc).__name__, code)
@@ -91,6 +96,15 @@ def model_connection(provider, settings):
     return selected, model, key, url, effort
 
 
+def timeout_seconds(profile, key, fallback):
+    name = profile.get(key.removesuffix("_seconds") + "_env")
+    raw = (os.getenv(name) if name else None) or profile.get(key, fallback)
+    value = int(raw)
+    if str(value) != str(raw) or not 1 <= value <= 600:
+        raise ValueError("Model timeout must be an integer from 1 to 600 seconds.")
+    return value
+
+
 def run(turn, transport=None):
     settings = json.loads((ROOT / "config/runtime.json").read_text())
     messages = [
@@ -109,7 +123,10 @@ def run(turn, transport=None):
         },
     ]
     selected, model, key, url, effort = model_connection(turn.provider, settings)
-    cards, usage, deadline = [], 0, time.monotonic() + settings["timeout_seconds"]
+    profile = settings.get("providers", {}).get(selected, {})
+    turn_timeout = timeout_seconds(profile, "turn_timeout_seconds", settings["timeout_seconds"])
+    request_timeout = timeout_seconds(profile, "request_timeout_seconds", 30)
+    cards, usage, deadline = [], 0, time.monotonic() + turn_timeout
     base = os.getenv("PLATFORM_INTERNAL_URL", "http://127.0.0.1:3000").rstrip("/")
     headers = {
         "Authorization": "Bearer " + os.environ["SERVICE_SECRET"],
@@ -117,11 +134,11 @@ def run(turn, transport=None):
     }
     with (
         httpx.Client(
-            transport=transport, timeout=settings["timeout_seconds"], trust_env=False
+            transport=transport, timeout=turn_timeout, trust_env=False
         ) as internal,
         httpx.Client(
             transport=transport,
-            timeout=settings["timeout_seconds"],
+            timeout=turn_timeout,
             trust_env=os.getenv("LLM_TRUST_ENV", "1") != "0",
         ) as client,
     ):
@@ -167,11 +184,11 @@ def run(turn, transport=None):
                     url + "/chat/completions",
                     headers={"Authorization": "Bearer " + key},
                     json=payload,
-                    timeout=max(0.1, min(settings.get("providers", {}).get(selected, {}).get("request_timeout_seconds", 30), deadline - time.monotonic())),
+                    timeout=httpx.Timeout(max(0.1, min(request_timeout, deadline - time.monotonic())), connect=min(10, max(0.1, deadline-time.monotonic()))),
                 )
                 response.raise_for_status()
             except httpx.HTTPError as exc:
-                return provider_failure(exc, cards)
+                return provider_failure(exc, cards, provider=selected)
             result = response.json()
             message = result["choices"][0]["message"]
             usage += int(
