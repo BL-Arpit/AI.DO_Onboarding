@@ -84,5 +84,12 @@
   },
   "templates": {
     "offer": "{{company.name}}\n{{company.address}}\n\nOFFER OF EMPLOYMENT\n\nDear {{record.employee_name}},\nWe are pleased to offer you the position of {{record.terms.designation}} in {{record.terms.department}}.\n\nWork location: {{record.terms.work_location}}\nJoining date: {{record.terms.joining_date}}\nReporting manager: {{record.terms.reporting_manager}}\nEmployment type: {{record.terms.employment_type}}\nCompensation: {{record.terms.currency}} {{annual_total}} annually\n{{compensation}}\nProbation: {{record.terms.probation}}\nWorking hours: {{record.terms.working_hours}}\nLeave policy: {{record.terms.leave_policy}}\nNotice period: {{record.terms.notice_period}}\nOffer valid until: {{record.terms.valid_until}}\n\nFor {{company.name}}\n{{company.signatory}}\n\nThis draft requires company legal review before sending."
+  },
+  "access": {
+    "role_limits": {
+      "owner": null,
+      "super_admin": 1
+    },
+    "require_different_maker": false
   }
 }

@@ -30,4 +30,6 @@ The root Dockerfile packages both services. `scripts/start.mjs` runs the Python 
 
 ## Production UI and history
 
-The actual RBAC-vision React entry and base dark stylesheet are restored. The + menu sends requests to the model, and runtime review cards commit only through the protected proposal API. The account rail is replaced by bottom Sign out. One stable private ongoing conversation reads original history in place and includes earlier runtime messages. There is no history picker or newly invented navigation layout.
+The RBAC-vision continuous-chat React entry is retained with the requested white theme and original AI.DO logo. The + menu sends requests to the model, and runtime review cards commit only through the protected proposal API. The account rail is removed; authenticated identity and Sign out are in the top-right header. One stable private ongoing conversation reads original history in place and includes earlier runtime messages. There is no history picker or newly invented navigation layout.
+
+Owner capacity is read from each company's published `access.role_limits` configuration. A null limit is unlimited; positive integers impose a cap. Older configurations inherit the defaults. Configuration publication invalidates pending proposals through the existing tenant revision check. Optional maker separation is configured as `access.require_different_maker`; final self-approval remains forbidden.

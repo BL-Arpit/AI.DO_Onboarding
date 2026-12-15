@@ -1,6 +1,6 @@
 # AI.DO — existing database, Python agent pipeline, React UI
 
-The production React interface is restored from the actual **RBAC-vision** branch at commit `7bcc883`: its dark chat shell, Onboarding selector, + action menu and composer. The account rail is removed and Sign out sits below the composer. There is **one ongoing chat**, as clarified, with no history picker or multi-chat navigation. Python remains the model-driven agent pipeline; the existing databases are retained.
+The production React interface retains the **RBAC-vision** continuous-chat layout, Onboarding selector and + action menu, with a white palette, modest rounded corners and an original AI.DO vector mark. Signed-in identity and Sign out are at the top right. The account rail, starter prompts and copy below the composer are removed. There is **one ongoing chat** with no history picker. Python remains the model-driven agent pipeline; existing databases are retained.
 
 ## Deploy on the existing Render service
 
@@ -23,7 +23,24 @@ Keep the existing `MONGODB_URI`, `MONGODB_DATABASE` and `MONGODB_CONVERSATION_CO
 
 ## Approver
 
-The `hr_approver` role, owner invitation recipe and onboarding approval actions are implemented. A submitted application can be approved by a separate authorized approver; the employee cannot approve their own application and the last maker cannot approve their own changes. Invitation and role creation must also satisfy the existing database's policy and role constraints. The update does not change those native constraints or create a live approver account automatically. Use Invite approver in the + menu, then provide the requested invitation details.
+HR admins can approve another person's submitted onboarding, including an application they prepared. No one can approve their own onboarding. The `hr_approver` and legacy `operation` checker roles can review documents, approve onboarding and return an application for correction; they cannot create employees, edit their details, administer accounts or change settings. Use Invite approver in the + menu to invite a checker. Native database permissions and role constraints remain additional checks; no live account or native permission rule is changed by this package.
+
+## Owner capacity in company configuration
+
+`config/company.json` supplies defaults; each company's published configuration can override them:
+
+```json
+"access": {
+  "role_limits": { "owner": null, "super_admin": 1 },
+  "require_different_maker": false
+}
+```
+
+`owner: null` allows any number of owners. A positive integer such as 5, 10 or 25 sets that company's active-owner cap. There is no fixed two-owner cap. The generic invitation interpreter checks current active accounts plus invitations in the pending plan. Confirmation rechecks settings and rejects stale proposals. Existing accounts are not removed when a cap is lowered.
+
+Change this through the company configuration publication flow; authorized agents discover the full current configuration and propose the updated document for confirmation. Defaults also apply to older saved company configurations missing the access section, without rewriting native rows. Owner-invitation permissions remain controlled by `config/blueprint.json` and native policy; capacity does not grant permission to invite.
+
+Setting `require_different_maker` to true additionally prevents the last person who edited an application from approving it. The default false allows HR to prepare and approve another employee's onboarding. Self-approval is always forbidden.
 
 ## Existing business data and permissions
 

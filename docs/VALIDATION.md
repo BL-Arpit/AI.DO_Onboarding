@@ -1,17 +1,16 @@
-# Validation — RBAC-vision UI restoration
+# Validation — light interface and configured owner capacity
 
-Source UI: RBAC-vision, commit 7bcc883878559c8c042ba5e3ad8bbd4bffa973b2. The actual branch was cloned and inspected; the reference checkout remains unchanged.
+Source UI: RBAC-vision, commit 7bcc883878559c8c042ba5e3ad8bbd4bffa973b2. Its continuous-chat layout and request/result adapters remain; the palette and header were updated as requested.
 
 | Check | Result |
 | --- | --- |
-| JavaScript suite with real local PostgreSQL and Python bridge enabled | 41 passed, zero skipped |
-| Frontend suite | 24 passed, including 3 tests of the active restored entry |
+| JavaScript suite, including real Python tool bridge | 42 passed; 2 PostgreSQL-only tests skipped because no local PostgreSQL server is installed in this session |
+| Frontend suite | 24 passed, including active entry/header, action menu, confirmation and sign-out |
+| Python pipeline/provider suite | 7 passed (3 unittest pipeline tests plus 4 provider tests run directly) |
 | React production build | Passed |
-| Reference stylesheet | Retained exactly as the base of the production stylesheet |
-| Python pipeline | Unchanged in this UI update |
 
-Active-entry tests verify the RBAC-vision chat shell, original Onboarding and + controls, bottom Sign out, absence of the account rail and replaced toolbar, natural assistant text, model-dispatched menu actions and protected proposal confirmation without an extra model call. Existing compatibility tests remain in the suite.
+New engine tests create six owners in one company, enforce a configured cap, reject stale invitations after configuration changes, inherit unlimited defaults for existing configurations, reject invalid limits, keep configuration private to authorized roles, verify HR approval of another person, forbid self-approval, test optional maker separation, and restrict checker capabilities.
 
-The history suite verifies one stable ongoing conversation, original Mongo live/archive history plus earlier runtime SQL messages, no copying of source history, authenticated-user isolation, PostgreSQL pagination including duplicate timestamps, preserved historical proposal safety, and encoded historical IDs through the actual HTTP API. Mongo behavior uses a deterministic collection fixture; the user's live Mongo account was not contacted. Existing approver-invitation and separate-review tests still pass.
+History, existing compiled/legacy permission layouts, native data preservation, authentication, CSRF, invitation claims and reviewed commits remain covered by the JavaScript suite. Mongo history uses a deterministic fixture. The bridge uses a local model fixture through the real Python pipeline; no live Groq request is made.
 
-A visual browser check was attempted, but the environment's Chromium launcher has no browser binary. No rendered screenshots or visual browser acceptance are claimed. Docker images were not built here. Live Render, PostgreSQL, MongoDB, Groq and mail accounts were not accessed or changed. Production credentials are not included in the package.
+No rendered browser acceptance or screenshots are claimed: this environment has no usable Chromium binary. Docker images were not built. Live Render, PostgreSQL, MongoDB, Groq and mail accounts were not accessed or changed. Private environment files are excluded from the package.

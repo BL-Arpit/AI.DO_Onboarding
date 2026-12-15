@@ -86,6 +86,12 @@ export function validateConfig(config) {
     !config.workflows
   )
     fail(422, "Invalid company configuration.");
+  if (config.access !== undefined) {
+    validate({type:"object", additionalProperties:false, required:["role_limits","require_different_maker"], properties:{
+      role_limits:{type:"object", propertyNames:{enum:[...new Set(Object.keys(blueprint.invites).concat(...Object.values(blueprint.invites)))]}, additionalProperties:{anyOf:[{type:"null"},{type:"integer",minimum:1,maximum:Number.MAX_SAFE_INTEGER}]}},
+      require_different_maker:{type:"boolean"}
+    }}, config.access);
+  }
   const keys = new Set();
   for (const f of config.fields) {
     if (
@@ -155,13 +161,19 @@ export class Engine {
       actor.tenant,
     );
     if (!row) fail(404, "Company unavailable.");
-    return { config: JSON.parse(row.config), revision: Number(row.revision) };
+    const config = JSON.parse(row.config);
+    config.access = {
+      ...defaults.access, ...config.access,
+      role_limits: {...defaults.access.role_limits, ...config.access?.role_limits}
+    };
+    return { config, revision: Number(row.revision) };
   }
   async catalog(actor) {
     const { config, revision } = await this.config(actor);
     const permitted=[];for(const [key,spec] of Object.entries(blueprint.operations))if(spec.roles.includes(actor.role)&&await this.store.allowedOperation(actor,key,spec))permitted.push({id:key,label:spec.label,schema:operationSchema(spec,config)});
     return {
       company: config.company,
+      ...(permitted.some(op => op.id === "configuration.publish") ? {configuration: config} : {}),
       revision,
       fields: config.fields,
       documents: config.documents,
@@ -502,8 +514,9 @@ export class Engine {
           fail(409, "Email belongs to an unavailable account.");
         return { id: existing.id, email: existing.email };
       }
-      const cap = blueprint.role_limits?.[role];
-      if (cap) {
+      const access = tenant === actor.tenant ? config.access : defaults.access;
+      const cap = access.role_limits?.[role];
+      if (cap !== null && cap !== undefined) {
         const count = await this.store.one(
           "SELECT count(*) n FROM users WHERE tenant=? AND role=? AND disabled=0",
           tenant,

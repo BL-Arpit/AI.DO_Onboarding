@@ -348,13 +348,26 @@
               },
               {
                 "test": {
-                  "op": "ne",
+                  "op": "or",
                   "args": [
                     {
-                      "$": "record.last_maker"
+                      "op": "not",
+                      "args": [
+                        {
+                          "$": "config.access.require_different_maker"
+                        }
+                      ]
                     },
                     {
-                      "$": "actor.id"
+                      "op": "ne",
+                      "args": [
+                        {
+                          "$": "record.last_maker"
+                        },
+                        {
+                          "$": "actor.id"
+                        }
+                      ]
                     }
                   ]
                 },
@@ -3641,9 +3654,5 @@
   "identity_fields": [
     "name",
     "email"
-  ],
-  "role_limits": {
-    "owner": 1,
-    "super_admin": 1
-  }
+  ]
 }

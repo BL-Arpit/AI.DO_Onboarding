@@ -40,14 +40,14 @@ const ROLES = {
   owner: "Owner",
   hr_admin: "HR admin",
   employee: "Employee",
-  hr_approver:"Approver",
-  operation:"Approver",
+  hr_approver:"HR checker",
+  operation:"HR checker",
 };
 const formValues = (form) => Object.fromEntries(new FormData(form));
 function Mark({ large = false }) {
   return (
     <span className={"mark " + (large ? "large" : "")}>
-      <Sparkles size={large ? 26 : 16} strokeWidth={1.5} />
+      <svg viewBox="0 0 32 32" width={large ? 34 : 20} height={large ? 34 : 20} fill="none" aria-hidden="true"><path d="M5 25 14 7h4l9 18M9 19h14" stroke="currentColor" strokeWidth="2.8" strokeLinejoin="round"/><circle cx="25" cy="7" r="3" fill="currentColor"/></svg>
     </span>
   );
 }
@@ -390,21 +390,13 @@ export function App() {
         }
       />
     );
-  const suggestions =
-    role === "super_admin"
-      ? ["Invite an owner"]
-      : employee
-        ? ["My checklist", "Upload a document"]
-        : role === "owner"
-          ? ["Appoint HR admin", "Show submissions", "Show requests"]
-          : ["hr_approver","operation"].includes(role)?["Show submissions","Review onboarding","Show requests"]:["Add an employee", "Show submissions", "Find an employee"];
   const messages = thread?.messages || [];
   return (
     <div className="app">
       <section className="chat-shell">
         <header className="topbar">
           <div className="brand-group">
-            <span className="wordmark">AI.DO</span>
+            <span className="brand-logo"><Mark /><span className="wordmark">AI.DO</span></span>
             <span className="brand-divider" />
             <div className="agent-control">
               <button className="agent-button" onClick={() => setAgent(!agent)}>
@@ -422,6 +414,30 @@ export function App() {
               )}
             </div>
           </div>
+          <div className="header-account">
+            <div className="header-identity" title={session.user.email}>
+              <strong>{session.user.name || session.user.email}</strong>
+              <small>{ROLES[role] || role}{documentPolicy.name ? ` · ${documentPolicy.name}` : ""}</small>
+            </div>
+            <button
+            className="logout-button"
+            disabled={busy}
+            onClick={() =>
+              perform(async () => {
+                await api("/api/auth/logout", { method: "POST" });
+                setSession(null);
+                setThread(null);
+                setFile(null);
+                setOrgs(null);
+                setPrompt("");
+                setMenu(false);
+                setAgent(false);
+              })
+            }
+          >
+            <LogOut size={16} />
+            <span>Sign out</span>
+          </button></div>
         </header>
         <div
           ref={scroll}
@@ -435,39 +451,7 @@ export function App() {
           {!messages.length && !pending ? (
             <div className="welcome">
               <Mark large />
-              <p className="eyebrow">YOUR ONBOARDING WORKSPACE</p>
-              <h1>
-                What can I help
-                <br />
-                you move forward?
-              </h1>
-              <p className="welcome-copy">
-                {role === "super_admin"
-                  ? "Invite an owner, then shape their onboarding process together."
-                  : employee
-                    ? "Your documents, details and next steps. All in one conversation."
-                    : "Bring people onboard, from the first invitation to the final review."}
-              </p>
-              <div className="starter-grid">
-                {suggestions.map((s, i) => (
-                  <button
-                    key={s}
-                    disabled={busy}
-                    onClick={() =>
-                      s.toLowerCase().startsWith("upload")
-                        ? input.current.click()
-                        : send(s)
-                    }
-                  >
-                    <span>{s}</span>
-                    {i === 0 ? (
-                      <UserPlus size={17} />
-                    ) : (
-                      <ArrowRight size={17} />
-                    )}
-                  </button>
-                ))}
-              </div>
+              <h1>AI.DO</h1>
             </div>
           ) : (
             <div className="message-list">
@@ -717,9 +701,6 @@ export function App() {
               {busy ? <span className="send-spinner" /> : <ArrowUp size={20} />}
             </button>
           </form>
-          <p className="composer-note">
-            {employee ? "Upload your required documents, then submit to HR. Ask here if you need help." : role === "hr_admin" ? "Review submitted applications and original documents before approving onboarding." : role === "owner" ? "Appoint HR and track your company’s onboarding progress." : "Configure your company’s onboarding requirements and accounts."}
-          </p>
           <input
             ref={input}
             type="file"
@@ -730,26 +711,7 @@ export function App() {
               e.target.value = "";
             }}
           />
-          <div className="vision-signout">          <button
-            className="logout-button"
-            disabled={busy}
-            onClick={() =>
-              perform(async () => {
-                await api("/api/auth/logout", { method: "POST" });
-            
-    setSession(null);
-                setThread(null);
-                setFile(null);
-                setOrgs(null);
-                setPrompt("");
-                setMenu(false);
-                setAgent(false);
-              })
-            }
-          >
-            <LogOut size={16} />
-            <span>Sign out</span>
-          </button></div>
+
         </footer>
       </section>
     </div>
