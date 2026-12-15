@@ -1230,3 +1230,5 @@ input[type="checkbox"] {
 .chat-scroll { scrollbar-color:#d5cfc6 transparent; }
 @media(max-width:700px) { .header-account { gap:8px; }.header-identity strong,.header-identity small { max-width:140px; }.topbar{padding:0 12px;gap:8px}.brand-group{gap:8px}.brand-divider,.agent-control{display:none}.logout-button{padding:8px}.brand-logo{gap:5px}.wordmark{font-size:17px} }
 @media(max-width:380px) { .header-identity strong,.header-identity small {max-width:95px}.brand-logo>.mark{display:none} }
+
+.provider-select{max-width:140px;background:#fff;color:#625c56;padding:7px 9px;border:1px solid #dedbd6;border-radius:8px;font-size:11px}@media(max-width:700px){.provider-select{max-width:90px}.header-identity strong,.header-identity small{max-width:100px}.topbar{height:96px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.chat-shell{grid-template-rows:96px minmax(0,1fr) auto}.header-account{width:100%;justify-content:flex-end}}

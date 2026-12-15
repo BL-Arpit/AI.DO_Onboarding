@@ -1,4 +1,5 @@
 import http from "node:http";
+import {modelProviders,selectProvider} from "./model-providers.js";
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, extname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -404,7 +405,7 @@ export async function createServer({
       const legacyResult=await legacyUi({path:originalPath,method:req.method,url,engine,actor:a,store,readBody:()=>body(req,200000)});
       if(legacyResult!==undefined)return send(legacyResult);
       if (p === "/api/schema" && req.method === "GET")
-        return send(await engine.catalog(a));
+        return send({...await engine.catalog(a),model_providers:modelProviders()});
       if (p === "/api/config" && req.method === "GET") {
         if (
           !blueprint.operations["configuration.publish"].roles.includes(a.role)
@@ -613,6 +614,7 @@ export async function createServer({
           b.text.length > 6000
         )
           fail(422, "Use a message of 1–6000 characters.");
+        const provider = selectProvider(b.provider);
         const key = decodeURIComponent(p.split("/")[3]),
           thread = await store.one(
             "SELECT * FROM threads WHERE id=? AND tenant=? AND actor=?",
@@ -650,6 +652,7 @@ export async function createServer({
               },
               body: JSON.stringify({
                 capability,
+                ...(provider ? {provider} : {}),
                 request: b.text,
                 context: {
                   user: auth.publicUser(a),

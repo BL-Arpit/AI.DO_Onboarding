@@ -13,3 +13,15 @@ afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.restoreAllMocks()});
 it('uses the RBAC-vision continuous chat with identity and Sign out in the header',async()=>{mock();render(<App/>);await screen.findByText('Hello Taylor.');expect(screen.getByRole('button',{name:/Onboarding/})).toBeTruthy();expect(screen.getByRole('textbox',{name:'Message Onboarding'})).toBeTruthy();expect(document.querySelector('.chat-shell')).toBeTruthy();expect(document.querySelector('.account-rail')).toBeNull();expect(document.querySelector('.agent-workspace-header')).toBeNull();expect(document.querySelector('.topbar .header-account').textContent).toContain('Taylor');expect(document.querySelector('.topbar .header-account').textContent).toContain('Sign out');expect(document.querySelector('.composer-note')).toBeNull();expect(document.querySelector('.composer-region .logout-button')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Actions and attachments'}));expect(screen.getByRole('button',{name:'Appoint HR admin'})).toBeTruthy();expect(screen.getByRole('button',{name:'Invite approver'})).toBeTruthy();});
 it('keeps the original actions menu while sending tasks through the model and confirming through the protected API',async()=>{const fetch=mock();render(<App/>);await screen.findByText('Hello Taylor.');fireEvent.click(screen.getByRole('button',{name:'Actions and attachments'}));fireEvent.click(screen.getByRole('button',{name:'Appoint HR admin'}));await screen.findByText('Review before confirming');const turn=fetch.mock.calls.find(([p])=>p.endsWith('/turn'));expect(JSON.parse(turn[1].body)).toEqual({text:'Appoint HR'});fireEvent.click(screen.getByRole('button',{name:'Confirm',exact:true}));await screen.findByText('Changes saved');const call=fetch.mock.calls.find(([p])=>p==='/api/actions/opaque/confirm');expect(call[1].headers['X-CSRF-Token']).toBe('csrf');expect(fetch.mock.calls.filter(([p])=>p.endsWith('/turn')).length).toBe(1);});
 it('signs out through the existing authenticated endpoint',async()=>{const fetch=mock();render(<App/>);await screen.findByText('Hello Taylor.');fireEvent.click(screen.getByRole('button',{name:'Sign out'}));await screen.findByLabelText('Email address');expect(fetch.mock.calls.find(([p])=>p==='/api/auth/logout')[1].headers['X-CSRF-Token']).toBe('csrf');});
+it('selects configured remote Ollama without sending endpoints or secrets from the browser',async()=>{
+ schema.model_providers={options:[{id:'groq',label:'Groq'},{id:'ollama',label:'Local Ollama'}],default:'groq'};
+ try{
+  const fetch=mock();render(<App/>);await screen.findByText('Hello Taylor.');
+  fireEvent.change(screen.getByLabelText('Model provider'),{target:{value:'ollama'}});
+  fireEvent.change(screen.getByRole('textbox',{name:'Message Onboarding'}),{target:{value:'Who am I?'}});
+  fireEvent.click(screen.getByRole('button',{name:'Send message'}));
+  await waitFor(()=>expect(fetch.mock.calls.some(([p])=>p.endsWith('/turn'))).toBe(true));
+  const call=fetch.mock.calls.find(([p])=>p.endsWith('/turn'));
+  expect(JSON.parse(call[1].body)).toEqual({text:'Who am I?',provider:'ollama'});
+ }finally{delete schema.model_providers;}
+});

@@ -98,6 +98,7 @@ export function App() {
     [orgs, setOrgs] = useState(null);
   const [requestForm, setRequestForm] = useState(false);
   const [documentPolicy, setDocumentPolicy] = useState(null);
+  const [provider,setProvider] = useState("");
   const input = useRef(),
     scroll = useRef(),
     textarea = useRef(),
@@ -105,7 +106,7 @@ export function App() {
     nearBottom = useRef(true),
     menuRef = useRef();
   const api = (path, options = {}) =>
-    request(path, { ...options, csrf: session?.csrf_token });
+    request(path, { ...options, provider, csrf: session?.csrf_token });
   const role = session?.user.role,
     employee = role === "employee";
   useEffect(() => {
@@ -138,6 +139,7 @@ export function App() {
     ]);
     setFields(config.fields || []);
     setDocumentPolicy(config);
+    setProvider(config.model_providers?.default || "");
     let current;
     if (list.conversations?.length)
       current = await request(
@@ -195,7 +197,7 @@ export function App() {
       setRequestForm(false);
       const result = await api("/api/conversations/" + thread.id + "/turn", {
         method: "POST",
-        body: { text: Object.keys(extra).filter(k=>k!=="action").length?text+"\nDetails supplied in the form: "+JSON.stringify(extra):text },
+        body: { ...(provider?{provider}:{}), text: Object.keys(extra).filter(k=>k!=="action").length?text+"\nDetails supplied in the form: "+JSON.stringify(extra):text },
       });
       reveal(result);
       if (role === "owner" && !result.active_setup)
@@ -415,6 +417,7 @@ export function App() {
             </div>
           </div>
           <div className="header-account">
+            {!!documentPolicy.model_providers?.options?.length && <select className="provider-select" aria-label="Model provider" disabled={busy} value={provider} onChange={e=>setProvider(e.target.value)}>{documentPolicy.model_providers.options.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>}
             <div className="header-identity" title={session.user.email}>
               <strong>{session.user.name || session.user.email}</strong>
               <small>{ROLES[role] || role}{documentPolicy.name ? ` · ${documentPolicy.name}` : ""}</small>

@@ -1,6 +1,8 @@
 """Generic model/tool loop. No database, onboarding handlers, OCR or business imports."""
 
 import json
+import ipaddress
+from urllib.parse import urlparse
 import logging
 import os
 import re
@@ -20,6 +22,7 @@ app = FastAPI(docs_url=None, redoc_url=None)
 class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     capability: str
+    provider: str | None = None
     request: str = Field(min_length=1, max_length=6000)
     context: dict
     history: list[dict] = Field(default_factory=list, max_length=20)
@@ -54,6 +57,40 @@ def provider_failure(exc, cards, stage="model"):
     return {"answer": answer, "cards": cards, "unavailable": True, "error_code": code}
 
 
+def model_connection(provider, settings):
+    selected = provider or os.getenv("LLM_PROVIDER", "").strip()
+    if selected and selected not in settings.get("providers", {}):
+        raise ValueError("Unknown model provider.")
+    if selected == "ollama":
+        url = os.getenv("OLLAMA_BASE_URL", "").rstrip("/")
+        model = os.getenv("OLLAMA_MODEL") or settings["providers"]["ollama"]["default_model"]
+        if model not in settings["providers"]["ollama"]["allowed_models"]:
+            raise ValueError("Local model is not enabled in the configured Qwen model list.")
+        key = os.getenv("OLLAMA_API_KEY") or "ollama"
+        effort = os.getenv("OLLAMA_REASONING_EFFORT") or settings["providers"]["ollama"].get("reasoning_effort")
+        if not url:
+            raise ValueError("Configure OLLAMA_BASE_URL on the server.")
+    else:
+        url = (os.getenv("LLM_BASE_URL") or os.getenv("GROQ_BASE_URL") or "https://api.groq.com/openai/v1").rstrip("/")
+        model = os.getenv("LLM_MODEL") or os.getenv("GROQ_MODEL")
+        key = os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY")
+        effort = os.getenv("LLM_REASONING_EFFORT") or os.getenv("GROQ_REASONING_EFFORT") or settings.get("model_parameters", {}).get(model, {}).get("reasoning_effort")
+    parsed = urlparse(url)
+    if not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("Invalid configured provider URL.")
+    local_http = False
+    if selected == "ollama" and os.getenv("OLLAMA_ALLOW_PRIVATE_HTTP") == "1":
+        try:
+            ip = ipaddress.ip_address(parsed.hostname)
+            local_http = any(ip in ipaddress.ip_network(net) for net in (["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "100.64.0.0/10"] if ip.version == 4 else ["::1/128", "fc00::/7"]))
+        except ValueError:
+            local_http = parsed.hostname == "localhost"
+    loopback = parsed.hostname in ("localhost", "127.0.0.1") and (settings["allow_local_http"] or os.getenv("LLM_ALLOW_LOCAL_HTTP") == "1")
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and (local_http or loopback)):
+        raise ValueError("Use HTTPS or explicitly allow private Ollama HTTP.")
+    return selected, model, key, url, effort
+
+
 def run(turn, transport=None):
     settings = json.loads((ROOT / "config/runtime.json").read_text())
     messages = [
@@ -71,6 +108,7 @@ def run(turn, transport=None):
             "content": json.dumps({"request": turn.request, "context": turn.context}),
         },
     ]
+    selected, model, key, url, effort = model_connection(turn.provider, settings)
     cards, usage, deadline = [], 0, time.monotonic() + settings["timeout_seconds"]
     base = os.getenv("PLATFORM_INTERNAL_URL", "http://127.0.0.1:3000").rstrip("/")
     headers = {
@@ -96,8 +134,6 @@ def run(turn, transport=None):
         for step in range(settings["max_steps"]):
             if time.monotonic() >= deadline:
                 break
-            model = os.getenv("LLM_MODEL") or os.getenv("GROQ_MODEL")
-            key = os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY")
             if not model or not key:
                 return {
                     "answer": "Configure the model provider to use chat. Workspace tools remain available.",
@@ -121,29 +157,17 @@ def run(turn, transport=None):
                 "temperature": 0.1,
                 "max_completion_tokens": min(settings["output_tokens"], available),
             }
-            parameters = settings.get("model_parameters", {}).get(model, {})
-            effort = os.getenv("LLM_REASONING_EFFORT") or os.getenv("GROQ_REASONING_EFFORT") or parameters.get("reasoning_effort")
+            if selected == "ollama":
+                payload["max_tokens"] = payload.pop("max_completion_tokens")
+                payload.pop("parallel_tool_calls", None)
             if effort:
                 payload["reasoning_effort"] = effort
-            url = (
-                os.getenv("LLM_BASE_URL")
-                or os.getenv("GROQ_BASE_URL")
-                or "https://api.groq.com/openai/v1"
-            ).rstrip("/")
-            if not url.startswith("https://") and not (
-                (
-                    settings["allow_local_http"]
-                    or os.getenv("LLM_ALLOW_LOCAL_HTTP") == "1"
-                )
-                and url.startswith(("http://localhost:", "http://127.0.0.1:"))
-            ):
-                raise ValueError("Use HTTPS for remote model providers.")
             try:
                 response = client.post(
                     url + "/chat/completions",
                     headers={"Authorization": "Bearer " + key},
                     json=payload,
-                    timeout=max(0.1, min(30, deadline - time.monotonic())),
+                    timeout=max(0.1, min(settings.get("providers", {}).get(selected, {}).get("request_timeout_seconds", 30), deadline - time.monotonic())),
                 )
                 response.raise_for_status()
             except httpx.HTTPError as exc:
@@ -152,7 +176,7 @@ def run(turn, transport=None):
             message = result["choices"][0]["message"]
             usage += int(
                 result.get("usage", {}).get(
-                    "total_tokens", estimated + payload["max_completion_tokens"]
+                    "total_tokens", estimated + payload.get("max_completion_tokens", payload.get("max_tokens", 0))
                 )
             )
             calls = message.get("tool_calls") or []

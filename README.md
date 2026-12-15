@@ -76,3 +76,7 @@ Local checks pass; the user's live Render deployment, MongoDB, PostgreSQL and mo
 The agent uses `list_accounts` for role rosters, with optional `group` or `roles` filters. `config/blueprint.json` defines `account_groups.hr_approvers` as HR admins and dedicated checker roles; membership is configuration, not a Python intent handler. Queries use the existing users table and intersect company and native read permissions. Empty employee/workflow collections do not establish whether approver accounts exist.
 
 When a requested list is empty, the agent is instructed to reply only “The list is empty.” Empty structured tables are omitted, including older saved result cards. Identical cards are deduplicated within a turn. Assistant prose does not render SVG; stray SVG blocks and standalone SVG labels are removed. This does not modify source history.
+
+## Groq / local Ollama selection
+
+The chat header provides a model provider selector when profiles are configured. Local inference uses another PC's Ollama endpoint, with Qwen3.5 4B as the default below the 7B ceiling. See `docs/OLLAMA.md` for Windows/Linux commands, environment settings and Render connectivity. Groq credentials are retained and never forwarded to Ollama.

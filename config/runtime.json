@@ -11,5 +11,21 @@
     "qwen/qwen3.8-27b": {
       "reasoning_effort": "none"
     }
+  },
+  "providers": {
+    "groq": {
+      "label": "Groq"
+    },
+    "ollama": {
+      "label": "Local Ollama",
+      "default_model": "qwen3.5:4b",
+      "allowed_models": [
+        "qwen3.5:4b",
+        "qwen3:4b",
+        "qwen2.5:7b"
+      ],
+      "request_timeout_seconds": 60,
+      "reasoning_effort": "none"
+    }
   }
 }

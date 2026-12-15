@@ -40,3 +40,28 @@ def test_model_auth_failure_is_specific():
         if req.url.path == "/internal/schema":return httpx.Response(200,json={"tools":[]})
         return httpx.Response(401,json={"error":{"message":"Do not echo response bodies"}})
     assert invoke(respond)["error_code"] == "model_auth"
+
+def test_ollama_uses_own_remote_profile_not_groq_credentials():
+    seen=[]
+    def respond(req):
+        if req.url.path == '/internal/schema':return httpx.Response(200,json={'tools':[]})
+        seen.append(req)
+        payload=json.loads(req.content)
+        assert payload['model']=='qwen3.5:4b'
+        assert 'max_tokens' in payload and 'max_completion_tokens' not in payload
+        assert 'parallel_tool_calls' not in payload
+        assert payload['reasoning_effort']=='none'
+        assert req.headers['Authorization']=='Bearer ollama'
+        return httpx.Response(200,json={'choices':[{'message':{'content':'Local answer.'}}]})
+    with patch.dict(os.environ,{'SERVICE_SECRET':'s'*40,'GROQ_API_KEY':'do-not-send-to-ollama','LLM_API_KEY':'also-private','OLLAMA_BASE_URL':'http://192.168.1.50:11434/v1','OLLAMA_ALLOW_PRIVATE_HTTP':'1','OLLAMA_MODEL':'qwen3.5:4b','OLLAMA_API_KEY':'','OLLAMA_REASONING_EFFORT':''}):
+        result=run(Turn(capability='opaque',request='Hello',context={},provider='ollama'),httpx.MockTransport(respond))
+    assert result['answer']=='Local answer.' and seen[0].url.host=='192.168.1.50'
+
+def test_remote_plain_http_requires_explicit_private_opt_in():
+    from pipeline import model_connection,ROOT
+    settings=json.loads((ROOT/'config/runtime.json').read_text())
+    for url,allowed in [('http://192.168.1.50:11434/v1','0'),('http://8.8.8.8:11434/v1','1'),('http://169.254.169.254/v1','1')]:
+        with patch.dict(os.environ,{'OLLAMA_BASE_URL':url,'OLLAMA_ALLOW_PRIVATE_HTTP':allowed}):
+            try:model_connection('ollama',settings)
+            except ValueError:pass
+            else:raise AssertionError('Unapproved HTTP endpoint accepted')
