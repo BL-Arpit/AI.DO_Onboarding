@@ -1,6 +1,6 @@
 # AI.DO — existing database, Python agent pipeline, React UI
 
-The earlier React interface, fonts and palette are retained. The global left sidebar is removed; the other screens remain reachable through top controls. Sign out stays at the bottom. Conversation replies use plain, natural text.
+The production React interface is restored from the actual **RBAC-vision** branch at commit `7bcc883`: its dark chat shell, Onboarding selector, + action menu and composer. The account rail is removed and Sign out sits below the composer. There is **one ongoing chat**, as clarified, with no history picker or multi-chat navigation. Python remains the model-driven agent pipeline; the existing databases are retained.
 
 ## Deploy on the existing Render service
 
@@ -11,23 +11,19 @@ The earlier React interface, fonts and palette are retained. The global left sid
 
 Python runs only the model/tool loop in `agent/pipeline.py`. JavaScript supplies authenticated tools, transactions, database compatibility, document/mail connectors and history reading. React supplies the interface. Python does not import the old application database repository or need psycopg/libpq.
 
-## Restored screens and conversation history
+## Interface and ongoing history
 
-Top controls open company setup/settings, employee records, available tasks, onboarding review, offers and password changes according to the signed-in user's permitted capabilities. Owners with approver-invitation permission also have an Invite approver shortcut. File attachment and reviewed action cards remain in the conversation.
+`frontend/src/main.jsx` is the production entry copied from RBAC-vision. Request/result adapters connect that UI to the current generic runtime. The earlier AgentWorkspace modules are not mounted. Source details and hashes are in `docs/UI_SOURCE.md`.
 
-Chat history appears in a selector above the conversation. The latest saved chat loads on sign-in instead of creating an empty chat on every page load. New chat is explicit. Load older messages pages backwards through the full available conversation, including archive windows. Switching conversations clears transient draft/result cards so they are not shown in another chat.
+The branch's + menu provides role-specific actions. Tasks are sent to the model with supplied form details; it selects the available tools. Review cards confirm through the existing CSRF-protected proposal API. They do not rely on model-generated “Confirm” text to commit writes. Identity is read from the authenticated account. Assistant text is displayed without Markdown decoration.
 
-The history adapter reads three existing sources:
+The ongoing conversation has a stable user/company identifier across reloads. Its timeline reads original private MongoDB messages and `_pages` archives, plus earlier runtime SQL messages belonging to the same authenticated account/company. Native SQL history is a fallback when no original Mongo conversation exists. Older messages remain paginated through Load earlier messages. Continuing the conversation writes only new runtime messages; it does not copy, migrate or delete source history. Old confirmation tokens and saved agent state are not restored.
 
-- Current SQL agent conversations in namespaced runtime tables.
-- Original private MongoDB conversations and their `_pages` archive collection, using the existing `MONGODB_URI`, `MONGODB_DATABASE` and `MONGODB_CONVERSATION_COLLECTION` (default: `agent_private_threads_v2`).
-- Older native SQL `chat_conversations` and `chat_messages` tables where the known schema is present.
-
-Original MongoDB and native SQL history is read in place. It is not migrated or deleted. Continuing an earlier chat saves only its new continuation in namespaced SQL runtime state. Old leases, saved agent state and confirmation tokens are never restored. Historical proposals are displayed read-only; request a fresh proposal before changing records. Only the authenticated user's conversations are returned. Connection failures produce a visible warning rather than silently hiding the problem.
+Keep the existing `MONGODB_URI`, `MONGODB_DATABASE` and `MONGODB_CONVERSATION_COLLECTION` (default: `agent_private_threads_v2`). Mongo connectivity failures are reported rather than treated as an empty history. The native business tables and database URL remain unchanged.
 
 ## Approver
 
-The `hr_approver` role, owner invitation recipe and onboarding approval actions are implemented. A submitted application can be approved by a separate authorized approver; the employee cannot approve their own application and the last maker cannot approve their own changes. Invitation and role creation must also satisfy the existing database's policy and role constraints. The update does not change those native constraints or create a live approver account automatically. Use the available invitation form to invite the intended person.
+The `hr_approver` role, owner invitation recipe and onboarding approval actions are implemented. A submitted application can be approved by a separate authorized approver; the employee cannot approve their own application and the last maker cannot approve their own changes. Invitation and role creation must also satisfy the existing database's policy and role constraints. The update does not change those native constraints or create a live approver account automatically. Use Invite approver in the + menu, then provide the requested invitation details.
 
 ## Existing business data and permissions
 
@@ -41,7 +37,7 @@ node --env-file-if-exists=.env scripts/check-existing-db.mjs
 
 Keep the existing private `.env` if used locally. The example file contains placeholders, not replacement credentials. For separate services use Compose; it uses the supplied database URL rather than provisioning a new database.
 
-Guided settings publish through the generic configuration recipe. The earlier raw prose authoring language and native permission-edit publication are not implemented by this interpreter; unsupported edits fail explicitly. Model/tool definitions and recipes remain validated configuration, not arbitrary generated application code.
+Settings changes publish through the generic configuration recipe. The earlier raw prose authoring language and native permission-edit publication are not implemented by this interpreter; unsupported edits fail explicitly. Model/tool definitions and recipes remain validated configuration, not arbitrary generated application code.
 
 ## Verification
 

@@ -1,4 +1,5 @@
 import {fail} from './store.js';
+import {createHash} from 'node:crypto';
 const PAGE=60;
 const scope=actor=>({user_id:actor.id,agent:'onboarding',namespace:'private_agent_v2'});
 const historicalCards=m=>m.data?[{kind:'historical',title:m.data.type==='action_proposal'?'Earlier proposal':'Earlier result',text:m.data.type==='action_proposal'?'This old proposal is read-only. Ask for a fresh proposal before making changes.':'Saved result from the earlier conversation. Ask for a fresh view to see current record details.'}]:[];
@@ -35,7 +36,24 @@ export class ConversationHistory{
  async ensureWritable(actor,key){
   const current=await this.store.one('SELECT * FROM threads WHERE id=? AND tenant=? AND actor=?',key,actor.tenant,actor.id);if(current)return current;if(!this.historical(key))fail(404,'Conversation unavailable.');const old=await this.original(actor,key);await this.store.run('INSERT INTO threads(id,tenant,actor,title) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING',key,actor.tenant,actor.id,old.title||'Earlier conversation');return this.store.one('SELECT * FROM threads WHERE id=? AND tenant=? AND actor=?',key,actor.tenant,actor.id);
  }
+ ongoingId(actor){return 'ongoing:'+createHash('sha256').update(actor.tenant+'\0'+actor.id).digest('hex').slice(0,32);}
+ async ongoing(actor){const id=this.ongoingId(actor);await this.store.run('INSERT INTO threads(id,tenant,actor,title) VALUES(?,?,?,?) ON CONFLICT(id) DO NOTHING',id,actor.tenant,actor.id,'Onboarding conversation');return {id,title:'Onboarding conversation'};}
+ async ongoingPage(actor,key,cursor){
+  let parsed=null;if(cursor){try{parsed=JSON.parse(Buffer.from(cursor,'base64url').toString())}catch{fail(422,'Invalid history cursor.')}if(!parsed||!['current','original'].includes(parsed.part)||!Number.isSafeInteger(parsed.before)||parsed.before<0||(parsed.id!==undefined&&typeof parsed.id!=='string'))fail(422,'Invalid history cursor.');}
+  const encode=(part,before,id)=>Buffer.from(JSON.stringify({part,before,...(id?{id}:{})})).toString('base64url');
+  let messages=[];
+  if(parsed?.part!=='original'){
+   const before=parsed?.before??Number.MAX_SAFE_INTEGER;
+   const rows=await this.store.all('SELECT m.* FROM messages m JOIN threads t ON t.id=m.thread AND t.tenant=m.tenant AND t.actor=m.actor WHERE m.tenant=? AND m.actor=? AND (m.created<? OR (m.created=? AND m.id<?)) ORDER BY m.created DESC,m.id DESC LIMIT 61',actor.tenant,actor.id,before,before,parsed?.id||'');
+   messages=rows.slice(0,PAGE).reverse().map(m=>({...m,cards:typeof m.cards==='string'?JSON.parse(m.cards):m.cards}));
+   if(rows.length>PAGE)return {id:key,title:'Onboarding conversation',messages,has_more:true,next_cursor:encode('current',Number(messages[0].created),messages[0].id)};
+  }
+  const listing=await this.list(actor);const original=listing.conversations.find(c=>c.id.startsWith('mongo:'))||(!listing.warnings.length&&listing.conversations.find(c=>c.id.startsWith('sql:')));
+  if(original){try{const old=await this.original(actor,original.id,parsed?.part==='original'?parsed.before:null);return {id:key,title:'Onboarding conversation',messages:[...old.messages,...messages],has_more:old.has_more,next_cursor:old.has_more?encode('original',old.next_before):null,warnings:listing.warnings};}catch(e){if(!messages.length)throw e;listing.warnings.push('Earlier source messages are temporarily unavailable. Newer messages are still shown.');}}
+  return {id:key,title:'Onboarding conversation',messages,has_more:!!listing.warnings.length,next_cursor:listing.warnings.length?encode('original',Number.MAX_SAFE_INTEGER):null,warnings:listing.warnings};
+ }
  async page(actor,key,cursor=null){
+  if(key===this.ongoingId(actor))return this.ongoingPage(actor,key,cursor);
   const local=await this.store.one('SELECT * FROM threads WHERE id=? AND tenant=? AND actor=?',key,actor.tenant,actor.id);
   if(!local&&!this.historical(key))fail(404,'Conversation unavailable.');
   let parsed=null;if(cursor){try{parsed=JSON.parse(Buffer.from(cursor,'base64url').toString());}catch{fail(422,'Invalid history cursor.');}if(!parsed||!['current','original'].includes(parsed.part)||!Number.isSafeInteger(parsed.before)||parsed.before<0||(parsed.id!==undefined&&typeof parsed.id!=='string'))fail(422,'Invalid history cursor.');}

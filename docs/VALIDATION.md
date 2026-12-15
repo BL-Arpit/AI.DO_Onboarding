@@ -1,19 +1,17 @@
-# Validation — restored UI and history, 15 December 2026
+# Validation — RBAC-vision UI restoration
+
+Source UI: RBAC-vision, commit 7bcc883878559c8c042ba5e3ad8bbd4bffa973b2. The actual branch was cloned and inspected; the reference checkout remains unchanged.
 
 | Check | Result |
 | --- | --- |
-| JavaScript suite with real local PostgreSQL and Python bridge enabled | 40 passed, zero skipped |
-| React component suite | 21 passed |
+| JavaScript suite with real local PostgreSQL and Python bridge enabled | 41 passed, zero skipped |
+| Frontend suite | 24 passed, including 3 tests of the active restored entry |
 | React production build | Passed |
-| Python pipeline/provider tests | 7 passed in preceding run; Python unchanged in this update |
-| Native policy-layout compatibility | Retained, regression suite passes |
+| Reference stylesheet | Retained exactly as the base of the production stylesheet |
+| Python pipeline | Unchanged in this UI update |
 
-The restored top controls expose the original screens without a global left sidebar. Sign out remains at the bottom. React tests cover resuming the latest saved chat without a startup create request, switching conversations, prepending older messages, retained results, attachment staging, bottom logout and owner access to the approver invitation form.
+Active-entry tests verify the RBAC-vision chat shell, original Onboarding and + controls, bottom Sign out, absence of the account rail and replaced toolbar, natural assistant text, model-dispatched menu actions and protected proposal confirmation without an extra model call. Existing compatibility tests remain in the suite.
 
-History tests cover the original Mongo conversation shape and archived offset pages using a read-only fixture, native pre-Mongo SQL tables, modern SQL history, duplicate timestamps at pagination boundaries, tenant/user isolation, read-only old proposals, continuation without copying source history, and visible Mongo outage warnings. A real local PostgreSQL server verifies SQL history listing and timestamp pagination. The live MongoDB account was not contacted; the Mongo driver was installed and its adapter exercised against a deterministic collection fixture.
+The history suite verifies one stable ongoing conversation, original Mongo live/archive history plus earlier runtime SQL messages, no copying of source history, authenticated-user isolation, PostgreSQL pagination including duplicate timestamps, preserved historical proposal safety, and encoded historical IDs through the actual HTTP API. Mongo behavior uses a deterministic collection fixture; the user's live Mongo account was not contacted. Existing approver-invitation and separate-review tests still pass.
 
-The approver regression invites an hr_approver through the owner recipe, submits a complete application, rejects a maker's self-approval, and permits a separate approver to onboard it. Existing native role constraints and policy rules can restrict availability; no live account is created by these tests.
-
-Original business tables and historical Mongo records are not altered by history reading. Only a new continuation header and new messages are written when the user continues an earlier conversation. Old pending actions, leases and confirmation tokens are not reactivated. Sensitive connection details and the uploaded environment file are excluded from the package.
-
-Docker images were not built here. React tests use jsdom rather than visual browser acceptance. Live Render, MongoDB, PostgreSQL, Groq, SMTP/OAuth and Qdrant connections were not accessed. Guided settings work through the existing interpreter; older raw prose authoring and permission-edit publication remain unsupported and reject edits explicitly.
+A visual browser check was attempted, but the environment's Chromium launcher has no browser binary. No rendered screenshots or visual browser acceptance are claimed. Docker images were not built here. Live Render, PostgreSQL, MongoDB, Groq and mail accounts were not accessed or changed. Production credentials are not included in the package.

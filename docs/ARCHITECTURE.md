@@ -28,6 +28,6 @@ Infrastructure remains explicit code. Adding a new external system requires a co
 
 The root Dockerfile packages both services. `scripts/start.mjs` runs the Python tool loop on loopback and the JavaScript platform on the host-provided port, sharing a private service capability secret. The platform serves the built React app. No Python database driver is required.
 
-## History and navigation
+## Production UI and history
 
-The left global sidebar is removed; the earlier screens remain accessible through top controls, and Sign out stays at the bottom. React lists authorized conversations and resumes saved history. `platform/src/conversation-history.js` reads original Mongo/private archive windows and native SQL chat tables without migrating them. New continuation messages live in namespaced SQL state. Old saved agent state and confirmation tokens are not replayed. Current and historical messages use stable cursors, with timestamp/ID tie-breaking for modern SQL messages.
+The actual RBAC-vision React entry and base dark stylesheet are restored. The + menu sends requests to the model, and runtime review cards commit only through the protected proposal API. The account rail is replaced by bottom Sign out. One stable private ongoing conversation reads original history in place and includes earlier runtime messages. There is no history picker or newly invented navigation layout.

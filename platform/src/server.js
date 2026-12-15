@@ -397,6 +397,7 @@ export async function createServer({
         return send({ sign_in_required: true });
       }
       if (a.must_change) fail(403, "Change your temporary password first.");
+      if(p==="/api/conversation-home"&&req.method==="GET")return send(await history.ongoing(a));
       if(originalPath.startsWith('/api/agent/documents/')&&originalPath.endsWith('/preview')){const key=originalPath.split('/')[4];const record=await engine.read(a,'evidence',key);p='/api/files/'+record.blob_id;}
       const viewDownload=/^\/api\/agent\/views\/([^/]+)\/download\/(csv|xlsx)$/.exec(originalPath);
       if(viewDownload){const view=(await engine.config(a)).config.views.find(v=>v.id===viewDownload[1]);if(!view)fail(404,'View unavailable.');p='/api/export/'+view.entity+'/table.'+viewDownload[2];}
