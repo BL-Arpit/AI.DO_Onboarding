@@ -48,6 +48,7 @@ export function fieldsSchema(config, required = true) {
     properties[f.key] = {
       type: f.type || "string",
       ...(f.format ? { format: f.format } : {}),
+      ...(Array.isArray(f.enum) ? {enum:f.enum} : {}),
       ...(f.required ? { minLength: 1 } : {}),
     };
   }

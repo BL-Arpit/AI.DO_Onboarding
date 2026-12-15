@@ -40,3 +40,13 @@ Compatibility fixtures derive from the supplied original application schemas. Th
 The adapter accepts both compiled `spec` rules and older `scope` / `effect` / `conditions_json` rules. Legacy `employee` resource names map to `employees`; `all` means access within the current tenant. Explicit deny rules override grants. Original policy rows and table definitions are untouched. Nonempty legacy conditions have no documented expression language in the archived schema and remain blocked; they are never discarded to grant access. Startup reports the detected layout and untranslated rule count. Run the schema preflight to report columns and counts without printing condition values.
 
 For the reported Render error, replace the application files from this updated package, push to the deployed branch and redeploy with the existing root Dockerfile. Keep DATABASE_URL and DATABASE_LAYOUT=existing. The missing `.env` notice is expected when Render supplies environment variables; it did not cause the reported policy preflight failure.
+
+## Original UI restored; Groq/Qwen connection handling
+
+The React frontend now uses the original AgentWorkspace, AuthScreen, ConfigStudio and CatalogWorkspace components, fonts and unchanged CSS from the earlier app. An API compatibility layer connects those screens to the existing generic JavaScript runtime. Python remains only the model/tool pipeline. This update includes the earlier same-database and policy-layout fixes.
+
+Keep your existing Groq environment variables. The supplied model ID `qwen/qwen3.8-27b` remains unchanged. `config/runtime.json` supplies `reasoning_effort: none` for this model; `LLM_REASONING_EFFORT` or `GROQ_REASONING_EFFORT` can override it. The authenticated user profile is passed in agent context and available through `get_current_user`. Authentication, rate limits, timeout, request rejection and empty/output-limited model responses now have separate diagnostics. The supplied environment file and credentials are not included in this package.
+
+The connection failure shown in chat did not include its underlying exception. It is not proof that the configured model or key is invalid. The provider connection was not tested against the user's live Groq account. If it still fails after deployment, the chat error category and sanitized Render log code/status will identify the next issue.
+
+Guided company settings publish through the generic configuration recipe. Native database policies remain authoritative. The older raw prose authoring language and permission-edit publication are not implemented by the generic runtime: unsupported edits are rejected explicitly rather than silently applied. Current native policies and fields are preserved.

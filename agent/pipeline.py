@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 
@@ -22,6 +23,35 @@ class Turn(BaseModel):
     request: str = Field(min_length=1, max_length=6000)
     context: dict
     history: list[dict] = Field(default_factory=list, max_length=20)
+
+
+def provider_failure(exc, cards, stage="model"):
+    status = exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
+    detail = {}
+    if isinstance(exc, httpx.HTTPStatusError):
+        try:
+            error = exc.response.json().get("error", {})
+            detail = {k: v for k in ("code", "type", "param") if isinstance((v := error.get(k)), str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", v)}
+        except (ValueError, AttributeError):
+            pass
+    if isinstance(exc, httpx.TimeoutException):
+        code, answer = "model_timeout", "The model request timed out. Your pending changes remain available for review."
+    elif status in (401, 403):
+        code, answer = "model_auth", "The model provider rejected authentication or model access. Check the configured API key and account permissions on Render."
+    elif status == 429:
+        code, answer = "model_rate_limit", "The model provider rate limit or quota was reached. Check the provider usage before retrying."
+    elif status in (400, 404, 422):
+        code, answer = "model_request_rejected", "The model provider rejected the model, endpoint or request settings. Check the model diagnostic in the server log."
+    elif status and status >= 500:
+        code, answer = "model_provider_unavailable", "The model provider is temporarily unavailable. Your pending changes remain available for review."
+    else:
+        code, answer = "model_connection", "The model provider could not be reached. Check the server network and provider endpoint."
+    if stage == "platform":
+        code, answer = "agent_tools_unavailable", "The agent could not reach its authenticated workspace tools. Check the platform and agent service connection."
+    logging.getLogger("aido.agent").warning("Agent request failed: stage=%s status=%s type=%s code=%s", stage, status, type(exc).__name__, code)
+    if detail:
+        logging.getLogger("aido.agent").warning("Provider diagnostic: %s", json.dumps(detail))
+    return {"answer": answer, "cards": cards, "unavailable": True, "error_code": code}
 
 
 def run(turn, transport=None):
@@ -91,6 +121,10 @@ def run(turn, transport=None):
                 "temperature": 0.1,
                 "max_completion_tokens": min(settings["output_tokens"], available),
             }
+            parameters = settings.get("model_parameters", {}).get(model, {})
+            effort = os.getenv("LLM_REASONING_EFFORT") or os.getenv("GROQ_REASONING_EFFORT") or parameters.get("reasoning_effort")
+            if effort:
+                payload["reasoning_effort"] = effort
             url = (
                 os.getenv("LLM_BASE_URL")
                 or os.getenv("GROQ_BASE_URL")
@@ -104,13 +138,16 @@ def run(turn, transport=None):
                 and url.startswith(("http://localhost:", "http://127.0.0.1:"))
             ):
                 raise ValueError("Use HTTPS for remote model providers.")
-            response = client.post(
-                url + "/chat/completions",
-                headers={"Authorization": "Bearer " + key},
-                json=payload,
-                timeout=max(0.1, min(30, deadline - time.monotonic())),
-            )
-            response.raise_for_status()
+            try:
+                response = client.post(
+                    url + "/chat/completions",
+                    headers={"Authorization": "Bearer " + key},
+                    json=payload,
+                    timeout=max(0.1, min(30, deadline - time.monotonic())),
+                )
+                response.raise_for_status()
+            except httpx.HTTPError as exc:
+                return provider_failure(exc, cards)
             result = response.json()
             message = result["choices"][0]["message"]
             usage += int(
@@ -124,59 +161,47 @@ def run(turn, transport=None):
                     not isinstance(message.get("content"), str)
                     or not message["content"].strip()
                 ):
-                    raise ValueError("Empty model response.")
+                    limited = result["choices"][0].get("finish_reason") == "length"
+                    return {"answer": "The model used its response budget before producing an answer. Check reasoning effort and output token settings." if limited else "The model returned an empty answer. Check the model configuration and retry.", "cards": cards, "unavailable": True, "error_code": "model_output_limit" if limited else "model_empty_response"}
                 return {
                     "answer": message["content"][:6000],
                     "cards": cards,
                     "usage": usage,
                 }
-            if len(calls) != 1 or not isinstance(calls[0].get("id"), str):
-                raise ValueError("One identified tool call is required.")
-            call = calls[0]
-            try:
-                name = call["function"]["name"]
-                arguments = json.loads(call["function"]["arguments"])
-                if name not in schemas:
-                    raise ValueError("Unknown tool")
-                Draft202012Validator(schemas[name]).validate(arguments)
-                tool = internal.post(
-                    base + "/internal/tools",
-                    headers=headers,
-                    json={"name": name, "arguments": arguments},
-                    timeout=max(0.1, deadline - time.monotonic()),
-                )
-                output = (
-                    tool.json()
-                    if tool.is_success
-                    else {"error": tool.json().get("error", "Tool rejected.")}
-                )
-            except (ValueError, KeyError, SchemaError) as exc:
-                output = {"error": str(exc)[:200]}
-            if isinstance(output, dict) and output.get("ui"):
-                cards.append(output["ui"])
-            if isinstance(output, dict) and output.get("proposal"):
-                return {
-                    "answer": "Review the proposed change below.",
-                    "cards": cards,
-                    "usage": usage,
-                }
-            serialized = json.dumps(output)
-            messages.extend(
-                [
-                    {
-                        "role": "assistant",
-                        "content": message.get("content"),
-                        "tool_calls": calls,
-                    },
-                    {
-                        "role": "tool",
-                        "tool_call_id": call["id"],
-                        "content": serialized
-                        if len(serialized) <= settings["tool_chars"]
-                        else '{"error":"Narrow the query or open a view."}',
-                    },
-                ]
-            )
+            if len(calls) > settings["max_steps"] or any(not isinstance(call.get("id"), str) for call in calls):
+                raise ValueError("Invalid tool call sequence.")
+            messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
+            for call in calls:
+                try:
+                    name = call["function"]["name"]
+                    arguments = json.loads(call["function"]["arguments"])
+                    if name not in schemas:
+                        raise ValueError("Unknown tool")
+                    Draft202012Validator(schemas[name]).validate(arguments)
+                    tool = internal.post(
+                        base + "/internal/tools",
+                        headers=headers,
+                        json={"name": name, "arguments": arguments},
+                        timeout=max(0.1, deadline - time.monotonic()),
+                    )
+                    output = (
+                        tool.json()
+                        if tool.is_success
+                        else {"error": tool.json().get("error", "Tool rejected.")}
+                    )
+                except (ValueError, KeyError, SchemaError) as exc:
+                    output = {"error": str(exc)[:200]}
+                if isinstance(output, dict) and output.get("ui"):
+                    cards.append(output["ui"])
+                if isinstance(output, dict) and output.get("proposal"):
+                    return {
+                        "answer": "Review the proposed change below.",
+                        "cards": cards,
+                        "usage": usage,
+                    }
+                serialized = json.dumps(output)
+                messages.append({"role": "tool", "tool_call_id": call["id"], "content": serialized if len(serialized) <= settings["tool_chars"] else '{"error":"Narrow the query or open a view."}'})
+
     return {
         "answer": "The agent reached its limit. Narrow the request and try again.",
         "cards": cards,
@@ -193,8 +218,10 @@ def execute(turn: Turn, authorization: str = Header(default="")):
         raise HTTPException(403, "Internal service only.")
     try:
         return run(turn)
+    except httpx.HTTPError as exc:
+        stage = "platform" if exc.request and exc.request.url.path.startswith("/internal/") else "model"
+        return provider_failure(exc, [], stage)
     except (
-        httpx.HTTPError,
         ValueError,
         KeyError,
         TypeError,
@@ -203,7 +230,8 @@ def execute(turn: Turn, authorization: str = Header(default="")):
     ) as exc:
         logging.getLogger("aido.agent").warning("Agent failure: %s", type(exc).__name__)
         return {
-            "answer": "The model connection was interrupted. Check pending changes before retrying.",
+            "answer": "The agent received an invalid response or configuration. Check the agent error type in the server log before retrying.",
+            "error_code": "agent_response_invalid",
             "cards": [],
             "unavailable": True,
         }

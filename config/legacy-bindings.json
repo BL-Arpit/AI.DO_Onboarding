@@ -166,5 +166,9 @@
   "configuration.restore": [
     "configuration",
     "publish"
+  ],
+  "offer.mark_sent": [
+    "action:offer.send",
+    "execute"
   ]
 }

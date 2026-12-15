@@ -3506,6 +3506,58 @@
           }
         }
       ]
+    },
+    "offer.mark_sent": {
+      "label": "Record manually sent offer",
+      "roles": [
+        "super_admin",
+        "owner",
+        "hr_admin"
+      ],
+      "schema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "legal_review_confirmed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "steps": [
+        {
+          "command": "record.transition",
+          "event": "send"
+        },
+        {
+          "command": "record.patch",
+          "values": {
+            "delivery": "manual"
+          }
+        }
+      ],
+      "checks": [],
+      "target": {
+        "entity": "offers",
+        "id": {
+          "$": "input.id"
+        },
+        "version": {
+          "$": "input.version"
+        }
+      }
     }
   },
   "invites": {

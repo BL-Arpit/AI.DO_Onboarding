@@ -18,7 +18,7 @@ Recipes use a small installed vocabulary: record create/patch/transition/archive
 
 Planning builds an in-memory projection. Rendering and password preparation happen before the atomic database commit. Confirmation re-evaluates guards and permissions, checks current versions and workspace revision, and commits records, files, account changes, queue entries and proposal consumption together. A changed revision requires a new proposal. Mail is sent only by the committed queue, never inside the model loop or preview.
 
-React has generic forms and result cards, with no per-domain legacy Python page flow. Its primary interaction is conversation; schemas provide a manual fallback when a model is unavailable. Uploads and drag/drop create staged inputs rather than silently changing employee records.
+React retains the original application components and styles. A JavaScript API compatibility layer translates their requests and result cards to the generic tool runtime. Its primary interaction is conversation; schemas provide a manual fallback when a model is unavailable. Uploads and drag/drop create staged inputs rather than silently changing employee records.
 
 Infrastructure remains explicit code. Adding a new external system requires a connector. A schema can compose installed primitives; it cannot make an LLM safely invent and execute arbitrary application code. The package deliberately contains no copied `app/engine`, `app/services` or legacy Python application tree.
 

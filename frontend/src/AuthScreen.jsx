@@ -136,7 +136,7 @@ export default function AuthScreen({
                 name="new_password"
                 label="New password"
                 autoComplete="new-password"
-                minLength={8}
+                minLength={12}
               />
             </>
           ) : (

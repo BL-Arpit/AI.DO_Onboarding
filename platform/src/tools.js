@@ -10,6 +10,7 @@ const obj = (properties = {}, required = []) => ({
 });
 const str = { type: "string", maxLength: 2000 };
 const definitions = {
+  get_current_user: {description:'Read the authenticated person: name, email, role and company. Use this for questions about who is signed in. Never accepts another user ID.',schema:obj()},
   discover: {
     description:
       "Read available operations, their schemas, current company fields, evidence requirements and workflows.",
@@ -100,6 +101,7 @@ export const functions = () =>
   }));
 export async function tool(engine, actor, name, args) {
   const { config } = await engine.config(actor);
+  if(name==='get_current_user')return {name:actor.name,email:actor.email,role:actor.role,company:config.company.name};
   if (name === "discover") {
     const data = await engine.catalog(actor);
     if (args.operation) {

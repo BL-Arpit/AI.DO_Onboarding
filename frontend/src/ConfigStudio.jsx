@@ -81,7 +81,7 @@ export default function ConfigStudio({ session }) {
   useEffect(() => {
     if (!original) return;
     const turn = ++epoch.current, controller = new AbortController();
-    const timeout = setTimeout(() => studioCall("/api/config-studio/preview", session, "POST", { company_md: companyMD, rules_md: rulesMD, expected_version: original.version, resolutions }, controller.signal).then(value => {
+    const timeout = setTimeout(() => studioCall("/api/config-studio/preview", session, "POST", { company_md: companyMD, rules_md: rulesMD, expected_version: original.version, resolutions, company, rules }, controller.signal).then(value => {
       if (turn !== epoch.current) return;
       setPreview(value); setCompany(value.compiled.company); setRules(value.compiled.rules); setError("");
     }).catch(e => { if (e.name !== "AbortError" && turn === epoch.current) setError(e.message); }), 350);
@@ -101,15 +101,17 @@ export default function ConfigStudio({ session }) {
   function reorderProps(key, index) { return { draggable: true, onDragStart: () => { drag.current = {key, index}; }, onDragOver: e => e.preventDefault(), onDrop: () => rowMove(key, index) }; }
   async function publish() {
     setBusy(true); setError("");
-    try { setProposal(await studioCall("/api/config-studio/propose", session, "POST", { company_md: companyMD, rules_md: rulesMD, expected_version: original.version, resolutions })); }
+    try { setProposal(await studioCall("/api/config-studio/propose", session, "POST", { company_md: companyMD, rules_md: rulesMD, expected_version: original.version, resolutions, company, rules })); }
     catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }
   async function ask() {
     setBusy(true);
     try {
-      const result = await studioCall("/api/config-studio/assistant", session, "POST", { text: request, company_md: companyMD, rules_md: rulesMD });
-      setAssistant(result.text); if (result.data?.type === "action_proposal") setProposal(result.data);
+      const conversation = await studioCall("/api/conversations", session, "POST");
+      const result = await studioCall(`/api/conversations/${conversation.id}/turn`, session, "POST", {text:request+"\nCurrent unsaved company settings: "+JSON.stringify(company)});
+      const reply=result.messages.filter(m=>m.role==='assistant').at(-1);setAssistant(reply?.text||'No answer was returned.');
+      const cards=Array.isArray(reply?.data)?reply.data:[reply?.data];const pending=cards.find(card=>card?.type==='action_proposal');if(pending)setProposal(pending);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
   }

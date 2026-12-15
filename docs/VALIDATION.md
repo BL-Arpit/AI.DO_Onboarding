@@ -1,25 +1,13 @@
-# Validation — 15 December 2026
+# Validation — original UI restoration, 15 December 2026
 
-| Check | Result |
-| --- | --- |
-| Platform suite, SQLite | 25 passed; optional Python bridge and PostgreSQL checks run separately |
-| Real Python bridge + complete generic platform suite with PostgreSQL enabled | 20 passed, zero skipped |
-| Existing database compatibility suite, SQLite | 10 passed |
-| Existing PostgreSQL compatibility fixture | 9 PostgreSQL checks plus 1 incompatible SQLite schema check passed |
-| Python agent suite | 3 passed |
-| Python Ruff | Passed |
-| React tests | 5 passed |
-| React production build | Passed |
-| Root combined launcher | Both Python and JavaScript health endpoints passed; shutdown checked |
-| Read-only schema preflight | Passed against the existing SQLite fixture |
-| Python pipeline boundary | Pipeline file byte-identical to the preceding thin-pipeline runtime |
+- Original frontend CSS files are byte-for-byte identical to the earlier app. Original React components and fonts are restored; transport and response mapping connect them to the new runtime.
+- Frontend: 15 component tests passed; production build passed with local font assets.
+- Python: 7 tests passed, including configured Qwen instruct mode, authenticated identity context, API-key rejection, rate limits and output-budget exhaustion. Only synthetic requests/credentials were used.
+- JavaScript: 31 tests passed with the real Python bridge enabled; 1 optional PostgreSQL check skipped in the current run. Existing SQLite/native-policy regression checks pass. Earlier PostgreSQL compatibility checks are retained as historical validation, not a live-database check for this update.
+- Added an HTTP test for original UI login/session, schema, conversation, authenticated identity, reviewed employee creation, settings preview, native tool identity, and manual offer delivery without enqueuing an email.
+- All prior native database adapters and policy schema compatibility are retained. No production database was accessed.
+- Python still contains no database, OCR, onboarding business handlers or arbitrary SQL. Qwen-specific request settings are data in runtime.json, not an application rewrite.
 
-The compatibility fixtures derive from the original application's SQL schemas and startup additions. Tests exercise original password hashes/IDs, unchanged native table definitions, external native updates visible immediately, confirmed employee create/update, stale and denied writes, documents and raw bytes, employee extracted fields, requests, workflows/tasks, offer PDF/DOCX bytes in the original file tables, and rejection of incompatible schemas before support tables are created. The PostgreSQL fixture retains the original restrictive role constraint.
+The supplied private environment file was inspected only for configuration; it is not packaged or sent to a model. Its provider is Groq and the model ID is preserved. Groq documents this model and its instruct-mode setting at https://console.groq.com/docs/model/qwen/qwen3.8-27b . The observed generic interruption could have multiple underlying causes; no live provider error/status was supplied and the user's live account was not tested. The update reports specific sanitized error categories instead of claiming the connection is verified.
 
-30 distinct JavaScript test cases passed across the local runs, including the optional real bridge and PostgreSQL checks. Compatibility checks were also repeated with PostgreSQL. No live user database, production credentials, model account, mail account, Google OAuth account or Qdrant service was accessed. Docker is unavailable here, so the images were not built or run; the launch command was smoke-tested directly. React tests use jsdom, not browser acceptance. Unknown source schemas fail preflight rather than being changed automatically.
-
-For deployment, keep the existing DATABASE_URL, use the root Dockerfile, and set DATABASE_LAYOUT=existing. Native business tables remain authoritative; source sessions, pending actions and job queues are not replayed. Existing company settings are translated on initial connection. Native permission and role constraints are preserved and can restrict which recipes are available.
-
-## Policy compatibility regression update
-
-Added the original Antigravity policy DDL from the archived golden schema to the test fixtures. New tests exercise startup using scope/effect/conditions_json (without spec), native employee updates, singular resource aliases, self isolation, explicit deny precedence in reads/writes/catalog, and blocked unknown predicates. The compatibility suite now contains 10 tests. Source policy rows are not migrated or replaced. This update has not been deployed to or tested against the user's live database.
+Docker is unavailable here; images were not built or run. React tests use jsdom, not visual browser acceptance. Original UI raw prose authoring and policy-edit publication require further runtime support; unsupported edits fail explicitly. Guided settings and supported reviewed tasks use the existing interpreter.
