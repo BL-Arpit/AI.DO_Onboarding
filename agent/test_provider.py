@@ -51,7 +51,7 @@ def test_ollama_uses_own_remote_profile_not_groq_credentials():
         assert 'max_tokens' in payload and 'max_completion_tokens' not in payload
         assert 'parallel_tool_calls' not in payload
         assert payload['reasoning_effort']=='none'
-        assert req.headers['Authorization']=='Bearer ollama'
+        assert 'authorization' not in req.headers
         return httpx.Response(200,json={'choices':[{'message':{'content':'Local answer.'}}]})
     with patch.dict(os.environ,{'SERVICE_SECRET':'s'*40,'GROQ_API_KEY':'do-not-send-to-ollama','LLM_API_KEY':'also-private','OLLAMA_BASE_URL':'http://192.168.1.50:11434/v1','OLLAMA_ALLOW_PRIVATE_HTTP':'1','OLLAMA_MODEL':'qwen3.5:4b','OLLAMA_API_KEY':'','OLLAMA_REASONING_EFFORT':''}):
         result=run(Turn(capability='opaque',request='Hello',context={},provider='ollama'),httpx.MockTransport(respond))
@@ -86,3 +86,16 @@ def test_ollama_timeout_budget_is_configurable_and_bounded():
             try:timeout_seconds(profile,'turn_timeout_seconds',60)
             except ValueError:pass
             else:raise AssertionError('Invalid budget accepted')
+
+def test_qwen_tunnel():
+    def respond(req):
+        if req.url.path == '/internal/schema':
+            return httpx.Response(200,json={'tools':[]})
+        body=json.loads(req.content)
+        assert req.url.path=='/v1/chat/completions'
+        assert 'authorization' not in req.headers
+        assert body['stream'] is False and body['model']=='qwen2.5:7b'
+        assert 'reasoning_effort' not in body
+        return httpx.Response(200,json={'choices':[{'message':{'content':'Hello!'}}]})
+    with patch.dict(os.environ,dict(SERVICE_SECRET='s'*40,OLLAMA_BASE_URL='https://example.org/v1',OLLAMA_MODEL='qwen2.5:7b',OLLAMA_API_KEY='')):
+        assert run(Turn(capability='opaque',request='Say hello',context={},provider='ollama'),httpx.MockTransport(respond))['answer']=='Hello!'

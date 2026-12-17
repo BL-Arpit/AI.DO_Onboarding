@@ -195,6 +195,8 @@ export function App() {
       setPending(text);
       nearBottom.current = true;
       setPrompt("");
+      textarea.current?.focus({preventScroll:true});
+      if (textarea.current) textarea.current.style.height = "auto";
       setRequestForm(false);
       const result = await api("/api/conversations/" + thread.id + "/turn", {
         method: "POST",
@@ -675,7 +677,6 @@ export function App() {
               maxLength={3000}
               placeholder="Message Onboarding…"
               aria-label="Message Onboarding"
-              disabled={busy}
               onChange={(e) => {
                 setPrompt(e.target.value);
                 e.target.style.height = "auto";

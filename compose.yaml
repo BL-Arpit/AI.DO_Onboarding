@@ -6,6 +6,7 @@ services:
     env_file: .env
     environment:
       DATABASE_LAYOUT: existing
+      OLLAMA_TURN_TIMEOUT_SECONDS: "${OLLAMA_TURN_TIMEOUT_SECONDS:-330}"
       AGENT_URL: http://agent:8001
     ports: ["127.0.0.1:3000:3000"]
     volumes: ["platform_data:/project/data"]
@@ -26,6 +27,12 @@ services:
       GROQ_API_KEY: "${GROQ_API_KEY:-}"
       GROQ_MODEL: "${GROQ_MODEL:-}"
       GROQ_BASE_URL: "${GROQ_BASE_URL:-}"
+      LLM_PROVIDER: "${LLM_PROVIDER:-}"
+      OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
+      OLLAMA_API_KEY: "${OLLAMA_API_KEY:-}"
+      OLLAMA_REQUEST_TIMEOUT_SECONDS: "${OLLAMA_REQUEST_TIMEOUT_SECONDS:-300}"
+      OLLAMA_TURN_TIMEOUT_SECONDS: "${OLLAMA_TURN_TIMEOUT_SECONDS:-330}"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
       interval: 5s

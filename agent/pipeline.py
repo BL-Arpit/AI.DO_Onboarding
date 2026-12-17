@@ -71,7 +71,7 @@ def model_connection(provider, settings):
         model = os.getenv("OLLAMA_MODEL") or settings["providers"]["ollama"]["default_model"]
         if model not in settings["providers"]["ollama"]["allowed_models"]:
             raise ValueError("Local model is not enabled in the configured Qwen model list.")
-        key = os.getenv("OLLAMA_API_KEY") or "ollama"
+        key = os.getenv("OLLAMA_API_KEY")
         effort = os.getenv("OLLAMA_REASONING_EFFORT") or settings["providers"]["ollama"].get("reasoning_effort")
         if not url:
             raise ValueError("Configure OLLAMA_BASE_URL on the server.")
@@ -151,7 +151,7 @@ def run(turn, transport=None):
         for step in range(settings["max_steps"]):
             if time.monotonic() >= deadline:
                 break
-            if not model or not key:
+            if not model or (not key and selected != "ollama"):
                 return {
                     "answer": "Configure the model provider to use chat. Workspace tools remain available.",
                     "cards": cards,
@@ -175,14 +175,15 @@ def run(turn, transport=None):
                 "max_completion_tokens": min(settings["output_tokens"], available),
             }
             if selected == "ollama":
+                payload["stream"] = False
                 payload["max_tokens"] = payload.pop("max_completion_tokens")
                 payload.pop("parallel_tool_calls", None)
-            if effort:
+            if effort and model != "qwen2.5:7b":
                 payload["reasoning_effort"] = effort
             try:
                 response = client.post(
                     url + "/chat/completions",
-                    headers={"Authorization": "Bearer " + key},
+                    headers={"Authorization": "Bearer " + key} if key else {},
                     json=payload,
                     timeout=httpx.Timeout(max(0.1, min(request_timeout, deadline - time.monotonic())), connect=min(10, max(0.1, deadline-time.monotonic()))),
                 )

@@ -40,3 +40,16 @@ it('opens the picker and stages a document in the current chat',async()=>{
  fireEvent.click(screen.getByRole('button',{name:'Upload'}));
  await waitFor(()=>expect(fetch).toHaveBeenCalledWith('/api/uploads',expect.objectContaining({body:JSON.stringify({filename:'test.pdf',base64:'JVBERi0=',thread_id:'chat'})})));
 });
+it.each(['Enter','click'])('keeps the next draft focused after %s',async mode=>{
+ mock();render(<App/>);await screen.findByText('Hello Taylor.');
+ const box=screen.getByLabelText('Message Onboarding');
+ box.focus();fireEvent.change(box,{target:{value:'Hello'}});
+ if(mode==='Enter')fireEvent.keyDown(box,{key:'Enter'});
+ else {const button=screen.getByLabelText('Send message');button.focus();fireEvent.click(button);}
+ expect(box.disabled).toBe(false);
+ expect(document.activeElement).toBe(box);
+ fireEvent.change(box,{target:{value:'Next draft'}});
+ await waitFor(()=>expect(screen.getByLabelText('Send message').disabled).toBe(false));
+ expect(document.activeElement).toBe(box);
+ expect(box.value).toBe('Next draft');
+});

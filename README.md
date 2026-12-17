@@ -4,6 +4,7 @@ The production React interface retains the **RBAC-vision** continuous-chat layou
 
 ## Deploy on the existing Render service
 
+For an existing service, merge render.env into Environment after verifying the tunnel address. Clear OLLAMA_API_KEY. Keep database, MongoDB, and Google credentials unchanged. Use /health for health checks. Only use render.yaml for a new service with an existing AI.DO database. Supply the verified tunnel base URL ending in /v1 and add existing MongoDB settings if used.
 1. Commit these application files to the deployed branch. Keep the existing database and environment variables, especially `DATABASE_URL`, `MONGODB_URI` and `MONGODB_DATABASE`.
 2. Use the root **Dockerfile**, with `DATABASE_LAYOUT=existing`. Remove any old custom start-command override such as `uvicorn app.main:app`; the image starts the JavaScript platform and Python agent together.
 3. Keep your existing Groq/model credentials. `GROQ_MODEL=qwen/qwen3.8-27b` remains supported by the request profile in `config/runtime.json`. Set `APP_URL` to the public service URL, or use Render's `RENDER_EXTERNAL_URL`.
@@ -79,4 +80,4 @@ When a requested list is empty, the agent is instructed to reply only “The lis
 
 ## Groq / local Ollama selection
 
-The chat header provides a model provider selector when profiles are configured. Local inference uses another PC's Ollama endpoint, with Qwen3.5 4B as the default below the 7B ceiling. See `docs/OLLAMA.md` for Windows/Linux commands, environment settings and Render connectivity. Groq credentials are retained and never forwarded to Ollama.
+The chat header provides a model provider selector when profiles are configured. The supplied environment template selects Qwen 2.5 7B. For an existing .env, verify the temporary tunnel in .env.example belongs to you, run `node scripts/use-qwen.mjs` and rebuild both services. This clears OLLAMA_API_KEY and retains Groq credentials. For hosted deployments copy the model variables into the service environment. Chat history and workspace context go to the selected model. See `docs/OLLAMA.md` for Windows/Linux commands, environment settings and Render connectivity. Groq credentials are retained and never forwarded to Ollama.
