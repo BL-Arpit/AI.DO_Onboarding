@@ -1,3 +1,4 @@
+import {GoogleButton} from "./AuthScreen";
 import React, { useState, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -215,19 +216,15 @@ export function App() {
   }, [thread, pending]);
   function chooseFile(selected) {
     if (!selected) return;
-    if (role === "owner") {
-      setError("HR adds employees and the super admin configures the schema.");
+    if (!/\.(pdf|png|jpe?g|docx|xlsx?)$/i.test(selected.name)) {
+      setError("Choose a PDF, PNG, JPEG, DOCX, XLS or XLSX file.");
       return;
     }
-    const allowed = employee ? /\.(pdf|png|jpe?g|webp)$/i : /\.xlsx?$/i;
-    if (!allowed.test(selected.name)) {
-      setError(
-        employee
-          ? "Choose an image or PDF document."
-          : "Choose an Excel workbook.",
-      );
+    if (!selected.size || selected.size > 10 * 1024 * 1024) {
+      setError("Choose a non-empty file up to 10 MB.");
       return;
     }
+    setError("");
     setFile(selected);
     setKind("");
     setMenu(false);
@@ -276,7 +273,8 @@ export function App() {
       () => send("Show requests", { action: "requests" }),
     ],
   ];
-  const actions =
+  const documentTypes = [...new Set([...(documentPolicy?.government_types || []), ...(documentPolicy?.bank_types || [])])];
+  const roleActions =
     role === "super_admin"
       ? [
           ["Invite owner", UserPlus, () => send("Invite owner")],
@@ -317,7 +315,6 @@ export function App() {
           ]
         : ["hr_approver","operation"].includes(role) ? oversight : employee
           ? [
-              ["Upload document", Paperclip, () => input.current.click()],
               [
                 "My profile & checklist",
                 ShieldCheck,
@@ -359,6 +356,7 @@ export function App() {
                 () => send("Export master Excel", { action: "export" }),
               ],
             ];
+  const actions = [["Upload document", Paperclip, () => input.current.click()], ...roleActions];
   if (loading)
     return (
       <div className="app-loading">
@@ -595,21 +593,21 @@ export function App() {
                   {(file.size / 1024).toFixed(0)} KB · Ready to upload
                 </span>
               </div>
-              {employee && (
+              {employee && documentTypes.length > 0 && (
                 <select
                   aria-label="Document type"
                   value={kind}
                   onChange={(e) => setKind(e.target.value)}
                 >
-                  <option value="">Choose document type</option>
-                  {Object.entries(TYPES).filter(([k]) => [...(documentPolicy?.government_types || []), ...(documentPolicy?.bank_types || [])].includes(k)).map(([k, v]) => (
+                  <option value="">Document type (optional)</option>
+                  {documentTypes.map(k => [k, TYPES[k] || k]).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
                     </option>
                   ))}
                 </select>
               )}
-              <Btn primary disabled={busy || (employee && !kind)} onClick={upload}>
+              <Btn primary disabled={busy} onClick={upload}>
                 Upload
               </Btn>
               <button
@@ -708,7 +706,7 @@ export function App() {
             ref={input}
             type="file"
             hidden
-            accept={employee ? ".pdf,.png,.jpg,.jpeg,.webp" : ".xls,.xlsx"}
+            accept=".pdf,.png,.jpg,.jpeg,.docx,.xls,.xlsx"
             onChange={(e) => {
               chooseFile(e.target.files[0]);
               e.target.value = "";
@@ -721,6 +719,10 @@ export function App() {
   );
 }
 function Access({ change, error, busy, onSubmit }) {
+  const [google, setGoogle] = useState(false);
+  useEffect(() => {
+    if (!change) request("/api/features").then(flags => setGoogle(!!flags.FEATURE_GOOGLE_LOGIN)).catch(() => setGoogle(false));
+  }, [change]);
   return (
     <div className="access-page">
       <div className="access-wordmark">AI.DO</div>
@@ -732,6 +734,7 @@ function Access({ change, error, busy, onSubmit }) {
             ? "Choose your password to open your workspace."
             : "Your people. Your process. One conversation."}
         </p>
+        {!change && google && <GoogleButton disabled={busy} />}
         <form
           onSubmit={(e) => {
             e.preventDefault();

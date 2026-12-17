@@ -7,7 +7,7 @@ const session={csrf_token:'csrf',user:{id:'u',tenant_id:'t',role:'owner',name:'T
 const schema={company:{name:'Example Company'},fields:[{key:'name',label:'Name',type:'string'}],documents:[],operations:[{id:'invite.hr_approver'}]};
 const proposal={type:'action_proposal',token:'opaque',steps:[{action:'invite.hr_admin'}],dry_run:[{sample:[]}],unchanged:[]};
 const ok=data=>Promise.resolve({ok:true,json:async()=>data});
-function mock(){let saved=false;const fetch=vi.fn((path,options={})=>{if(path==='/api/auth/session')return ok(session);if(path==='/api/schema')return ok(schema);if(path==='/api/conversation-home')return ok({id:'chat',title:'Onboarding conversation'});if(path==='/api/conversations')return ok({conversations:[{id:'chat',title:'Saved chat'}]});if(path==='/api/conversations/chat')return ok({id:'chat',has_more:false,messages:[{id:'answer',role:'assistant',text:'Hello **Taylor**.',data:null},...(saved?[{id:'proposal',role:'assistant',text:'Review the invitation.',data:{type:'action_result',status:'completed'}}]:[])]});if(path==='/api/conversations/chat/turn')return ok({id:'chat',messages:[{id:'proposal',role:'assistant',text:'Review the invitation.',data:proposal}]});if(path==='/api/actions/opaque/confirm'){saved=true;return ok({status:'completed'})}if(path==='/api/auth/logout')return ok({ok:true});throw Error(path)});vi.stubGlobal('fetch',fetch);return fetch;}
+function mock(){let saved=false;const fetch=vi.fn((path,options={})=>{if(path==='/api/uploads')return ok({id:'doc'});if(path==='/api/auth/session')return ok(session);if(path==='/api/schema')return ok(schema);if(path==='/api/conversation-home')return ok({id:'chat',title:'Onboarding conversation'});if(path==='/api/conversations')return ok({conversations:[{id:'chat',title:'Saved chat'}]});if(path==='/api/conversations/chat')return ok({id:'chat',has_more:false,messages:[{id:'answer',role:'assistant',text:'Hello **Taylor**.',data:null},...(saved?[{id:'proposal',role:'assistant',text:'Review the invitation.',data:{type:'action_result',status:'completed'}}]:[])]});if(path==='/api/conversations/chat/turn')return ok({id:'chat',messages:[{id:'proposal',role:'assistant',text:'Review the invitation.',data:proposal}]});if(path==='/api/actions/opaque/confirm'){saved=true;return ok({status:'completed'})}if(path==='/api/auth/logout')return ok({ok:true});throw Error(path)});vi.stubGlobal('fetch',fetch);return fetch;}
 beforeEach(()=>{vi.stubGlobal('matchMedia',()=>({matches:true}));HTMLElement.prototype.scrollTo=vi.fn();});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();vi.restoreAllMocks()});
 it('uses the RBAC-vision continuous chat with identity and Sign out in the header',async()=>{mock();render(<App/>);await screen.findByText('Hello Taylor.');expect(screen.getByRole('button',{name:/Onboarding/})).toBeTruthy();expect(screen.getByRole('textbox',{name:'Message Onboarding'})).toBeTruthy();expect(document.querySelector('.chat-shell')).toBeTruthy();expect(document.querySelector('.account-rail')).toBeNull();expect(document.querySelector('.agent-workspace-header')).toBeNull();expect(document.querySelector('.topbar .header-account').textContent).toContain('Taylor');expect(document.querySelector('.topbar .header-account').textContent).toContain('Sign out');expect(document.querySelector('.composer-note')).toBeNull();expect(document.querySelector('.composer-region .logout-button')).toBeNull();fireEvent.click(screen.getByRole('button',{name:'Actions and attachments'}));expect(screen.getByRole('button',{name:'Appoint HR admin'})).toBeTruthy();expect(screen.getByRole('button',{name:'Invite approver'})).toBeTruthy();});
@@ -24,4 +24,19 @@ it('selects configured remote Ollama without sending endpoints or secrets from t
   const call=fetch.mock.calls.find(([p])=>p.endsWith('/turn'));
   expect(JSON.parse(call[1].body)).toEqual({text:'Who am I?',provider:'ollama'});
  }finally{delete schema.model_providers;}
+});
+it('links to configured Google sign-in',async()=>{
+ vi.stubGlobal('fetch',path=>path==='/api/features'?ok({FEATURE_GOOGLE_LOGIN:true}):Promise.resolve({ok:false,status:401,json:async()=>({})}));
+ render(<App/>);
+ expect((await screen.findByText('Continue with Google')).closest('a').getAttribute('href')).toBe('/api/auth/google/start');
+});
+it('opens the picker and stages a document in the current chat',async()=>{
+ const fetch=mock();const {container}=render(<App/>);await screen.findByText('Hello Taylor.');
+ const input=container.querySelector('input[type=file]');
+ const click=vi.spyOn(input,'click');
+ fireEvent.click(screen.getByLabelText('Actions and attachments'));
+ fireEvent.click(screen.getByText('Upload document'));expect(click).toHaveBeenCalled();
+ fireEvent.change(input,{target:{files:[new File(['%PDF-'],'test.pdf')]}});
+ fireEvent.click(screen.getByRole('button',{name:'Upload'}));
+ await waitFor(()=>expect(fetch).toHaveBeenCalledWith('/api/uploads',expect.objectContaining({body:JSON.stringify({filename:'test.pdf',base64:'JVBERi0=',thread_id:'chat'})})));
 });

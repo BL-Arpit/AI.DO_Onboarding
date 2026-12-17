@@ -120,7 +120,7 @@ export async function createServer({
     try {
       const url = new URL(req.url, origin);
       let p = url.pathname;
-      if(p==='/api/features')return send({FEATURE_GOOGLE_LOGIN:!!process.env.GOOGLE_CLIENT_ID&&!['0','false'].includes(process.env.FEATURE_GOOGLE_LOGIN),google_login:!!process.env.GOOGLE_CLIENT_ID});
+      if(p==='/api/features')return send({FEATURE_GOOGLE_LOGIN:!!process.env.GOOGLE_CLIENT_ID&&!!process.env.GOOGLE_CLIENT_SECRET&&!['0','false'].includes(process.env.FEATURE_GOOGLE_LOGIN),google_login:!!process.env.GOOGLE_CLIENT_ID});
       p=p.replace(/^\/api\/conversations(?=\/|$)/,'/api/threads').replace(/^\/api\/actions\/([^/]+)\/(confirm|cancel)$/,'/api/proposals/$1/$2').replace(/^\/api\/agent\/offers\/files\//,'/api/files/');
       if(p==='/api/auth/invites/validate')p='/api/invite/exchange';
       if(p==='/api/auth/invites/password')p='/api/invite/activate';

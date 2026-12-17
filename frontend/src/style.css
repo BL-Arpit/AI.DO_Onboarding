@@ -1232,3 +1232,11 @@ input[type="checkbox"] {
 @media(max-width:380px) { .header-identity strong,.header-identity small {max-width:95px}.brand-logo>.mark{display:none} }
 
 .provider-select{max-width:140px;background:#fff;color:#625c56;padding:7px 9px;border:1px solid #dedbd6;border-radius:8px;font-size:11px}@media(max-width:700px){.provider-select{max-width:90px}.header-identity strong,.header-identity small{max-width:100px}.topbar{height:96px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}.chat-shell{grid-template-rows:96px minmax(0,1fr) auto}.header-account{width:100%;justify-content:flex-end}}
+
+.access-card .google-signin {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+  background:white; color:#292724; border:1px solid #dedbd6; border-radius:10px;
+  padding:12px; margin-bottom:16px; text-decoration:none;
+}
+.google-signin[aria-disabled="true"] { opacity:.6; pointer-events:none; }
+.action-menu { max-height:55vh; overflow-y:auto; }
