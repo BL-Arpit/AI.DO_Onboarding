@@ -36,12 +36,8 @@ async function request(path, options = {}) {
 
 export function App() {
   const [sheet, setSheet] = useState(null);
-  const dirtySheet = useRef(false);
   function openSheet(id) {
     if (id === sheet) return;
-    if (dirtySheet.current && !window.confirm("Discard unsaved cell edits?"))
-      return;
-    dirtySheet.current = false;
     setSheet(id);
     if (location.search.includes("sheet="))
       window.history.replaceState(null, "", id ? "/?sheet=" + id : "/");
@@ -53,7 +49,6 @@ export function App() {
   useEffect(() => {
     if (!session) {
       setSheet(null);
-      dirtySheet.current = false;
     }
   }, [session]);
   const [fields, setFields] = useState([]),
@@ -184,10 +179,6 @@ export function App() {
     activeSheet = sheet,
     reviewOnly = false,
   ) {
-    if (dirtySheet.current) {
-      setError("Save edits before sending this sheet to AI.");
-      return;
-    }
     if (!thread || !text.trim()) return;
     await perform(async () => {
       setMenu(false);
@@ -209,6 +200,7 @@ export function App() {
             : text,
         },
       });
+      setPending(null);
       reveal(result);
       if (result.open_sheet === "employees") openSheet("employees");
       if (role === "owner" && !result.active_setup)
@@ -508,12 +500,6 @@ export function App() {
                   key={message.id || `${thread.id}-${i}`}
                   message={message}
                   fresh={i === fresh}
-                  onResize={() => {
-                    if (nearBottom.current)
-                      scroll.current?.scrollTo({
-                        top: scroll.current.scrollHeight,
-                      });
-                  }}
                 >
                   {message.data?.[0]?.type === "sheet" ? (
                     <button
@@ -783,15 +769,9 @@ export function App() {
         <SheetPanel
           key={sheet}
           id={sheet}
-          thread={thread.id}
           api={api}
           busy={busy}
-          dirty={dirtySheet}
           close={() => openSheet(null)}
-          saved={async (id) => {
-            openSheet(id);
-            reveal(await api("/api/conversations/" + thread.id));
-          }}
           review={(id) => {
             if (window.innerWidth <= 900) openSheet(null);
             send(

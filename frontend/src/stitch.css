@@ -262,25 +262,6 @@
 .sheet-grid tr:hover td {
   background: #faf9f7;
 }
-.sheet-grid td.edited {
-  background: #fff0dc;
-  box-shadow: inset 0 -2px #d79040;
-}
-.sheet-grid td input {
-  font: inherit;
-  background: transparent;
-  border: 0;
-  min-width: 160px;
-  width: 100%;
-  height: 40px;
-  padding: 0 12px;
-  color: var(--ink);
-}
-.sheet-grid input:focus {
-  outline: 2px solid var(--clay);
-  outline-offset: -2px;
-  background: white;
-}
 .sheet-pages {
   padding: 8px 20px;
   justify-content: flex-end;
@@ -426,7 +407,7 @@
   background: #f8eee9;
   color: var(--clay);
 }
-.sheet-grid td.employee-value {
+.sheet-grid td {
   padding: 11px 12px;
   white-space: nowrap;
 }

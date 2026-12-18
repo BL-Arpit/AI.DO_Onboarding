@@ -282,16 +282,8 @@ def test_sheet(client, monkeypatch):
     source = client.post("/api/uploads", json=payload).json()["id"]
     url = "/api/sheets/" + source
     assert client.get("/api/files/" + source).status_code == 403
-    edit = dict(thread_id=thread, edits=[dict(row=1, column="phone", value="9876")])
-    assert (
-        client.post(
-            url + "/revisions", json=edit, headers={"x-csrf-token": "wrong"}
-        ).status_code
-        == 403
-    )
-    key = client.post(url + "/revisions", json=edit).json()["id"]
+    assert client.post(url + "/revisions", json={}).status_code in (404, 405)
     assert client.get(url).json()["rows"][1]["phone"] is None
-    assert client.get("/api/sheets/" + key).json()["rows"][1]["phone"] == "9876"
     monkeypatch.setenv("GROQ_API_KEY", "synthetic")
     monkeypatch.setenv("GROQ_MODEL", "model")
     monkeypatch.setenv("GROQ_OUTPUT_TOKENS", "300")
@@ -301,7 +293,7 @@ def test_sheet(client, monkeypatch):
         assert body["max_completion_tokens"] == 300 and "tools" not in body
         assert "sample@example.org" not in str(body)
         review = json.loads(body["messages"][-1]["content"])["context"]["sheet_review"]
-        assert review["examples"] == [dict(row=2, missing=[], duplicate_email=True)]
+        assert review["examples"] == [dict(row=2, missing=["phone"], duplicate_email=True)]
         return httpx.Response(
             200, json={"choices": [{"message": {"content": "Duplicate found"}}]}
         )
@@ -311,7 +303,7 @@ def test_sheet(client, monkeypatch):
     )
     r = client.post(
         "/api/conversations/" + thread + "/turn",
-        json=dict(provider="groq", sheet_id=key, review_sheet=True, text="Review"),
+        json=dict(provider="groq", sheet_id=source, review_sheet=True, text="Review"),
     )
     assert r.json()["messages"][-1]["text"] == "Duplicate found"
     login(client, "employee")
