@@ -11,6 +11,7 @@ import {
   LogOut,
   Paperclip,
   FileText,
+  Table2,
   Users,
   UserPlus,
   Check,
@@ -126,7 +127,8 @@ export function App() {
     }
     setThread(current);
     const initial = new URLSearchParams(location.search).get("sheet");
-    if (initial && /^[a-f0-9]{32}$/.test(initial)) setSheet(initial);
+    if (initial === "employees" || (initial && /^[a-f0-9]{32}$/.test(initial)))
+      setSheet(initial);
     if (current.warnings?.length) setError(current.warnings.join(" "));
   }
   useEffect(() => {
@@ -199,7 +201,7 @@ export function App() {
         method: "POST",
         body: {
           ...(provider ? { provider } : {}),
-          ...(activeSheet
+          ...(activeSheet && activeSheet !== "employees"
             ? { sheet_id: activeSheet, review_sheet: reviewOnly }
             : {}),
           text: Object.keys(extra).filter((k) => k !== "action").length
@@ -208,6 +210,7 @@ export function App() {
         },
       });
       reveal(result);
+      if (result.open_sheet === "employees") openSheet("employees");
       if (role === "owner" && !result.active_setup)
         setFields((await api("/api/organizations/current")).fields || []);
     });
@@ -403,6 +406,17 @@ export function App() {
       <section className="chat-shell">
         <header className="topbar">
           <div className="brand-group">
+            <button
+              className="employee-toggle"
+              title="Employee table"
+              aria-label="Employee table"
+              aria-expanded={sheet === "employees"}
+              onClick={() =>
+                openSheet(sheet === "employees" ? null : "employees")
+              }
+            >
+              <Table2 size={18} />
+            </button>
             <span className="brand-logo">
               <Mark />
               <span className="wordmark">AI.DO</span>

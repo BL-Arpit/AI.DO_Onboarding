@@ -2,6 +2,14 @@
   {
     "type": "function",
     "function": {
+      "name": "open_employee_table",
+      "description": "Display the current employee list, table or master spreadsheet in a read-only side panel. Use for browsing, not analysis or uploaded files.",
+      "parameters": {"type":"object","properties":{},"required":[],"additionalProperties":false}
+    }
+  },
+  {
+    "type": "function",
+    "function": {
       "name": "get_current_user",
       "description": "Read the authenticated person: name, email, role and company. Use this for questions about who is signed in. Never accepts another user ID.",
       "parameters": {

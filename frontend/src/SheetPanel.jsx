@@ -33,6 +33,7 @@ export default function SheetPanel({
     [page, move] = useState(0);
   const [changes, update] = useState(new Map()),
     grid = useRef(null);
+  const directory = id === "employees";
   const path = "/api/sheets/" + encodeURIComponent(id);
   useEffect(() => {
     const controller = new AbortController();
@@ -54,7 +55,7 @@ export default function SheetPanel({
     };
   }, [id]);
   const rows = sheet?.rows || [],
-    columns = Object.keys(rows[0] || {});
+    columns = sheet?.columns || Object.keys(rows[0] || {});
   const indices = React.useMemo(
     () =>
       rows
@@ -127,7 +128,7 @@ export default function SheetPanel({
           <small>
             {rows.length} {rows.length === 1 ? "row" : "rows"} ·{" "}
             {columns.length} {columns.length === 1 ? "column" : "columns"} ·
-            Import preview
+            {directory ? "Directory" : "Import preview"}
           </small>
         </div>
         {!changes.size && sheet && (
@@ -170,16 +171,18 @@ export default function SheetPanel({
           />
         </label>
         <span role="status">
-          {saving
-            ? "Saving…"
-            : changes.size
-              ? changes.size + " edited"
-              : "Saved"}
+          {directory
+            ? "Read only"
+            : saving
+              ? "Saving…"
+              : changes.size
+                ? changes.size + " edited"
+                : "Saved"}
         </span>
       </div>
       <div className="sheet-grid" ref={grid}>
         {sheet ? (
-          <table aria-label="Editable data">
+          <table aria-label={directory ? "Employees" : "Editable data"}>
             <thead>
               <tr>
                 <th>#</th>
@@ -195,6 +198,12 @@ export default function SheetPanel({
                 <tr key={i}>
                   <th scope="row">{i + 1}</th>
                   {columns.map((k) => {
+                    if (directory)
+                      return (
+                        <td key={k} className="employee-value">
+                          {String(rows[i][k] ?? "—")}
+                        </td>
+                      );
                     const change = changes.get(i + ":" + k);
                     return (
                       <td key={k} className={change ? "edited" : ""}>
@@ -237,42 +246,48 @@ export default function SheetPanel({
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
-      <footer>
-        <small>
-          {changes.size
-            ? "Save edits before AI review."
-            : "AI reviews this saved version."}
-        </small>
-        {changes.size > 0 ? (
-          <>
+      {!directory && (
+        <footer>
+          <small>
+            {changes.size
+              ? "Save edits before AI review."
+              : "AI reviews this saved version."}
+          </small>
+          {changes.size > 0 ? (
+            <>
+              <button
+                disabled={saving}
+                onClick={() => {
+                  dirty.current = false;
+                  update(new Map());
+                  setError("");
+                }}
+              >
+                Reset
+              </button>
+              <button
+                className="accent"
+                disabled={saving || busy}
+                onClick={save}
+              >
+                Save edits
+              </button>
+            </>
+          ) : (
             <button
-              disabled={saving}
+              className="accent"
+              disabled={!sheet || saving || busy}
               onClick={() => {
-                dirty.current = false;
-                update(new Map());
-                setError("");
+                expand(false);
+                review(id);
               }}
             >
-              Reset
+              <Sparkles />
+              Review with AI
             </button>
-            <button className="accent" disabled={saving || busy} onClick={save}>
-              Save edits
-            </button>
-          </>
-        ) : (
-          <button
-            className="accent"
-            disabled={!sheet || saving || busy}
-            onClick={() => {
-              expand(false);
-              review(id);
-            }}
-          >
-            <Sparkles />
-            Review with AI
-          </button>
-        )}
-      </footer>
+          )}
+        </footer>
+      )}
     </aside>
   );
 }

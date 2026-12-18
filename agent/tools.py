@@ -59,6 +59,9 @@ def table_result(name, data):
 def call(db, c, a, name, b):
     obs.annotate(tool=name if name in TOOL_NAMES else "unknown")
     repo = Repository(db, c, a)
+    if name == "open_employee_table":
+        repo.query("employees", limit=1)
+        return dict(panel="employees", read_only=True, ui={"type": "employee_panel"})
     if name == "get_current_user":
         return public(a)
     if name == "discover":

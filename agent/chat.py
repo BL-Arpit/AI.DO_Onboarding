@@ -235,8 +235,20 @@ def turn(req: Request, key: str, b: dict):
             actor(req, c)
             require(scoped_thread(c, a, key).run == token)
             append(c, a, key, "user", text)
-            append(c, a, key, "assistant", result["answer"], result.get("cards"))
-            return page(c, a, key)
+            cards = result.get("cards", [])
+            panel = {"type": "employee_panel"}
+            append(
+                c,
+                a,
+                key,
+                "assistant",
+                result["answer"],
+                [x for x in cards if x != panel],
+            )
+            response = page(c, a, key)
+            if panel in cards:
+                response["open_sheet"] = "employees"
+            return response
     finally:
         with db.engine.begin() as c:
             c.execute(

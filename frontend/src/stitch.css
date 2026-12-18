@@ -410,3 +410,23 @@
   color: #ffb59e;
   border-color: #86482f;
 }
+
+.employee-toggle {
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+}
+.employee-toggle:hover,
+.employee-toggle[aria-expanded="true"] {
+  background: #f8eee9;
+  color: var(--clay);
+}
+.sheet-grid td.employee-value {
+  padding: 11px 12px;
+  white-space: nowrap;
+}

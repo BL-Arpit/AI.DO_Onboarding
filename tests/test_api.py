@@ -3,12 +3,13 @@
 import sqlite3, base64, json, httpx, pytest
 from fastapi.testclient import TestClient
 from main import app
-from auth import ph
+from auth import ph, buckets
 from database import select, rows, jobs
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
+    buckets.clear()  # Each disposable database starts with fresh rate limits.
     path = tmp_path / "test.db"
     with sqlite3.connect(path) as c:
         c.executescript(open("tests/existing-sqlite.sql").read())
@@ -315,3 +316,44 @@ def test_sheet(client, monkeypatch):
     assert r.json()["messages"][-1]["text"] == "Duplicate found"
     login(client, "employee")
     assert client.get(url).status_code == 404
+
+
+def test_employee_panel(client, monkeypatch):
+    token = add(client).json()["proposal"]
+    assert client.post(f"/api/actions/{token}/confirm", json={}).is_success
+    path = "/api/sheets/employees"
+    assert client.get(path).json()["rows"][0]["name"] == "Sample"
+    assert client.post(path, json={}).status_code == 405
+
+    def model(req):
+        last = json.loads(req.content)["messages"][-1]
+        if last["role"] == "tool":
+            assert json.loads(last["content"]) == {
+                "panel": "employees",
+                "read_only": True,
+            }
+            reply = {"content": "Your directory is open."}
+        else:
+            reply = {
+                "tool_calls": [
+                    {
+                        "id": "a",
+                        "type": "function",
+                        "function": {"name": "open_employee_table", "arguments": "{}"},
+                    }
+                ]
+            }
+        return httpx.Response(200, json={"choices": [{"message": reply}]})
+
+    monkeypatch.setattr(
+        app.state, "transport", httpx.MockTransport(model), raising=False
+    )
+    key = client.get("/api/conversation-home").json()["id"]
+    turn = client.post(
+        f"/api/conversations/{key}/turn", json={"text": "Show employee table"}
+    ).json()
+    assert turn["open_sheet"] == "employees"
+    last = turn["messages"][-1]
+    assert last["text"] == "Your directory is open." and not last["data"]
+    login(client, "employee")
+    assert client.get(path).json()["rows"] == []

@@ -46,7 +46,20 @@ def attach(c, a, thread, f, edited=False):
 def preview(req: Request, key: str):
     db = req.app.state.db
     with db.engine.connect() as c:
-        f = sheet(db, c, actor(req, c), key)
+        a = actor(req, c)
+        if key == "employees":
+            repo = Repository(db, c, a)
+            fields = [f["key"] for f in repo.cfg["fields"] if not f.get("archived")]
+            columns = list(dict.fromkeys([*fields, "status"]))
+            return dict(
+                filename="Employees",
+                columns=columns,
+                rows=[
+                    {k: row.get(k) for k in columns}
+                    for row in repo.query("employees", limit=float("inf"))
+                ],
+            )
+        f = sheet(db, c, a, key)
         return dict(id=f.id, filename=f.filename, rows=json.loads(f.text))
 
 
