@@ -111,7 +111,7 @@
   cursor: pointer;
 }
 .sheet-panel {
-  flex: 0 0 min(52vw, 950px);
+  flex: 0 1 min(50%, 950px);
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -310,15 +310,30 @@
     box-shadow: 0 0 0 12px #95361509;
   }
 }
-@media (max-width: 1200px) {
-  .app:has(.sheet-panel) .wordmark,
-  .app:has(.sheet-panel) .header-account small {
-    display: none;
-  }
-  .app:has(.sheet-panel) .topbar {
-    padding: 0 10px;
-    gap: 6px;
-  }
+/* Size the header against the chat pane as the table opens and closes. */
+.chat-shell {
+  container-type: inline-size;
+  grid-template-columns: minmax(0, 1fr);
+}
+.composer textarea, .sheet-grid {
+  min-width: 0;
+}
+.sheet-panel header {
+  flex-shrink: 0;
+}
+@container (max-width: 840px) {
+  .topbar { padding-inline: 12px; gap: 8px; }
+  .brand-group, .header-account { gap: 8px; }
+  .employee-toggle span { display: none; }
+}
+@container (max-width: 700px) {
+  .agent-control, .brand-divider { display: none; }
+  .provider-select { max-width: 94px; }
+  .logout-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .header-identity small, .header-identity strong { max-width: 100%; }
+}
+@container (max-width: 520px) {
+  .wordmark { display: none; }
 }
 @media (max-width: 900px) {
   .sheet-panel {
@@ -412,4 +427,4 @@
   white-space: nowrap;
 }
 
-@media(max-width:700px){.employee-toggle span{display:none}}
+
