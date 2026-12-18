@@ -4,7 +4,6 @@ import telemetry as obs
 
 
 from datetime import date
-import os
 import json, copy
 import time
 from sqlalchemy import select
@@ -23,11 +22,12 @@ from database import (
     rules,
     scoped,
     settings,
+    sha,
     uid,
 )
 from policy import grant, validate, checks, evaluate, bindings, path
 from repository import Repository
-from accounts import account
+from accounts import account, mail_ready
 from documents import offer_file
 
 
@@ -177,10 +177,68 @@ class Plan(Repository):
         if name == "employee.create":
             review["target"] = b["values"].get("name")
         return {
-            **(ctx["steps"].get("employee") or r or result or {}),
+            **(
+                ctx["steps"].get("employee")
+                or r
+                or (result if isinstance(result, dict) else {})
+            ),
             **ctx["steps"],
             "record": r,
         }
+
+    def import_google_staff(self, data):
+        """Bind this HR review to the approved nine-person roster without storing emails in code."""
+        require(permitted(self, "employee.create"))
+        require(
+            all(
+                set(r) == {"name", "email", "access"}
+                and r["access"] == "Google Workspace"
+                and isinstance(r["email"], str)
+                and isinstance(r["name"], str)
+                for r in data
+            ),
+            "Invalid Google Workspace roster.",
+            422,
+        )
+        staff = sorted((r["name"], r["email"].strip().lower()) for r in data)
+        require(
+            sha(json.dumps(staff))
+            == "edeefbb5f32146d6d528d13b44607e7c9e2d92c8210bd15a8a00c5e5330bd9a8",
+            "Use the approved nine-person Google workbook without changes.",
+            422,
+        )
+        self.preview[-1].update(
+            action="Activate existing employees and send Google welcome links",
+            input={"recipients": len(staff)},
+        )
+        for name, email in staff:
+            invite = dict(
+                command="account.invite",
+                role="employee",
+                name=name,
+                email=email,
+                google_only=True,
+            )
+            owner = account(self, invite, self.deliveries)["id"]
+            self.save(
+                dict(
+                    entity="employees",
+                    id=uid(),
+                    owner=owner,
+                    version=0,
+                    name=name,
+                    email=email,
+                    phone="",
+                    status="onboarded",
+                    employment_status="active",
+                    last_maker=self.a["id"],
+                    verification={},
+                )
+            )
+            self.preview.append(
+                dict(action="Google Workspace", target=name, input={"email": email})
+            )
+        return len(staff)
 
     @obs.traced("operation.step")
     def execute(self, s, x, depth):
@@ -251,6 +309,8 @@ class Plan(Repository):
             require(f.mime == "application/vnd.ms-excel")
             data = json.loads(f.text)
             require(0 < len(data) <= 100, "Import 1–100 rows at a time.", 422)
+            if any(row.get("access") == "Google Workspace" for row in data):
+                return self.import_google_staff(data)
             for row in data:
                 self.apply(
                     s["operation"],
@@ -268,7 +328,7 @@ class Plan(Repository):
             return result
         if cmd == "email.enqueue":
             require(
-                os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM"),
+                mail_ready(),
                 "Configure SMTP before sending.",
                 503,
             )

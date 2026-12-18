@@ -1,0 +1,156 @@
+"""One-shot, transaction-scoped reset for the existing super admin's workspace."""
+
+import os
+import re
+import sqlalchemy as sa
+from database import connect, now
+
+CONFIRM = "PURGE_KEEP_SUPER_ADMIN"
+ledger = sa.Table(
+    "aido_reset_runs",
+    sa.MetaData(),
+    sa.Column("id", sa.String, primary_key=True),
+    sa.Column("tenant", sa.String, nullable=False),
+    sa.Column("created", sa.BigInteger, nullable=False),
+)
+
+
+def reset(conn, *, preview=False):
+    if not preview and os.getenv("AIDO_RESET_CONFIRM") != CONFIRM:
+        return
+    run = os.getenv("AIDO_RESET_ID", "")
+    if not preview:
+        if not re.fullmatch(r"reset-[0-9a-f]{32}", run):
+            raise RuntimeError(
+                "Use a fresh reset- followed by 32 lowercase hex digits."
+            )
+        ledger.create(conn, checkfirst=True)
+        if conn.scalar(sa.select(ledger.c.id).where(ledger.c.id == run)):
+            print("Reset already completed. Skipping.")
+            return
+    email = os.getenv("SUPER_ADMIN_EMAIL", "").strip().lower()
+    if not email or "@" not in email:
+        raise RuntimeError("SUPER_ADMIN_EMAIL required.")
+    meta = sa.MetaData()
+    names = set(sa.inspect(conn).get_table_names())
+
+    def table(name):
+        return sa.Table(name, meta, autoload_with=conn, resolve_fks=False)
+
+    users = table("users")
+    scope = users.c.tenant_id if "tenant_id" in users.c else users.c.tenant
+    admins = conn.execute(
+        sa.select(
+            users.c.id, scope.label("workspace"), users.c.role, users.c.disabled
+        ).where(sa.func.lower(users.c.email) == email)
+    ).all()
+    if (
+        len(admins) != 1
+        or admins[0].role != "super_admin"
+        or admins[0].disabled
+        or not admins[0].workspace
+    ):
+        raise RuntimeError(
+            "Expected one enabled SUPER_ADMIN_EMAIL with super_admin role. No reset."
+        )
+    keep, tenant = admins[0].id, admins[0].workspace
+    ids = sa.select(users.c.id).where(scope == tenant)
+    others = ids.where(users.c.id != keep)
+    print("Workspace", tenant, "preview" if preview else "one-time reset")
+
+    def remove(name, column, match):
+        if name not in names:
+            return
+        t = table(name)
+        condition = (
+            t.c[column].in_(match)
+            if isinstance(match, sa.sql.Select)
+            else t.c[column] == match
+        )
+        if preview:
+            count = conn.scalar(
+                sa.select(sa.func.count()).select_from(t).where(condition)
+            )
+        else:
+            count = conn.execute(t.delete().where(condition)).rowcount
+        if count:
+            print(name, count)
+
+    if not preview:
+        conn.execute(ledger.insert().values(id=run, tenant=tenant, created=now()))
+    remove("aido_agent_messages", "tenant", tenant)
+    remove("chat_messages", "user_id", ids)
+    for key in (
+        "messages",
+        "threads",
+        "reviews",
+        "jobs",
+        "files",
+        "records",
+        "sessions",
+        "audit",
+    ):
+        remove("aido_py_" + key, "tenant", tenant)
+    remove("aido_py_settings", "id", tenant)
+    if "offer_letters" in names:
+        offers = table("offer_letters")
+        remove(
+            "offer_files",
+            "offer_id",
+            sa.select(offers.c.id).where(offers.c.tenant_id == tenant),
+        )
+    if "user_invitations" in names:
+        invites = table("user_invitations")
+        remove(
+            "invitation_claims",
+            "invitation_id",
+            sa.select(invites.c.id).where(invites.c.tenant_id == tenant),
+        )
+    for name in (
+        "offer_upload_staging",
+        "offer_letters",
+        "user_invitations",
+        "sheet_artifacts",
+        "employee_requests",
+        "feature_confirmations",
+        "workflow_tasks",
+        "workflow_instances",
+        "org_positions",
+        "agent_step_results",
+        "agent_traces",
+        "jobs",
+        "engine_attachments",
+        "engine_audit",
+        "domain_events",
+        "record_history",
+        "meta_records",
+        "personal_views",
+    ):
+        remove(name, "tenant_id", tenant)
+    people = table("employees")
+    person_ids = sa.select(people.c.id).where(people.c.tenant_id == tenant)
+    if "documents" in names:
+        docs = table("documents")
+        remove(
+            "document_uploads",
+            "doc_id",
+            sa.select(docs.c.id).where(docs.c.employee_id.in_(person_ids)),
+        )
+        remove("documents", "employee_id", person_ids)
+    remove("audit", "employee_id", person_ids)
+    remove("audit", "actor", ids)
+    remove("employees", "tenant_id", tenant)
+    remove("auth_sessions", "user_id", ids)
+    remove("user_identities", "user_id", others)
+    remove("aido_py_identities", "id", others)
+    remove("users", "id", others)
+    remaining = conn.scalars(ids).all()
+    if not preview and remaining != [keep]:
+        raise RuntimeError("Reset verification failed.")
+    if preview:
+        print("Preview only. No writes.")
+
+
+if __name__ == "__main__":
+    with connect(os.environ["DATABASE_URL"]).connect() as conn:
+        reset(conn, preview=True)

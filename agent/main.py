@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
 from sqlalchemy.exc import IntegrityError
 import os
+import json
 from sqlalchemy import select
 from database import (
     Database,
@@ -194,6 +195,25 @@ def upload(req: Request, b: dict):
         if b.get("thread_id"):
             if result["mime"] == sheets.EXCEL:
                 sheets.attach(c, a, b["thread_id"], result)
+                if any(
+                    row.get("access") == "Google Workspace"
+                    for row in json.loads(prepared[3])
+                ):
+                    review = propose(
+                        db,
+                        c,
+                        current,
+                        "employee.bulk_create",
+                        {"blob_id": result["id"]},
+                    )
+                    chat.append(
+                        c,
+                        current,
+                        b["thread_id"],
+                        "assistant",
+                        "Review existing employee access. Confirm to activate accounts and email sign-in links.",
+                        [review["ui"]],
+                    )
             else:
                 chat.append(
                     c, a, b["thread_id"], "user", "Attached " + result["filename"]

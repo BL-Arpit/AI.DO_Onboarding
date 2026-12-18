@@ -11,6 +11,10 @@ from database import rows
 
 @obs.traced("history.import")
 def recent(db, c, a):
+    if db.reset_runs is not None and c.scalar(
+        select(db.reset_runs.c.id).where(db.reset_runs.c.tenant == a["tenant"]).limit(1)
+    ):
+        return []
     if db.previous is not None:
         t = db.previous
         result = rows(

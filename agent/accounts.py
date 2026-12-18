@@ -4,6 +4,8 @@ import telemetry as obs
 
 
 from email.message import EmailMessage
+from email.utils import parseaddr
+import httpx
 import smtplib, ssl
 import os
 import secrets
@@ -12,7 +14,44 @@ from sqlalchemy import select
 from fastapi import HTTPException
 import json
 from database import jobs, now, one, require, rules, uid
+import auth
 from auth import ph, origin
+
+
+def sender():
+    return os.getenv("SMTP_FROM") or os.getenv("INVITE_FROM")
+
+
+def mail_ready():
+    return bool(
+        sender()
+        and (
+            os.getenv("SMTP_HOST")
+            or all(
+                os.getenv(k)
+                for k in (
+                    "GMAIL_CLIENT_ID",
+                    "GMAIL_CLIENT_SECRET",
+                    "GMAIL_REFRESH_TOKEN",
+                )
+            )
+        )
+    )
+
+
+def gmail_token():
+    reply = httpx.post(
+        "https://oauth2.googleapis.com/token",
+        data={
+            "client_id": os.environ["GMAIL_CLIENT_ID"],
+            "client_secret": os.environ["GMAIL_CLIENT_SECRET"],
+            "refresh_token": os.environ["GMAIL_REFRESH_TOKEN"],
+            "grant_type": "refresh_token",
+        },
+        timeout=15,
+    )
+    reply.raise_for_status()
+    return reply.json()["access_token"]
 
 
 @obs.traced("account.change")
@@ -69,9 +108,26 @@ def account(repo, step, deliveries):
             fields["disabled"] = int(step.get("disabled", cmd == "disable"))
         elif cmd not in ("reset", "resend"):
             raise HTTPException(422, "Unknown account command.")
-    if cmd in ("invite", "reset", "resend"):
+    if cmd == "invite" and step.get("google_only"):
         require(
-            os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM"),
+            auth.google and auth.secure,
+            "Configure Google login and the HTTPS app URL first.",
+            503,
+        )
+        require(mail_ready(), "Configure SMTP first.", 503)
+        fields.update(password="!google-only!", must_change=0)
+        deliveries.append(
+            (
+                fields["email"],
+                "Welcome to AI.DO",
+                f"Hello {fields['name']},\n\nSign in to AI.DO with your BridgeLabz Google account:\n"
+                f"{auth.origin}/api/auth/google/start\n\nNo separate AI.DO password is required.",
+                None,
+            )
+        )
+    elif cmd in ("invite", "reset", "resend"):
+        require(
+            mail_ready(),
             "Configure SMTP_HOST and SMTP_FROM for invitations.",
             503,
         )
@@ -107,6 +163,8 @@ def account(repo, step, deliveries):
 
 @obs.traced("mail.batch")
 def deliver(db, batch):
+    gmail = not os.getenv("SMTP_HOST")
+    token = None
     for key, (email, subject, text, attachment) in batch:
         with obs.span("mail.send") as delivery_span:
             failure = {}
@@ -114,7 +172,7 @@ def deliver(db, batch):
             try:
                 msg = EmailMessage()
                 msg["To"] = email
-                msg["From"] = os.environ["SMTP_FROM"]
+                msg["From"] = sender()
                 msg["Subject"] = subject
                 msg.set_content(text)
                 if attachment:
@@ -126,10 +184,22 @@ def deliver(db, batch):
                     )
                 port = int(os.getenv("SMTP_PORT", "587"))
                 factory = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
-                with factory(os.environ["SMTP_HOST"], port, timeout=20) as smtp:
+                with factory(
+                    os.getenv("SMTP_HOST") or "smtp.gmail.com", port, timeout=20
+                ) as smtp:
                     if port != 465:
                         smtp.starttls(context=ssl.create_default_context())
-                    if os.getenv("SMTP_USER"):
+                    if gmail:
+                        token = token or gmail_token()
+                        address = os.getenv("GMAIL_USER") or parseaddr(sender())[1]
+                        auth_string = f"user={address}\x01auth=Bearer {token}\x01\x01"
+                        smtp.auth(
+                            "XOAUTH2",
+                            lambda challenge=None: (
+                                auth_string if challenge is None else ""
+                            ),
+                        )
+                    elif os.getenv("SMTP_USER"):
                         smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
                     smtp.send_message(msg)
                 status = "sent"

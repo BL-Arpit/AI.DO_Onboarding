@@ -13,6 +13,9 @@ def upgrade(url):
         with engine.begin() as c:
             if c.dialect.name == "postgresql":
                 c.exec_driver_sql("SELECT pg_advisory_xact_lock(18209124)")
+            from reset_db import reset
+
+            reset(c)
             cfg = Config()
             cfg.set_main_option(
                 "script_location", str(Path(__file__).parent / "migrations")

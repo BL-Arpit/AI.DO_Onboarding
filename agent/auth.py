@@ -313,6 +313,13 @@ def finish(req: Request, state: str, code: str = "", error: str = ""):
             u and not u.disabled and not u.must_change,
             "An activated workspace account is required.",
         )
+        if u.password == "!google-only!" and u.email.lower().endswith(
+            "@bridgelabz.com"
+        ):
+            require(
+                g.get("hd") == "bridgelabz.com",
+                "Use your managed BridgeLabz Google account.",
+            )
         require(not u.get("google_sub") or u.google_sub == g["sub"])
         if db.identities is not None:
             t = db.identities
