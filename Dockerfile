@@ -1,27 +1,21 @@
-# Build the React client and run Node and Python together on Render.
+# Node compiles React only. The deployed image runs Python and OCR utilities.
 FROM node:24-bookworm-slim AS ui
-WORKDIR /build/frontend
+WORKDIR /ui
 COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ ./
 RUN npm run build
 
 FROM python:3.12-slim-bookworm
-COPY --from=ui /usr/local/bin/node /usr/local/bin/node
-COPY --from=ui /usr/local/lib/node_modules /usr/local/lib/node_modules
-RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && apt-get update && apt-get install -y --no-install-recommends libstdc++6 tesseract-ocr tesseract-ocr-eng poppler-utils && rm -rf /var/lib/apt/lists/*
 WORKDIR /project
-COPY agent/requirements.lock ./agent/requirements.lock
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=10000 DATABASE_LAYOUT=existing
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr poppler-utils && rm -rf /var/lib/apt/lists/*
+COPY agent/requirements.lock ./agent/
 RUN pip install --no-cache-dir -r agent/requirements.lock
-COPY platform/package*.json ./platform/
-RUN cd platform && npm ci --omit=dev --no-audit --no-fund
-COPY platform/src ./platform/src
 COPY agent/*.py ./agent/
-COPY config ./config
-COPY scripts ./scripts
-COPY --from=ui /build/frontend/dist ./frontend/dist
-RUN useradd --uid 10001 --create-home aido && mkdir /project/data && chown aido:aido /project/data
+COPY config/ ./config/
+COPY --from=ui /ui/dist ./frontend/dist
+RUN useradd --uid 10001 --create-home aido
 USER aido
-ENV NODE_ENV=production DATABASE_LAYOUT=existing PORT=10000
 EXPOSE 10000
-CMD ["node","--env-file-if-exists=.env","scripts/start.mjs"]
+CMD ["sh","-c","exec python -m uvicorn main:app --app-dir agent --host 0.0.0.0 --port ${PORT:-10000} --no-access-log"]

@@ -6,3 +6,15 @@ jsonschema>=4.23,<5
 
 python-dotenv>=1,<2
 langgraph==1.3.4
+
+sqlalchemy>=2,<3
+psycopg[binary]>=3.2,<4
+argon2-cffi
+bcrypt
+google-auth
+requests
+openpyxl
+xlrd
+python-docx
+pymongo
+jsonschema[format]

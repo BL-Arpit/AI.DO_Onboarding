@@ -6,3 +6,18 @@ __pycache__/
 data/
 frontend/dist/
 *.sqlite*
+
+# Exclude local secrets, generated builds and dependencies from version control.
+.env
+node_modules/
+__pycache__/
+.venv/
+data/
+frontend/dist/
+*.sqlite*
+
+*.db
+*.db-*
+.env.*
+!.env.example
+.pytest_cache/

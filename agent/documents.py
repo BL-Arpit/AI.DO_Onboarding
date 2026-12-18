@@ -1,0 +1,153 @@
+"""Stage user-owned documents, OCR scanned PDFs and images, and read spreadsheet rows."""
+
+import telemetry as obs
+
+
+import io, subprocess, zipfile, base64, tempfile
+from pathlib import Path
+from docx import Document
+from openpyxl import load_workbook
+import xlrd
+import json
+from fastapi import HTTPException
+from database import files, log, now, require, sha, uid
+
+
+@obs.traced("ocr.command")
+def command(*args):
+    return (
+        subprocess.run(
+            args,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=35,
+            check=True,
+        )
+        .stdout.decode(errors="replace")
+        .strip()
+    )
+
+
+@obs.traced("document.extract")
+def extract(name, raw):
+    ext = Path(name).suffix.lower()
+    if ext in (".docx", ".xlsx"):
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            require(
+                sum(x.file_size for x in z.infolist()) < 40000000,
+                "Expanded document too large.",
+                413,
+            )
+    if ext == ".docx":
+        doc = Document(io.BytesIO(raw))
+        return (
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "\n".join(
+                [p.text for p in doc.paragraphs]
+                + [cell.text for t in doc.tables for r in t.rows for cell in r.cells]
+            ),
+        )
+    if ext in (".xls", ".xlsx"):
+        if ext == ".xlsx":
+            book = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
+            sheet = book.active
+            require(
+                (sheet.max_column or 0) <= 100 and (sheet.max_row or 0) <= 2001,
+                "Workbook exceeds 2,000 rows or 100 columns.",
+                422,
+            )
+            data = list(
+                sheet.iter_rows(
+                    values_only=True,
+                    max_row=sheet.max_row or 2001,
+                    max_col=sheet.max_column or 100,
+                )
+            )
+            book.close()
+        else:
+            sheet = xlrd.open_workbook(file_contents=raw).sheet_by_index(0)
+            require(
+                sheet.nrows <= 2001 and sheet.ncols <= 100, "Workbook too large.", 422
+            )
+            data = [sheet.row_values(i) for i in range(sheet.nrows)]
+        keys = [str(k).strip().lower().replace(" ", "_") for k in data[0]]
+        return "application/vnd.ms-excel", json.dumps(
+            [dict(zip(keys, row)) for row in data[1:] if any(row)], default=str
+        )
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "source"
+        f.write_bytes(raw)
+        if ext == ".pdf" and raw.startswith(b"%PDF-"):
+            text = command("pdftotext", "-l", "10", str(f), "-")
+            if not text:
+                command(
+                    "pdftoppm",
+                    "-l",
+                    "10",
+                    "-scale-to",
+                    "1800",
+                    "-png",
+                    str(f),
+                    tmp + "/page",
+                )
+                text = "\n".join(
+                    command("tesseract", str(p), "stdout")
+                    for p in sorted(Path(tmp).glob("page*.png"))
+                )
+            return "application/pdf", text
+        if (ext == ".png" and raw.startswith(b"\x89PNG")) or (
+            ext in (".jpg", ".jpeg") and raw.startswith(b"\xff\xd8")
+        ):
+            return "image/png" if ext == ".png" else "image/jpeg", command(
+                "tesseract", str(f), "stdout"
+            )
+    raise HTTPException(415, "Choose PDF, DOCX, PNG, JPEG, XLS or XLSX.")
+
+
+@obs.traced("document.stage")
+def stage(c, a, b):
+    name = Path(str(b.get("filename", "")).replace("\\", "/")).name[:150]
+    try:
+        raw = base64.b64decode(b["base64"], validate=True)
+        require(0 < len(raw) <= 10485760, "Upload a nonempty file up to 10 MB.", 413)
+        mime, text = extract(name, raw)
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(422, "Unable to read the supplied document.")
+    require(len(text) <= 2000000, "Extracted text exceeds the limit.", 413)
+    key = uid()
+    obs.annotate(file_ref=obs.file_ref(key))
+    c.execute(
+        files.insert().values(
+            id=key,
+            tenant=a["tenant"],
+            actor=a["id"],
+            filename=name,
+            content=raw,
+            mime=mime,
+            text=text,
+            digest=sha(raw),
+            created=now(),
+        )
+    )
+    log(c, a, "file.staged", {"id": key})
+    return dict(id=key, filename=name, mime=mime)
+
+
+@obs.traced("offer.generate")
+def offer_file(c, a, r):
+    doc = Document()
+    doc.add_heading("Offer letter", 0)
+    doc.add_paragraph(r["employee_name"])
+    for k, v in r["terms"].items():
+        doc.add_paragraph(f"{k}: {v}")
+    stream = io.BytesIO()
+    doc.save(stream)
+    return [
+        stage(
+            c,
+            a,
+            {"filename": "offer.docx", "base64": base64.b64encode(stream.getvalue())},
+        )["id"]
+    ]

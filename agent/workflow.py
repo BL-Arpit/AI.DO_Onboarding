@@ -1,4 +1,8 @@
 """Route inference, validated tool calls and review using LangGraph."""
+
+import telemetry as obs
+
+
 import json, time
 from typing import TypedDict
 import httpx
@@ -31,9 +35,7 @@ def run_graph(
     settings,
     profile,
     client,
-    internal,
-    base,
-    headers,
+    dispatch,
     deadline,
     request_timeout,
     metrics,
@@ -54,6 +56,7 @@ def run_graph(
             "The agent reached its limit. Narrow the request and try again.",
         )
 
+    @obs.traced("graph.infer")
     def model_step(state):
         if not model or (not key and selected != "ollama"):
             return stop(
@@ -124,6 +127,7 @@ def run_graph(
             + [dict(role="assistant", content=msg.get("content"), tool_calls=calls)]
         )
 
+    @obs.traced("graph.execute")
     def tools_step(state):
         cards = list(state["cards"])
         history = list(state["messages"])
@@ -143,17 +147,7 @@ def run_graph(
                     metrics["cache_hits"] += 1
                     output = cache[signature]
                 else:
-                    response = internal.post(
-                        base + "/internal/tools",
-                        headers=headers,
-                        json=dict(name=name, arguments=args),
-                        timeout=remaining,
-                    )
-                    output = (
-                        response.json()
-                        if response.is_success
-                        else {"error": response.json().get("error", "Tool rejected.")}
-                    )
+                    output = dispatch(name, args)
                     if (
                         name in {"read_file", "discover", "get_current_user"}
                         and "error" not in output
@@ -194,7 +188,10 @@ def run_graph(
     graph.add_node("execute", tools_step)
     # The platform owns the persistent proposal, expiry and authenticated resume.
     graph.add_node(
-        "review", lambda state: dict(answer="Review the proposed change below.")
+        "review",
+        obs.traced("graph.review")(
+            lambda state: dict(answer="Review the proposed change below.")
+        ),
     )
     graph.add_edge(START, "infer")
     graph.add_conditional_edges(

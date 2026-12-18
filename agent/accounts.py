@@ -1,0 +1,140 @@
+"""Authorize account changes and deliver temporary credentials only after a reviewed commit."""
+
+import telemetry as obs
+
+
+from email.message import EmailMessage
+import smtplib, ssl
+import os
+import secrets
+import sqlalchemy as sa
+from sqlalchemy import select
+from fastapi import HTTPException
+from database import jobs, now, one, require, rules, uid
+from auth import ph, origin
+
+
+@obs.traced("account.change")
+def account(repo, step, deliveries):
+    a, c, db = repo.a, repo.c, repo.db
+    t = db.users
+    cmd = step["command"].split(".")[1]
+    fields = {}
+    if cmd == "invite":
+        require(step["role"] in rules["invites"].get(a["role"], []))
+        key = uid()
+        fields = {
+            "id": key,
+            db.tenant: step.get("tenant", a["tenant"]),
+            "name": step["name"],
+            "email": step["email"].strip().lower(),
+            "role": step["role"],
+            db.version: 1,
+            "disabled": 0,
+        }
+        require(
+            not one(c, select(t).where(sa.func.lower(t.c.email) == fields["email"])),
+            "Account already exists.",
+            409,
+        )
+    else:
+        key = step["id"]
+        u = one(c, select(t).where(t.c.id == key, t.c[db.tenant] == a["tenant"]))
+        require(
+            u
+            and (
+                (
+                    cmd == "update"
+                    and key == a["id"]
+                    and a["role"] == "employee"
+                    and step.get("changes", {}).get("email", u.email) == u.email
+                )
+                or (
+                    cmd == "assign_tenant"
+                    and key == a["id"]
+                    and a["role"] == "super_admin"
+                )
+                or u.role in rules["invites"].get(a["role"], [])
+            )
+        )
+        fields[db.version] = u[db.version] + 1
+        if cmd == "update":
+            fields.update(
+                {k: v for k, v in step["changes"].items() if k in ("name", "email")}
+            )
+        elif cmd == "assign_tenant":
+            fields[db.tenant] = step["tenant"]
+        elif cmd in ("disable", "enable", "status"):
+            fields["disabled"] = int(step.get("disabled", cmd == "disable"))
+        elif cmd not in ("reset", "resend"):
+            raise HTTPException(422, "Unknown account command.")
+    if cmd in ("invite", "reset", "resend"):
+        require(
+            os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM"),
+            "Configure SMTP_HOST and SMTP_FROM for invitations.",
+            503,
+        )
+        if cmd == "resend":
+            require(u.must_change, "Account already activated.", 409)
+        temp = secrets.token_urlsafe(18)
+        fields.update(password=ph.hash(temp), must_change=1)
+        if "temp_expires" in t.c:
+            fields["temp_expires"] = now() + 86400
+        deliveries.append(
+            (
+                fields.get("email") or u.email,
+                "Workspace invitation",
+                f"Sign in at {origin} with temporary password {temp}. Change it on first login.",
+                None,
+            )
+        )
+    if cmd == "invite":
+        c.execute(t.insert().values(**fields))
+    else:
+        require(
+            c.execute(
+                t.update()
+                .where(t.c.id == key, t.c[db.version] == u[db.version])
+                .values(**fields)
+            ).rowcount
+            == 1,
+            "Account changed.",
+            409,
+        )
+    return {"id": key}
+
+
+@obs.traced("mail.batch")
+def deliver(db, batch):
+    for key, (email, subject, text, attachment) in batch:
+        with obs.span("mail.send") as delivery_span:
+            status = "delivery_unknown"
+            try:
+                msg = EmailMessage()
+                msg["To"] = email
+                msg["From"] = os.environ["SMTP_FROM"]
+                msg["Subject"] = subject
+                msg.set_content(text)
+                if attachment:
+                    msg.add_attachment(
+                        attachment,
+                        maintype="application",
+                        subtype="vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        filename="offer.docx",
+                    )
+                port = int(os.getenv("SMTP_PORT", "587"))
+                factory = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
+                with factory(os.environ["SMTP_HOST"], port, timeout=20) as smtp:
+                    if port != 465:
+                        smtp.starttls(context=ssl.create_default_context())
+                    if os.getenv("SMTP_USER"):
+                        smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+                    smtp.send_message(msg)
+                status = "sent"
+            except Exception:
+                pass
+            with db.engine.begin() as c:
+                c.execute(jobs.update().where(jobs.c.id == key).values(status=status))
+            delivery_span.update(
+                delivery=status, outcome="ok" if status == "sent" else "error"
+            )

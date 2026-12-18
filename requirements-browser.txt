@@ -1,3 +1,0 @@
-# Optional local smoke test. Install browser separately: python -m playwright install chromium
--r requirements-dev.txt
-playwright>=1.50,<2

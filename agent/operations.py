@@ -1,0 +1,440 @@
+"""Execute trusted blueprint steps in a rollback preview or an atomic confirmed transaction."""
+
+import telemetry as obs
+
+
+from datetime import date
+import os
+import json
+import time
+from sqlalchemy import select
+from fastapi import HTTPException
+from database import (
+    audit,
+    decode,
+    defaults,
+    files,
+    jobs,
+    log,
+    now,
+    one,
+    require,
+    reviews,
+    rules,
+    scoped,
+    settings,
+    uid,
+)
+from policy import grant, validate, checks, evaluate, bindings, path
+from repository import Repository
+from accounts import account
+from documents import offer_file
+
+
+def permitted(repo, name):
+    spec = rules["operations"].get(name)
+    if not spec or repo.a["role"] not in spec["roles"]:
+        return False
+    if name == "configuration.publish_document":
+        return False
+    return name not in bindings or grant(
+        repo.db,
+        repo.c,
+        repo.a,
+        *bindings[name],
+        owner=repo.a["id"],
+        target_role="employee",
+    )
+
+
+class Plan(Repository):
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.deliveries = []
+        self.preview = []
+
+    @obs.traced("operation")
+    def apply(self, name, b, depth=0):
+        require(depth <= 2 and permitted(self, name), "Operation unavailable.")
+        obs.annotate(operation=name if name in rules["operations"] else "unknown")
+        spec = rules["operations"][name]
+        validate(spec["schema"], b)
+        if name == "plan.execute":
+            require(not depth)
+            outputs = []
+
+            def resolve(v):
+                if isinstance(v, dict) and set(v) == {"from_step", "field"}:
+                    v = {"$ref": str(v["from_step"]) + "." + v["field"]}
+                if isinstance(v, dict) and set(v) == {"$ref"}:
+                    n, _, field = v["$ref"].partition(".")
+                    require(
+                        n.isdigit() and int(n) < len(outputs), "Invalid reference.", 422
+                    )
+                    return path(outputs[int(n)], field)
+                if isinstance(v, dict):
+                    return {k: resolve(value) for k, value in v.items()}
+                if isinstance(v, list):
+                    return [resolve(i) for i in v]
+                return v
+
+            for step in b["steps"]:
+                outputs.append(
+                    self.apply(step["operation"], resolve(step["input"]), depth + 1)
+                )
+            return outputs
+        if name in ("employee.create", "employee.update", "request.create"):
+            values = b.get("values", b.get("changes", {})) or {}
+            allowed = {f["key"] for f in self.cfg["fields"]} - set(
+                rules["protected_fields"]
+            )
+            require(
+                isinstance(values, dict) and set(values) <= allowed,
+                "Unknown or protected employee field.",
+                422,
+            )
+            if name == "employee.create":
+                for f in self.cfg["fields"]:
+                    if f.get("required"):
+                        require(values.get(f["key"]), f"Missing {f['key']}", 422)
+            if "email" in values:
+                validate({"type": "string", "format": "email"}, values["email"])
+        ctx = dict(
+            actor=self.a,
+            input=b,
+            steps={},
+            config=self.cfg,
+            now=int(time.time() * 1000),
+            today=date.today().isoformat(),
+        )
+        target = evaluate(spec.get("target"), ctx)
+        r = None
+        if target:
+            r = self.get(target["entity"], target["id"], name == "employee.restore")
+            require(
+                r["version"] == target["version"],
+                "Record changed. Refresh and retry.",
+                409,
+            )
+            if name in bindings:
+                require(
+                    grant(
+                        self.db,
+                        self.c,
+                        self.a,
+                        *bindings[name],
+                        owner=r["owner"],
+                        target_role="employee",
+                    )
+                )
+        ctx.update(record=r, related=self.related(r))
+        checks(spec, ctx)
+        if name == "request.approve":
+            require(
+                set(r["changes"])
+                <= {f["key"] for f in self.cfg["fields"]}
+                - set(rules["protected_fields"])
+            )
+        self.preview.append(dict(action=spec["label"], input=b))
+        for raw in spec["steps"]:
+            step = evaluate(raw, ctx)
+            result = self.execute(step, ctx, depth)
+            if raw.get("as"):
+                ctx["steps"][raw["as"]] = result
+        return {
+            **(ctx["steps"].get("employee") or r or result or {}),
+            **ctx["steps"],
+            "record": r,
+        }
+
+    @obs.traced("operation.step")
+    def execute(self, s, x, depth):
+        cmd = s["command"]
+        obs.annotate(command=cmd)
+        r = x["record"]
+        c = self.c
+        if cmd.startswith("account."):
+            if cmd == "account.update" and not s.get("changes"):
+                return {}
+            return account(self, s, self.deliveries)
+        if cmd == "record.create":
+            obj = {
+                **s["values"],
+                "entity": s["entity"],
+                "id": uid(),
+                "owner": s.get("owner") or self.a["id"],
+                "version": 0,
+                "archived": False,
+            }
+            if obj["entity"] == "evidence":
+                require(
+                    not self.query("evidence", {"sha": obj["sha"]}),
+                    "Document already attached.",
+                    409,
+                )
+            return self.save(obj)
+        if cmd.startswith("record."):
+            if s.get("target"):
+                r = self.get(s["entity"], s["target"])
+            if cmd == "record.transition":
+                wf = rules["entities"][r["entity"]]["workflow"]
+                event = wf["events"][s["event"]]
+                require(
+                    r[wf["field"]] in event["from"], "Invalid workflow transition.", 409
+                )
+                checks(event, x)
+                r[wf["field"]] = event["to"]
+            elif cmd == "record.patch":
+                require(
+                    not {
+                        "id",
+                        "owner",
+                        "entity",
+                        "version",
+                        "archived",
+                        "tenant",
+                        "role",
+                        "password",
+                    }.intersection(s["values"])
+                )
+                r.update(s["values"])
+            elif cmd in ("record.archive", "record.unarchive"):
+                r["archived"] = cmd == "record.archive"
+            else:
+                raise HTTPException(422, "Unsupported record command.")
+            return self.save(r)
+        if cmd == "blob.link":
+            f = self.blob(s["id"])
+            require(
+                not s.get("require_text") or f.text.strip(),
+                "Document has no readable text.",
+                422,
+            )
+            return {"id": f.id, "sha": f.digest}
+        if cmd == "bulk.import":
+            f = self.blob(s["id"])
+            require(f.mime == "application/vnd.ms-excel")
+            data = json.loads(f.text)
+            require(0 < len(data) <= 100, "Import 1–100 rows at a time.", 422)
+            for row in data:
+                self.apply(
+                    s["operation"],
+                    {"values": {k: str(v) for k, v in row.items() if v is not None}},
+                    depth + 1,
+                )
+            return len(data)
+        if cmd == "artifact.render":
+            return offer_file(c, self.a, x["steps"]["offer"])
+        if cmd == "email.enqueue":
+            require(
+                os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM"),
+                "Configure SMTP before sending.",
+                503,
+            )
+            u = self.db.users
+            recipient = one(
+                c,
+                select(u).where(
+                    u.c.id == s["recipient"], u.c[self.db.tenant] == self.tenant
+                ),
+            )
+            require(recipient and recipient.id == r["owner"])
+            file = one(
+                c,
+                select(files).where(
+                    files.c.tenant == self.tenant, files.c.id == r["files"][0]
+                ),
+            )
+            require(file, "Offer document unavailable.", 404)
+            self.deliveries.append(
+                (recipient.email, s["subject"], s["text"], file.content)
+            )
+            return {}
+        if cmd == "workflow.start":
+            require(
+                s["definition"] in self.cfg.get("workflows", {}),
+                "Unknown workflow.",
+                422,
+            )
+            definition = s["definition"]
+            tasks = self.cfg["workflows"][definition]["steps"]
+            return self.save(
+                dict(
+                    entity="workflows",
+                    owner=r["owner"],
+                    id=uid(),
+                    version=0,
+                    employee_id=r["id"],
+                    definition=definition,
+                    state=tasks[0]["id"],
+                    tasks=tasks,
+                )
+            )
+        if cmd == "workflow.advance":
+            tasks = r["tasks"]
+            i = next((i for i, t in enumerate(tasks) if t["id"] == r["state"]), None)
+            require(i is not None and tasks[i]["owner"] == self.a["role"])
+            r["state"] = tasks[i + 1]["id"] if i + 1 < len(tasks) else "completed"
+            return self.save(r)
+        if cmd == "tenant.create":
+            key = uid()
+            cfg = {**defaults, "company": {**defaults["company"], "name": s["name"]}}
+            c.execute(
+                settings.insert().values(id=key, version=1, payload=json.dumps(cfg))
+            )
+            return {"id": key}
+        if cmd == "job.resolve":
+            require(
+                s["status"] in ("completed", "cancelled")
+                and s["expected"] == "delivery_unknown",
+                "Check the mailbox and explicitly complete or cancel an uncertain delivery.",
+                422,
+            )
+            require(
+                c.execute(
+                    jobs.update()
+                    .where(
+                        scoped(jobs, self.a),
+                        jobs.c.id == s["id"],
+                        jobs.c.status == "delivery_unknown",
+                    )
+                    .values(status=s["status"])
+                ).rowcount
+                == 1,
+                "Delivery status changed.",
+                409,
+            )
+            return {}
+        if cmd in ("config.publish", "config.restore"):
+            require(
+                self.revision == x["input"]["expected_revision"],
+                "Configuration changed.",
+                409,
+            )
+            cfg = s.get("value")
+            if cmd == "config.restore":
+                entry = one(
+                    c,
+                    select(audit).where(
+                        audit.c.id == s["id"],
+                        audit.c.event == "config.snapshot",
+                        audit.c.tenant == self.tenant,
+                    ),
+                )
+                require(entry)
+                cfg = decode(entry.payload)
+            require(
+                isinstance(cfg, dict)
+                and set(defaults) <= set(cfg)
+                and {"name", "email", "phone"} <= {f["key"] for f in cfg["fields"]},
+                "Incomplete configuration.",
+                422,
+            )
+            log(c, self.a, "config.snapshot", self.cfg)
+            row = one(c, select(settings).where(settings.c.id == self.tenant))
+            if row:
+                require(
+                    c.execute(
+                        settings.update()
+                        .where(
+                            settings.c.id == self.tenant,
+                            settings.c.version == self.revision,
+                        )
+                        .values(version=self.revision + 1, payload=json.dumps(cfg))
+                    ).rowcount
+                    == 1
+                )
+            else:
+                c.execute(
+                    settings.insert().values(
+                        id=self.tenant,
+                        version=self.revision + 1,
+                        payload=json.dumps(cfg),
+                    )
+                )
+            return {}
+        raise HTTPException(422, "Unsupported command.")
+
+
+@obs.traced("review.preview")
+def propose(db, c, a, name, b):
+    plan = Plan(db, c, a)
+    # Nothing in a preview may send mail or commit changes.
+    savepoint = c.begin_nested()
+    try:
+        plan.apply(name, b)
+    finally:
+        savepoint.rollback()
+    key = uid()
+    obs.annotate(review_ref=obs.review_ref(key))
+    data = dict(name=name, input=b, preview=plan.preview, origin_trace=obs.trace_id())
+    c.execute(
+        reviews.insert().values(
+            id=key,
+            actor=a["id"],
+            tenant=a["tenant"],
+            status="pending",
+            revision=plan.revision,
+            payload=json.dumps(data),
+            expires=now() + 900,
+        )
+    )
+    card = dict(
+        type="action_proposal",
+        token=key,
+        steps=[{"action": i["action"]} for i in plan.preview],
+        dry_run=[
+            {"sample": [{"name": json.dumps(i["input"], ensure_ascii=False)}]}
+            for i in plan.preview
+        ],
+    )
+    return {"proposal": key, "ui": card}
+
+
+@obs.traced("review.decision")
+def decide(db, c, a, key, verb):
+    require(verb in ("confirm", "cancel"))
+    obs.annotate(decision=verb, review_ref=obs.review_ref(key))
+    status = "completed" if verb == "confirm" else "cancelled"
+    row = one(
+        c,
+        reviews.update()
+        .where(
+            scoped(reviews, a),
+            reviews.c.id == key,
+            reviews.c.status == "pending",
+            reviews.c.expires > now(),
+        )
+        .values(status=status)
+        .returning(reviews),
+    )
+    require(row, "Review expired or already used.", 409)
+    source = decode(row.payload)
+    obs.annotate(
+        origin_trace=source.get("origin_trace"),
+        operation=(
+            source["name"] if source["name"] in rules["operations"] else "unknown"
+        ),
+    )
+    batch = []
+    if verb == "confirm":
+        plan = Plan(db, c, a)
+        require(plan.revision == row.revision, "Configuration changed.", 409)
+        data = decode(row.payload)
+        plan.apply(data["name"], data["input"])
+        for delivery in plan.deliveries:
+            job = uid()
+            batch.append((job, delivery))
+            c.execute(
+                jobs.insert().values(
+                    id=job,
+                    tenant=a["tenant"],
+                    actor=a["id"],
+                    recipient=delivery[0],
+                    status="pending",
+                    created=now(),
+                    payload="{}",
+                )
+            )
+    log(c, a, "review." + verb, {"id": key})
+    return {"type": "action_result", "status": status}, batch

@@ -5,8 +5,8 @@ export default defineConfig({
   build: { outDir: "dist", emptyOutDir: true },
   server: {
     proxy: {
-      "/api": "http://127.0.0.1:3000",
-      "/assets/favicon.svg": "http://127.0.0.1:3000",
+      "/api": "http://127.0.0.1:8000",
+      "/assets/favicon.svg": "http://127.0.0.1:8000",
     },
   },
 });

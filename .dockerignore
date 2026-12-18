@@ -1,15 +1,11 @@
-# Keep local data, generated output and secrets out of the build context.
-.env
+# Only package application sources and build inputs.
+.env*
+.git
 **/node_modules
 **/__pycache__
 **/.pytest_cache
 **/dist
 **/*.sqlite*
+**/*.db
 data
-.git
-
-**/node_modules
-.env
-**/__pycache__
-**/.pytest_cache
-data
+tests

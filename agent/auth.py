@@ -1,0 +1,306 @@
+"""Password and Google login, server-side sessions and CSRF protection."""
+
+import telemetry as obs
+
+
+import base64, hashlib, secrets, threading, urllib.parse
+from collections import defaultdict, deque
+import httpx, bcrypt
+from argon2 import PasswordHasher
+from argon2.exceptions import VerificationError, InvalidHashError
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import RedirectResponse
+from google.oauth2.id_token import verify_oauth2_token
+from google.auth.transport.requests import Request as GoogleRequest
+import os
+import secrets
+import sqlalchemy as sa
+from sqlalchemy import select
+from fastapi import HTTPException
+from database import links, now, one, require, sessions, sha, states, uid
+
+router = APIRouter()
+ph = PasswordHasher(memory_cost=19456, time_cost=2, parallelism=1)
+origin = (
+    os.getenv("APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:8000"
+).rstrip("/")
+secure = origin.startswith("https://")
+client = os.getenv("GOOGLE_CLIENT_ID")
+secret = os.getenv("GOOGLE_CLIENT_SECRET")
+google = bool(
+    client
+    and secret
+    and os.getenv("FEATURE_GOOGLE_LOGIN", "true").lower() not in ("0", "false")
+)
+callback = origin + "/api/auth/google/callback"
+buckets = defaultdict(deque)
+lock = threading.Lock()
+
+
+def throttle(key, limit=15):
+    with lock:
+        q = buckets[key]
+        while q and q[0] < now() - 60:
+            q.popleft()
+        require(len(q) < limit, "Too many requests. Try again in a minute.", 429)
+        q.append(now())
+
+
+def check(p, h):
+    try:
+        if h.startswith("$argon2"):
+            return ph.verify(h, p)
+        if h.startswith("$2"):
+            return bcrypt.checkpw(p.encode(), h.encode())
+        salt, digest = h.split(":")
+        return secrets.compare_digest(
+            hashlib.scrypt(
+                p.encode(), salt=salt.encode(), n=16384, r=8, p=1, dklen=64
+            ).hex(),
+            digest,
+        )
+    except (ValueError, VerificationError, InvalidHashError, AttributeError, TypeError):
+        return False
+
+
+def public(a):
+    return {
+        **{k: a[k] for k in ("id", "tenant", "role", "email", "name", "must_change")},
+        "tenant_id": a["tenant"],
+        "has_password": a["password"] != "!google-only!",
+    }
+
+
+def issue(c, a, response):
+    token, csrf = uid() + uid(), uid() + uid()
+    c.execute(sessions.delete().where(sessions.c.expires < now()))
+    c.execute(
+        sessions.insert().values(
+            id=sha(token),
+            tenant=a["tenant"],
+            actor=a["id"],
+            csrf=csrf,
+            version=a["version"],
+            expires=now() + 28800,
+        )
+    )
+    response.set_cookie(
+        "session", token, httponly=True, secure=secure, samesite="lax", max_age=28800
+    )
+    return dict(user=public(a), csrf_token=csrf)
+
+
+def actor(req, c, allow_change=False):
+    db = req.app.state.db
+    s = one(
+        c,
+        select(sessions).where(
+            sessions.c.id == sha(req.cookies.get("session", "")),
+            sessions.c.expires > now(),
+        ),
+    )
+    require(s, "Please sign in.", 401)
+    row = one(c, select(db.users).where(db.users.c.id == s.actor))
+    require(
+        row
+        and not row.disabled
+        and row[db.version] == s.version
+        and row[db.tenant] == s.tenant,
+        "Session expired.",
+        401,
+    )
+    if req.method != "GET":
+        require(
+            secrets.compare_digest(
+                req.headers.get("x-csrf-token", "").encode(), s.csrf.encode()
+            ),
+            "Invalid CSRF token.",
+        )
+    require(
+        allow_change or not row.must_change, "Change your temporary password first."
+    )
+    return dict(db.identity(row), csrf=s.csrf)
+
+
+@router.get("/api/features")
+def features():
+    return {"FEATURE_GOOGLE_LOGIN": google}
+
+
+@router.post("/api/auth/login")
+@obs.traced("auth.login")
+def login(req: Request, res: Response, b: dict):
+    email = str(b.get("email", "")).strip().lower()
+    throttle("ip" + req.client.host, 45)
+    throttle("email" + sha(email))
+    db = req.app.state.db
+    with db.engine.begin() as c:
+        r = one(c, select(db.users).where(sa.func.lower(db.users.c.email) == email))
+        require(
+            r
+            and not r.disabled
+            and (
+                not r.get("temp_expires") or not r.must_change or r.temp_expires > now()
+            )
+            and check(b.get("password", ""), r.password),
+            "Invalid credentials.",
+            401,
+        )
+        return issue(c, db.identity(r), res)
+
+
+@router.get("/api/auth/session")
+@obs.traced("auth.session")
+def session(req: Request):
+    with req.app.state.db.engine.connect() as c:
+        a = actor(req, c, True)
+        return dict(user=public(a), csrf_token=a["csrf"])
+
+
+@router.post("/api/auth/logout")
+@obs.traced("auth.logout")
+def logout(req: Request, res: Response):
+    with req.app.state.db.engine.begin() as c:
+        actor(req, c, True)
+        c.execute(sessions.delete().where(sessions.c.id == sha(req.cookies["session"])))
+    res.delete_cookie("session")
+    return {"ok": True}
+
+
+@router.post("/api/auth/password")
+@obs.traced("auth.password")
+def password(req: Request, b: dict):
+    db = req.app.state.db
+    with db.engine.begin() as c:
+        a = actor(req, c, True)
+        require(
+            check(b.get("old_password", ""), a["password"]),
+            "Incorrect current password.",
+        )
+        p = b.get("new_password", "")
+        require(
+            isinstance(p, str) and 12 <= len(p) <= 256 and p != b.get("old_password"),
+            "Choose a different 12–256 character password.",
+            422,
+        )
+        require(
+            c.execute(
+                db.users.update()
+                .where(db.users.c.id == a["id"], db.users.c[db.version] == a["version"])
+                .values(
+                    **{
+                        "password": ph.hash(p),
+                        "must_change": 0,
+                        db.version: a["version"] + 1,
+                    }
+                )
+            ).rowcount
+            == 1,
+            "Account changed.",
+            409,
+        )
+    return {"ok": True}
+
+
+@router.get("/api/auth/google/start")
+@obs.traced("oauth.start")
+def start(req: Request):
+    require(google, "Google login is disabled.", 503)
+    throttle("google" + req.client.host)
+    state, nonce, verifier = uid() + uid(), uid(), secrets.token_urlsafe(48)
+    with req.app.state.db.engine.begin() as c:
+        c.execute(states.delete().where(states.c.expires < now()))
+        c.execute(
+            states.insert().values(
+                id=sha(state), nonce=nonce, verifier=verifier, expires=now() + 300
+            )
+        )
+    challenge = (
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+        .decode()
+        .rstrip("=")
+    )
+    params = dict(
+        client_id=client,
+        redirect_uri=callback,
+        response_type="code",
+        scope="openid email profile",
+        state=state,
+        nonce=nonce,
+        code_challenge=challenge,
+        code_challenge_method="S256",
+    )
+    res = RedirectResponse(
+        "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(params)
+    )
+    res.set_cookie(
+        "oauth", state, max_age=300, secure=secure, httponly=True, samesite="lax"
+    )
+    return res
+
+
+@router.get("/api/auth/google/callback")
+@obs.traced("oauth.callback")
+def finish(req: Request, state: str, code: str):
+    require(state and req.cookies.get("oauth") == state)
+    db = req.app.state.db
+    with db.engine.begin() as c:
+        r = one(
+            c,
+            states.delete()
+            .where(states.c.id == sha(state), states.c.expires > now())
+            .returning(states),
+        )
+        require(r)
+    try:
+        token = (
+            httpx.post(
+                "https://oauth2.googleapis.com/token",
+                data=dict(
+                    code=code,
+                    client_id=client,
+                    client_secret=secret,
+                    redirect_uri=callback,
+                    grant_type="authorization_code",
+                    code_verifier=r.verifier,
+                ),
+                timeout=20,
+            )
+            .raise_for_status()
+            .json()
+        )
+        g = verify_oauth2_token(token["id_token"], GoogleRequest(), client)
+    except Exception:
+        raise HTTPException(403, "Google verification failed.")
+    require(g.get("nonce") == r.nonce and g.get("email_verified") is True)
+    res = RedirectResponse("/", 303)
+    res.delete_cookie("oauth")
+    with db.engine.begin() as c:
+        u = one(
+            c,
+            select(db.users).where(
+                sa.func.lower(db.users.c.email) == g["email"].lower()
+            ),
+        )
+        require(
+            u and not u.disabled and not u.must_change,
+            "An activated workspace account is required.",
+        )
+        require(not u.get("google_sub") or u.google_sub == g["sub"])
+        if db.identities is not None:
+            t = db.identities
+            old = one(
+                c,
+                select(t).where(
+                    t.c.provider == "google",
+                    sa.or_(t.c.user_id == u.id, t.c.subject == g["sub"]),
+                ),
+            )
+            require(not old or (old.user_id == u.id and old.subject == g["sub"]))
+        link = one(c, select(links).where(links.c.id == u.id))
+        if link:
+            require(link.subject == g["sub"])
+        else:
+            c.execute(links.insert().values(id=u.id, subject=g["sub"]))
+        issue(c, db.identity(u), res)
+    return res

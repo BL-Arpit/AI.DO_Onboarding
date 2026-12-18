@@ -1,82 +1,51 @@
-# AI.DO — existing database, Python agent pipeline, React UI
+# AI.DO | Python backend
 
-The production React interface retains the **RBAC-vision** continuous-chat layout, Onboarding selector and + action menu, with a white palette, modest rounded corners and an original AI.DO vector mark. Signed-in identity and Sign out are at the top right. The account rail, starter prompts and copy below the composer are removed. There is **one ongoing chat** with no history picker. Python remains the model-driven agent pipeline; existing databases are retained.
+One FastAPI service handles browser requests, sessions, file processing, database work and LangGraph. Tool calls are Python functions. Only the frontend build stage requires Node. There is no Express service, internal HTTP bridge or separate agent process.
 
-## Deploy on the existing Render service
+## Deploy to Render
 
-For an existing service, merge render.env into Environment after verifying the tunnel address. Clear OLLAMA_API_KEY. Keep database, MongoDB, and Google credentials unchanged. Use /health for health checks. Only use render.yaml for a new service with an existing AI.DO database. Supply the verified tunnel base URL ending in /v1 and add existing MongoDB settings if used.
-1. Commit these application files to the deployed branch. Keep the existing database and environment variables, especially `DATABASE_URL`, `MONGODB_URI` and `MONGODB_DATABASE`.
-2. Use the root **Dockerfile**, with `DATABASE_LAYOUT=existing`. Remove any old custom start-command override such as `uvicorn app.main:app`; the image starts the JavaScript platform and Python agent together.
-3. Keep your existing Groq/model credentials. `GROQ_MODEL=qwen/qwen3.8-27b` remains supported by the request profile in `config/runtime.json`. Set `APP_URL` to the public service URL, or use Render's `RENDER_EXTERNAL_URL`.
-4. Deploy and sign in again. Existing user IDs and password hashes remain in their native tables. No new administrator is created when users already exist.
+Use a clean checkout on rbac/workflow. Preserve secrets outside Git and back up the existing database. Replace the previous application source with the contents of this ZIP at the repository root. Remove the obsolete platform directory, scripts/start.mjs and old Compose configuration from the deployment branch. Do not run the earlier cleanup script. It targeted a different package.
 
-Python runs the LangGraph workflow in `agent/workflow.py`. See [workflow architecture](docs/ARCHITECTURE.md) and [file guide](docs/FILES.md). JavaScript supplies authenticated tools, transactions, database compatibility, document/mail connectors and history reading. React supplies the interface. Python does not import the old application database repository or need psycopg/libpq.
+Use the root Dockerfile. Clear any Docker command override. Set health check path to /health. Use a staging copy of the existing PostgreSQL database for the first deployment. Keep DATABASE_LAYOUT=existing and DATABASE_URL. Existing mode requires populated AI.DO users and employees tables. It adds aido_py_* support tables and updates native users and employees when reviewed operations are committed. The database role needs table-creation permissions. Sessions are new. Sign in again.
 
-## Interface and ongoing history
+Set APP_URL to the HTTPS service origin or rely on RENDER_EXTERNAL_URL. In Google OAuth allow the exact callback https://YOUR-SERVICE.onrender.com/api/auth/google/callback and provide GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Only previously activated accounts can use Google login. SMTP invitations use a temporary password followed by a mandatory password change. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM before inviting users. Use a TLS-capable mail server. A failed delivery must be checked manually.
 
-The active UI is split into login, message, attachment, results, settings and employee modules. Replace the previous source tree when upgrading so the unused alternative workspace is removed. Keep deployment secrets outside the repository.
- 
-The ongoing conversation has a stable user/company identifier across reloads. Its timeline reads original private MongoDB messages and `_pages` archives, plus earlier runtime SQL messages belonging to the same authenticated account/company. Native SQL history is a fallback when no original Mongo conversation exists. Older messages remain paginated through Load earlier messages. Continuing the conversation writes only new runtime messages; it does not copy, migrate or delete source history. Old confirmation tokens and saved agent state are not restored.
+For Ollama supply LLM_PROVIDER=ollama, OLLAMA_MODEL=qwen2.5:7b and OLLAMA_BASE_URL ending in /v1. Set the verified current endpoint directly on Render. Leave OLLAMA_API_KEY unset for a keyless deployment. Never reuse an expired tunnel address. Model requests contain workspace context and may include document content. For Groq set LLM_PROVIDER=groq, GROQ_API_KEY and GROQ_MODEL. No service secret or agent URL is required. TELEMETRY_ENABLED=false disables workflow and request counters.
 
-Keep the existing `MONGODB_URI`, `MONGODB_DATABASE` and `MONGODB_CONVERSATION_COLLECTION` (default: `agent_private_threads_v2`). Mongo connectivity failures are reported rather than treated as an empty history. The native business tables and database URL remain unchanged.
+## Service map
 
-## Approver
+| Python module under agent/ | Responsibility |
+|---|---|
+| main.py | FastAPI startup, middleware, uploads, review endpoints and React delivery |
+| auth.py, accounts.py | Session checks, Google OAuth, account changes and SMTP |
+| database.py, repository.py | SQLAlchemy tables, database reflection, record scopes and versions |
+| history.py, chat.py | Private thread history, per-turn lease and chat response |
+| pipeline.py, workflow.py | Construct and execute the LangGraph turn |
+| providers.py, context_builder.py | Model connection, bounded history and tool selection |
+| tools.py, policy.py | Tool dispatch, blueprint checks and authorization |
+| operations.py | Preview through rollback, single-use approval and atomic commit |
+| documents.py | PDF, images, Word and Excel processing |
+| telemetry.py | Workflow timing, token estimates and retry counts |
 
-HR admins can approve another person's submitted onboarding, including an application they prepared. No one can approve their own onboarding. The `hr_approver` and legacy `operation` checker roles can review documents, approve onboarding and return an application for correction; they cannot create employees, edit their details, administer accounts or change settings. Use Invite approver in the + menu to invite a checker. Native database permissions and role constraints remain additional checks; no live account or native permission rule is changed by this package.
+config/tools.json contains the tool schemas. config/blueprint.json contains role and operation definitions. config/company.json holds the default organization settings. config/runtime.json defines model budgets. frontend/ contains the React client.
 
-## Owner capacity in company configuration
+## Compatibility boundaries
 
-`config/company.json` supplies defaults; each company's published configuration can override them:
+Test before production. This is a fresh Python implementation. It does not replicate every historical adapter. Existing users and employees use native SQL tables. Other new records and approvals use Python support tables. Existing aido_agent_records views, when present, supply historical records until first change. Older document binaries, job queues, sessions and pending approvals are not migrated. A new private thread can seed up to 60 prior text messages from the existing agent SQL table, MongoDB or legacy SQL in that order. MongoDB is optional. It is not used for new writes. Older archived pages are not imported. Do not run two backend versions against the same production data.
 
-```json
-"access": {
-  "role_limits": { "owner": null, "super_admin": 1 },
-  "require_different_maker": false
-}
-```
+Complex conditional, team and field-level policy rules need review before rollout. Test each role using a database clone. Unrecognized restrictions may block operations. Document OCR handles the first ten PDF pages and local Tesseract. Workbook imports use field keys and support up to 100 rows per approved import. Search is bounded name matching. The previous vector index, Markdown configuration publishing, old signed invitation URLs, advanced reporting/export adapters and background mail retry worker are not implemented. A process restart interrupts an active model turn. SMTP runs after commit and is not retried automatically. Check delivery status before resending.
 
-`owner: null` allows any number of owners. A positive integer such as 5, 10 or 25 sets that company's active-owner cap. There is no fixed two-owner cap. The generic invitation interpreter checks current active accounts plus invitations in the pending plan. Confirmation rechecks settings and rejects stale proposals. Existing accounts are not removed when a cap is lowered.
+## Local verification
 
-Change this through the company configuration publication flow; authorized agents discover the full current configuration and propose the updated document for confirmation. Defaults also apply to older saved company configurations missing the access section, without rewriting native rows. Owner-invitation permissions remain controlled by `config/blueprint.json` and native policy; capacity does not grant permission to invite.
+With Python 3.12, Node 24, Poppler and Tesseract available, run from the repository root in PowerShell.
 
-Setting `require_different_maker` to true additionally prevents the last person who edited an application from approving it. The default false allows HR to prepare and approve another employee's onboarding. Self-approval is always forbidden.
-
-## Existing business data and permissions
-
-Native users, employees, documents/uploads, offers/files, requests and workflow tables remain authoritative. Namespaced `aido_agent_*` tables/views hold new sessions, proposals, staged files, settings translations and runtime metadata. No business table is dropped, renamed or migrated. Both compiled `spec` policies and the older `scope`/`effect`/`conditions_json` policy layout are recognized. Explicit denies prevail. Undocumented condition predicates remain blocked; they are never ignored to grant access.
-
-Run the read-only schema preflight from the package root:
-
-```sh
-node --env-file-if-exists=.env scripts/check-existing-db.mjs
-```
-
-Keep the existing private `.env` if used locally. The example file contains placeholders, not replacement credentials. For separate services use Compose; it uses the supplied database URL rather than provisioning a new database.
-
-Settings changes publish through the generic configuration recipe. The earlier raw prose authoring language and native permission-edit publication are not implemented by this interpreter; unsupported edits fail explicitly. Model/tool definitions and recipes remain validated configuration, not arbitrary generated application code.
-
-## Verification
-
-```sh
-npm --prefix platform ci
-npm --prefix platform test
+```powershell
 python -m pip install -r agent/requirements.lock pytest
-python -m pytest -q agent
 npm --prefix frontend ci
-npm --prefix frontend test -- --run
 npm --prefix frontend run build
+npm --prefix frontend test
+$env:PYTHONPATH = "agent"
+python -m pytest -q tests
 ```
 
-Optional PostgreSQL checks use a dedicated disposable test database. Set `PG_TEST_URL` and `PG_HISTORY_TEST_URL`; compatibility-fixture resets additionally require explicit `ALLOW_TEST_DATABASE_RESET=yes` and must never point at production. `RUN_AGENT_INTEGRATION=1` enables the real Python bridge test.
-
-Local checks pass; the user's live Render deployment, MongoDB, PostgreSQL and model/mail accounts have not been accessed or changed. The supplied private environment file is not included in the package.
-
-## Role lists and empty results
-
-The agent uses `list_accounts` for role rosters, with optional `group` or `roles` filters. `config/blueprint.json` defines `account_groups.hr_approvers` as HR admins and dedicated checker roles; membership is configuration, not a Python intent handler. Queries use the existing users table and intersect company and native read permissions. Empty employee/workflow collections do not establish whether approver accounts exist.
-
-When a requested list is empty, the agent is instructed to reply only “The list is empty.” Empty structured tables are omitted, including older saved result cards. Identical cards are deduplicated within a turn. Assistant prose does not render SVG; stray SVG blocks and standalone SVG labels are removed. This does not modify source history.
-
-## Groq / local Ollama selection
-
-The chat header provides a model provider selector when profiles are configured. The supplied environment template selects Qwen 2.5 7B. For an existing .env, verify the temporary tunnel in .env.example belongs to you, run `node scripts/use-qwen.mjs` and rebuild both services. This clears OLLAMA_API_KEY and retains Groq credentials. For hosted deployments copy the model variables into the service environment. Chat history and workspace context go to the selected model. See `docs/OLLAMA.md` for Windows/Linux commands, environment settings and Render connectivity. Groq credentials are retained and never forwarded to Ollama.
+For a local smoke test only, set DATABASE_LAYOUT=development, leave DATABASE_URL unset, and set BOOTSTRAP_EMAIL and BOOTSTRAP_PASSWORD before running python -m uvicorn main:app --app-dir agent --port 8000. The first login requires a new password. Use development mode only with disposable SQLite data. Keep secrets out of Git.

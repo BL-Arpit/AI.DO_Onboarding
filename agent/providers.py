@@ -1,5 +1,9 @@
 """Resolve endpoint settings and issue non-streaming model requests."""
-import ipaddress, os, time, logging, re
+
+import telemetry as obs
+
+
+import ipaddress, os, time
 from urllib.parse import urlparse
 import httpx
 
@@ -8,18 +12,6 @@ def provider_failure(exc, cards, stage="model", provider=None):
     status = (
         exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
     )
-    detail = {}
-    if isinstance(exc, httpx.HTTPStatusError):
-        try:
-            error = exc.response.json().get("error", {})
-            detail = {
-                k: v
-                for k in ("code", "type", "param")
-                if isinstance((v := error.get(k)), str)
-                and re.fullmatch(r"[A-Za-z0-9_.-]{1,80}", v)
-            }
-        except (ValueError, AttributeError):
-            pass
     if isinstance(exc, httpx.TimeoutException):
         code, answer = (
             "model_timeout",
@@ -70,17 +62,7 @@ def provider_failure(exc, cards, stage="model", provider=None):
             "agent_tools_unavailable",
             "The agent could not reach its authenticated workspace tools. Check the platform and agent service connection.",
         )
-    logging.getLogger("aido.agent").warning(
-        "Agent request failed: stage=%s status=%s type=%s code=%s",
-        stage,
-        status,
-        type(exc).__name__,
-        code,
-    )
-    if detail:
-        logging.getLogger("aido.agent").warning(
-            "Provider diagnostic: %s", json.dumps(detail)
-        )
+    obs.annotate(outcome="error", reason=code, provider_http_status=status)
     return {"answer": answer, "cards": cards, "unavailable": True, "error_code": code}
 
 
@@ -167,6 +149,7 @@ def timeout_seconds(profile, key, fallback):
     return value
 
 
+@obs.traced("model.call")
 def complete(client, profile, messages, functions, limit, deadline, timeout, metrics):
     selected, model, key, url, effort = profile
     payload = dict(model=model, messages=messages, temperature=0.1, stream=False)

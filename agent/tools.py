@@ -1,0 +1,151 @@
+"""Serve authorized read tools and prepare proposals. No tool can approve a change."""
+
+import telemetry as obs
+
+
+import os
+from sqlalchemy import select
+from fastapi import HTTPException
+from database import config, jobs, require, rows, rules, scoped
+from operations import permitted, propose
+from repository import Repository
+from auth import public
+from policy import grant
+
+
+def providers():
+    profiles = config("runtime")["providers"]
+    enabled = {
+        "ollama": os.getenv("OLLAMA_BASE_URL"),
+        "groq": os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY"),
+    }
+    options = [
+        dict(id=k, label=p["label"]) for k, p in profiles.items() if enabled.get(k)
+    ]
+    preferred = os.getenv("LLM_PROVIDER")
+    return dict(
+        options=options,
+        default=(
+            preferred
+            if enabled.get(preferred)
+            else options[0]["id"] if options else None
+        ),
+    )
+
+
+def catalog(repo):
+    return {
+        **repo.cfg,
+        "revision": repo.revision,
+        "model_providers": providers(),
+        "operations": [
+            dict(id=k, label=v["label"])
+            for k, v in rules["operations"].items()
+            if permitted(repo, k)
+        ],
+        "entities": [
+            dict(id=k, label=v["label"])
+            for k, v in rules["entities"].items()
+            if repo.a["role"] in v["read"]
+        ],
+    }
+
+
+def table_result(name, data):
+    return dict(rows=data, ui=dict(type="runtime_table", title=name, rows=data))
+
+
+@obs.traced("tool.dispatch")
+def call(db, c, a, name, b):
+    obs.annotate(tool=name if name in TOOL_NAMES else "unknown")
+    repo = Repository(db, c, a)
+    if name == "get_current_user":
+        return public(a)
+    if name == "discover":
+        k = b.get("operation")
+        if not k:
+            return catalog(repo)
+        require(permitted(repo, k))
+        op = rules["operations"][k]
+        return dict(id=k, label=op["label"], schema=op["schema"])
+    if name in ("propose_operation", "propose_plan"):
+        return (
+            propose(db, c, a, "plan.execute", b)
+            if name == "propose_plan"
+            else propose(db, c, a, b["operation"], b["input"])
+        )
+    if name == "get_record":
+        r = repo.get(b["entity"], b["id"])
+        return dict(record=r, ui=dict(type="runtime_record", record=r))
+    if name == "query_records":
+        return table_result(
+            b["entity"],
+            repo.query(
+                b["entity"],
+                b.get("where"),
+                b.get("archived", False),
+                b.get("limit", 20),
+            ),
+        )
+    if name == "open_view":
+        view = next((v for v in repo.cfg["views"] if v["id"] == b["view"]), None)
+        require(view)
+        data = repo.query(view["entity"], view.get("where"))
+        return table_result(
+            view["label"], [{k: r.get(k) for k in view["columns"]} for r in data]
+        )
+    if name == "search_context":
+        text = b["text"].casefold()
+        return dict(
+            matches=[
+                {k: r.get(k) for k in ("entity", "id", "name", "status")}
+                for spec in catalog(repo)["entities"]
+                for r in repo.query(spec["id"])
+                if text in str(r.get("name", "")).casefold()
+            ][:20]
+        )
+    if name == "list_accounts":
+        t = db.users
+        roles = set(rules["account_reads"].get(a["role"], []))
+        require(roles)
+        if b.get("group"):
+            roles &= set(rules["account_groups"][b["group"]]["roles"])
+        if b.get("roles"):
+            roles &= set(b["roles"])
+        q = select(t.c.id, t.c.name, t.c.email, t.c.role, t.c.disabled).where(
+            t.c[db.tenant] == a["tenant"], t.c.role.in_(roles)
+        )
+        if not b.get("include_disabled"):
+            q = q.where(t.c.disabled == 0)
+        return table_result(
+            "Accounts",
+            [
+                u
+                for u in rows(c, q.limit(100))
+                if grant(db, c, a, "accounts", "read", u["id"], u["role"])
+            ],
+        )
+    if name == "list_deliveries":
+        return table_result(
+            "Deliveries",
+            rows(
+                c,
+                select(jobs.c.id, jobs.c.status, jobs.c.created)
+                .where(scoped(jobs, a))
+                .order_by(jobs.c.created.desc())
+                .limit(50),
+            ),
+        )
+    if name == "read_file":
+        f = repo.blob(b["id"])
+        i = b.get("offset", 0)
+        return dict(
+            id=f.id,
+            filename=f.filename,
+            text=f.text[i : i + min(b.get("limit", 8000), 12000)],
+            total=len(f.text),
+        )
+    raise HTTPException(422, "Unknown tool.")
+
+
+TOOL_NAMES = frozenset(t["function"]["name"] for t in config("tools"))
