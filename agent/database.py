@@ -209,9 +209,13 @@ class Database:
         def reflect(name):
             return Table(name, native, autoload_with=self.engine)
 
-        self.reset_runs = (
-            reflect("aido_reset_runs") if "aido_reset_runs" in names else None
-        )
+        self.reset_runs = None
+        for name in ("aido_py_reset_runs", "aido_reset_runs"):
+            if name in names:
+                candidate = reflect(name)
+                if {"id", "tenant"} <= set(candidate.c.keys()):
+                    self.reset_runs = candidate
+                    break
         self.previous = (
             reflect("aido_agent_messages") if "aido_agent_messages" in names else None
         )

@@ -7,7 +7,7 @@ from database import connect, now
 
 CONFIRM = "PURGE_KEEP_SUPER_ADMIN"
 ledger = sa.Table(
-    "aido_reset_runs",
+    "aido_py_reset_runs",
     sa.MetaData(),
     sa.Column("id", sa.String, primary_key=True),
     sa.Column("tenant", sa.String, nullable=False),
@@ -24,6 +24,14 @@ def reset(conn, *, preview=False):
             raise RuntimeError(
                 "Use a fresh reset- followed by 32 lowercase hex digits."
             )
+        # The host may already own a reset table with different required columns.
+        if sa.inspect(conn).has_table("aido_reset_runs"):
+            legacy = sa.Table("aido_reset_runs", sa.MetaData(), autoload_with=conn, resolve_fks=False)
+            if "id" not in legacy.c:
+                raise RuntimeError("Cannot verify previous reset IDs. Reset stopped.")
+            if conn.scalar(sa.select(legacy.c.id).where(legacy.c.id == run)):
+                print("Reset already recorded by the previous version. Skipping.")
+                return
         ledger.create(conn, checkfirst=True)
         if conn.scalar(sa.select(ledger.c.id).where(ledger.c.id == run)):
             print("Reset already completed. Skipping.")
