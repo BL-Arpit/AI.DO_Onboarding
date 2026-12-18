@@ -48,6 +48,8 @@ def run(turn, dispatch, transport=None, *, metrics):
         functions = select_tools(
             turn.request, json.loads((ROOT / "config/tools.json").read_text())
         )
+        if "sheet_review" in turn.context:
+            functions = []
         return run_graph(
             messages,
             functions,

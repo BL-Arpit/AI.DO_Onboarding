@@ -1,4 +1,5 @@
 // Coordinate the chat workspace, session and conversation controls.
+import SheetPanel from "./SheetPanel";
 import { useAttachment } from "./useAttachment";
 import React from "react";
 import { useState, useEffect, useRef } from "react";
@@ -27,14 +28,33 @@ import { Result } from "./results";
 import { runtimeRequest } from "./vision-transport";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import "./stitch.css";
 async function request(path, options = {}) {
   return runtimeRequest(path, options);
 }
 
 export function App() {
+  const [sheet, setSheet] = useState(null);
+  const dirtySheet = useRef(false);
+  function openSheet(id) {
+    if (id === sheet) return;
+    if (dirtySheet.current && !window.confirm("Discard unsaved cell edits?"))
+      return;
+    dirtySheet.current = false;
+    setSheet(id);
+    if (location.search.includes("sheet="))
+      window.history.replaceState(null, "", id ? "/?sheet=" + id : "/");
+  }
+
   const [session, setSession] = useState(null),
     [loading, setLoading] = useState(true),
     [thread, setThread] = useState(null);
+  useEffect(() => {
+    if (!session) {
+      setSheet(null);
+      dirtySheet.current = false;
+    }
+  }, [session]);
   const [fields, setFields] = useState([]),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -105,6 +125,8 @@ export function App() {
       });
     }
     setThread(current);
+    const initial = new URLSearchParams(location.search).get("sheet");
+    if (initial && /^[a-f0-9]{32}$/.test(initial)) setSheet(initial);
     if (current.warnings?.length) setError(current.warnings.join(" "));
   }
   useEffect(() => {
@@ -154,7 +176,16 @@ export function App() {
     setFresh(next.messages.length - 1);
   }
 
-  async function send(text, extra = {}) {
+  async function send(
+    text,
+    extra = {},
+    activeSheet = sheet,
+    reviewOnly = false,
+  ) {
+    if (dirtySheet.current) {
+      setError("Save edits before sending this sheet to AI.");
+      return;
+    }
     if (!thread || !text.trim()) return;
     await perform(async () => {
       setMenu(false);
@@ -168,6 +199,9 @@ export function App() {
         method: "POST",
         body: {
           ...(provider ? { provider } : {}),
+          ...(activeSheet
+            ? { sheet_id: activeSheet, review_sheet: reviewOnly }
+            : {}),
           text: Object.keys(extra).filter((k) => k !== "action").length
             ? text + "\nDetails supplied in the form: " + JSON.stringify(extra)
             : text,
@@ -194,6 +228,7 @@ export function App() {
     setPending,
     api,
     reveal,
+    openSheet,
     setMenu,
     setError,
   });
@@ -324,11 +359,6 @@ export function App() {
                   ShieldCheck,
                   () => send("Review documents", { action: "review" }),
                 ],
-                [
-                  "Export master sheet",
-                  FileText,
-                  () => send("Export master Excel", { action: "export" }),
-                ],
               ];
   const actions = [
     ["Upload document", Paperclip, () => input.current.click()],
@@ -395,7 +425,7 @@ export function App() {
             </div>
           </div>
           <div className="header-account">
-            {!!documentPolicy.model_providers?.options?.length && (
+            {!!documentPolicy?.model_providers?.options?.length && (
               <select
                 className="provider-select"
                 aria-label="Model provider"
@@ -414,7 +444,7 @@ export function App() {
               <strong>{session.user.name || session.user.email}</strong>
               <small>
                 {ROLES[role] || role}
-                {documentPolicy.name ? ` · ${documentPolicy.name}` : ""}
+                {documentPolicy?.name ? ` · ${documentPolicy.name}` : ""}
               </small>
             </div>
             <button
@@ -471,42 +501,51 @@ export function App() {
                       });
                   }}
                 >
-                  {message.data && (
-                    <Result
-                      csrf={session.csrf_token}
-                      onSaved={async () => {
-                        try {
-                          reveal(
-                            await api(
-                              "/api/conversations/" +
-                                encodeURIComponent(thread.id),
-                            ),
-                          );
-                        } catch (e) {
-                          setError(
-                            "Changes saved. Reload the workspace to refresh the view.",
-                          );
+                  {message.data?.[0]?.type === "sheet" ? (
+                    <button
+                      className="sheet-link"
+                      onClick={() => openSheet(message.data[0].id)}
+                    >
+                      Open spreadsheet ↗
+                    </button>
+                  ) : (
+                    message.data && (
+                      <Result
+                        csrf={session.csrf_token}
+                        onSaved={async () => {
+                          try {
+                            reveal(
+                              await api(
+                                "/api/conversations/" +
+                                  encodeURIComponent(thread.id),
+                              ),
+                            );
+                          } catch (e) {
+                            setError(
+                              "Changes saved. Reload the workspace to refresh the view.",
+                            );
+                          }
+                        }}
+                        data={message.data}
+                        active={
+                          message.data.type === "schema_choice"
+                            ? i === messages.length - 1
+                            : message.data.id ===
+                              (["setup", "owner_invite"].includes(
+                                message.data.type,
+                              )
+                                ? thread.active_setup
+                                : message.data.type === "employee_draft"
+                                  ? thread.active_draft
+                                  : thread.active_confirmation)
                         }
-                      }}
-                      data={message.data}
-                      active={
-                        message.data.type === "schema_choice"
-                          ? i === messages.length - 1
-                          : message.data.id ===
-                            (["setup", "owner_invite"].includes(
-                              message.data.type,
-                            )
-                              ? thread.active_setup
-                              : message.data.type === "employee_draft"
-                                ? thread.active_draft
-                                : thread.active_confirmation)
-                      }
-                      role={role}
-                      busy={busy}
-                      fields={fields}
-                      send={send}
-                      choose={() => input.current.click()}
-                    />
+                        role={role}
+                        busy={busy}
+                        fields={fields}
+                        send={send}
+                        choose={() => input.current.click()}
+                      />
+                    )
                   )}
                 </Message>
               ))}
@@ -726,6 +765,30 @@ export function App() {
           />
         </footer>
       </section>
+      {sheet && thread && (
+        <SheetPanel
+          key={sheet}
+          id={sheet}
+          thread={thread.id}
+          api={api}
+          busy={busy}
+          dirty={dirtySheet}
+          close={() => openSheet(null)}
+          saved={async (id) => {
+            openSheet(id);
+            reveal(await api("/api/conversations/" + thread.id));
+          }}
+          review={(id) => {
+            if (window.innerWidth <= 900) openSheet(null);
+            send(
+              "Explain the sheet_review findings on required fields, duplicate emails and the import row limit. Do not import.",
+              {},
+              id,
+              true,
+            );
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 // Render password access and configured Google authentication.
 import React from "react";
 import { useState, useEffect } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sun, Moon } from "lucide-react";
 import { formValues, Mark, Field, ErrorLine } from "./ui";
 import { GoogleButton } from "./AuthScreen";
 import { runtimeRequest } from "./vision-transport";
 export function Access({ change, error, busy, onSubmit }) {
+  const [dark, toggle] = useState(false);
   const [google, setGoogle] = useState(false);
   useEffect(() => {
     if (!change)
@@ -14,15 +15,29 @@ export function Access({ change, error, busy, onSubmit }) {
         .catch(() => setGoogle(false));
   }, [change]);
   return (
-    <div className="access-page">
-      <div className="access-wordmark">AI.DO</div>
-      <div className="access-card">
+    <div className={dark ? "access-page night" : "access-page"}>
+      <button
+        className="theme-key"
+        aria-label="Toggle dark mode"
+        onClick={() => toggle(!dark)}
+      >
+        {dark ? <Sun size={18} /> : <Moon size={18} />}
+      </button>
+      <div className="access-wordmark">
+        <Mark /> AI.DO
+      </div>
+      <div className="identity">
         <Mark large />
-        <h1>{change ? "Make it yours." : "Welcome back."}</h1>
+        <small>Enterprise Automation OS</small>
+        <strong>AI.DO</strong>
+        <p>Intelligent workspace operations.</p>
+      </div>
+      <div className="access-card">
+        <h1>{change ? "Make it yours." : "Sign in to workspace"}</h1>
         <p>
           {change
             ? "Choose your password to open your workspace."
-            : "Your people. Your process. One conversation."}
+            : "Continue to your onboarding workspace."}
         </p>
         {!change && google && <GoogleButton disabled={busy} />}
         <form
@@ -70,7 +85,7 @@ export function Access({ change, error, busy, onSubmit }) {
           )}
           <ErrorLine text={error} />
           <button className="btn primary" disabled={busy}>
-            {busy ? "Please wait…" : change ? "Set password" : "Continue"}
+            {busy ? "Please wait…" : change ? "Set password" : "Sign in"}
             <ArrowRight size={16} />
           </button>
         </form>

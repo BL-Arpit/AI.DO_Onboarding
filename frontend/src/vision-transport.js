@@ -93,6 +93,7 @@ export async function runtimeRequest(path, options = {}) {
       ...options,
       body: { filename: file.name, base64, thread_id: id },
     });
+    if (staged.mime === "application/vnd.ms-excel") return { sheet: staged };
     const kind = options.body.get("document_type");
     return thread(
       await wire("/api/conversations/" + encodeURIComponent(id) + "/turn", {

@@ -50,7 +50,7 @@ def extract(name, raw):
     if ext in (".xls", ".xlsx"):
         if ext == ".xlsx":
             book = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
-            sheet = book.active
+            sheet = book.worksheets[0]
             require(
                 (sheet.max_column or 0) <= 100 and (sheet.max_row or 0) <= 2001,
                 "Workbook exceeds 2,000 rows or 100 columns.",
@@ -70,9 +70,19 @@ def extract(name, raw):
                 sheet.nrows <= 2001 and sheet.ncols <= 100, "Workbook too large.", 422
             )
             data = [sheet.row_values(i) for i in range(sheet.nrows)]
-        keys = [str(k).strip().lower().replace(" ", "_") for k in data[0]]
+        require(len(data) > 1, "Include a header and at least one row.", 422)
+        keys = [str(k or "").strip().lower().replace(" ", "_") for k in data[0]]
+        require(
+            all(0 < len(k) <= 256 for k in keys) and len(set(keys)) == len(keys),
+            "Use unique, nonempty column names.",
+            422,
+        )
+        data = [data[0]] + [
+            row for row in data[1:] if any(v is not None and v != "" for v in row)
+        ]
+        require(len(data) > 1, "Workbook has no data rows.", 422)
         return "application/vnd.ms-excel", json.dumps(
-            [dict(zip(keys, row)) for row in data[1:] if any(row)], default=str
+            [dict(zip(keys, row)) for row in data[1:]], default=str, allow_nan=False
         )
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "source"

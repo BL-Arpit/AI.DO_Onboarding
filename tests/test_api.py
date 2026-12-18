@@ -131,7 +131,7 @@ def test_upload(client):
     r = client.post("/api/uploads", json=payload)
     assert r.status_code == 200, r.text
     path = "/api/files/" + r.json()["id"]
-    assert client.get(path).content == f.getvalue()
+    assert client.get(path).status_code == 403
     login(client, "employee")
     assert client.get(path).status_code == 403
 
@@ -259,3 +259,59 @@ def test_approval_from_chat(client, monkeypatch):
         == 200
     )
     assert client.get(path).json()["messages"][-1]["data"][0]["status"] == "completed"
+
+
+def test_sheet(client, monkeypatch):
+    import io
+    from openpyxl import Workbook
+
+    book = Workbook()
+    ws = book.active
+    ws.append(["Name", "Email", "Phone"])
+    ws.append(["Sample", "sample@example.org", "1234"])
+    ws.append(["Second", "sample@example.org", None])
+    f = io.BytesIO()
+    book.save(f)
+    thread = client.get("/api/conversation-home").json()["id"]
+    payload = dict(
+        thread_id=thread,
+        filename="new.xlsx",
+        base64=base64.b64encode(f.getvalue()).decode(),
+    )
+    source = client.post("/api/uploads", json=payload).json()["id"]
+    url = "/api/sheets/" + source
+    assert client.get("/api/files/" + source).status_code == 403
+    edit = dict(thread_id=thread, edits=[dict(row=1, column="phone", value="9876")])
+    assert (
+        client.post(
+            url + "/revisions", json=edit, headers={"x-csrf-token": "wrong"}
+        ).status_code
+        == 403
+    )
+    key = client.post(url + "/revisions", json=edit).json()["id"]
+    assert client.get(url).json()["rows"][1]["phone"] is None
+    assert client.get("/api/sheets/" + key).json()["rows"][1]["phone"] == "9876"
+    monkeypatch.setenv("GROQ_API_KEY", "synthetic")
+    monkeypatch.setenv("GROQ_MODEL", "model")
+    monkeypatch.setenv("GROQ_OUTPUT_TOKENS", "300")
+
+    def model(req):
+        body = json.loads(req.content)
+        assert body["max_completion_tokens"] == 300 and "tools" not in body
+        assert "sample@example.org" not in str(body)
+        review = json.loads(body["messages"][-1]["content"])["context"]["sheet_review"]
+        assert review["examples"] == [dict(row=2, missing=[], duplicate_email=True)]
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": "Duplicate found"}}]}
+        )
+
+    monkeypatch.setattr(
+        app.state, "transport", httpx.MockTransport(model), raising=False
+    )
+    r = client.post(
+        "/api/conversations/" + thread + "/turn",
+        json=dict(provider="groq", sheet_id=key, review_sheet=True, text="Review"),
+    )
+    assert r.json()["messages"][-1]["text"] == "Duplicate found"
+    login(client, "employee")
+    assert client.get(url).status_code == 404

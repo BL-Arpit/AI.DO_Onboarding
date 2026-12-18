@@ -139,6 +139,23 @@ def call(db, c, a, name, b):
     if name == "read_file":
         f = repo.blob(b["id"])
         i = b.get("offset", 0)
+        if f.mime == "application/vnd.ms-excel":
+            import json
+
+            data = json.loads(f.text)
+            sample = []
+            for row in data[i : i + 15]:
+                if len(json.dumps(sample + [row])) > 3600:
+                    break
+                sample.append(row)
+            return dict(
+                id=f.id,
+                rows=sample,
+                total_rows=len(data),
+                offset=i,
+                more=i + len(sample) < len(data),
+                offset_unit="rows",
+            )
         return dict(
             id=f.id,
             filename=f.filename,

@@ -26,7 +26,7 @@ from database import (
     scoped,
     uid,
 )
-import auth, chat
+import auth, chat, sheets
 from auth import actor
 from accounts import deliver
 from documents import stage
@@ -70,6 +70,7 @@ async def startup(app):
 app = FastAPI(lifespan=startup, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.router)
 app.include_router(chat.router)
+app.include_router(sheets.router)
 
 
 @app.middleware("http")
@@ -163,7 +164,12 @@ def upload(req: Request, b: dict):
             chat.scoped_thread(c, a, b["thread_id"])
         result = stage(c, a, b)
         if b.get("thread_id"):
-            chat.append(c, a, b["thread_id"], "user", "Attached " + result["filename"])
+            if result["mime"] == sheets.EXCEL:
+                sheets.attach(c, a, b["thread_id"], result)
+            else:
+                chat.append(
+                    c, a, b["thread_id"], "user", "Attached " + result["filename"]
+                )
         return result
 
 
@@ -178,13 +184,12 @@ def download(req: Request, key: str):
             c, select(files).where(files.c.tenant == a["tenant"], files.c.id == key)
         )
         require(f, "File unavailable.", 404)
-        if f.actor != a["id"]:
-            require(
-                any(
-                    key in r.get("files", []) or key == r.get("signed_blob")
-                    for r in repo.query("offers", limit=10000)
-                )
-            )
+        # Only application-generated offer artifacts are eligible for download.
+        require(
+            any(key in r.get("files", []) for r in repo.query("offers", limit=10000)),
+            "Uploads are private and cannot be downloaded.",
+            403,
+        )
         return Response(
             f.content, media_type=f.mime, headers={"Content-Disposition": "attachment"}
         )

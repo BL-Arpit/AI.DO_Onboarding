@@ -163,11 +163,47 @@ def turn(req: Request, key: str, b: dict):
             ],
         )
 
+        active = b.get("sheet_id")
+        if active:
+            f = Repository(db, c, a).blob(active)
+            require(f.mime == "application/vnd.ms-excel", "Invalid sheet.", 422)
+            table = json.loads(f.text)
+            context["active_sheet"] = {
+                "id": active,
+                "filename": f.filename,
+                "rows": len(table),
+                "columns": list(table[0])[:30] if table else [],
+            }
+            context["uploads"] = [{"id": active, "filename": f.filename}]
+            if b.get("review_sheet") is True:
+                from sheets import summary
+
+                context = {"sheet_review": summary(table, schema["fields"])}
+                history = []
+
     def dispatch(name, args):
         try:
             with db.engine.begin() as c:
                 current = actor(req, c)
                 require(scoped_thread(c, current, key).run == token)
+                if active and name == "read_file":
+                    require(args.get("id") == active, "Read the active revision only.")
+                if active and name in ("propose_operation", "propose_plan"):
+
+                    def verify(value):
+                        if isinstance(value, dict):
+                            if "blob_id" in value:
+                                require(
+                                    value["blob_id"] == active,
+                                    "Use the active revision.",
+                                )
+                            for item in value.values():
+                                verify(item)
+                        elif isinstance(value, list):
+                            for item in value:
+                                verify(item)
+
+                    verify(args)
                 return call(db, c, current, name, args)
         except HTTPException as e:
             return {"error": e.detail}

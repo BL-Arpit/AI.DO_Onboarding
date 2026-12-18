@@ -27,12 +27,13 @@ export function Mark({ large = false }) {
         aria-hidden="true"
       >
         <path
-          d="M5 25 14 7h4l9 18M9 19h14"
+          d="M9.5 25L15.5 8.5L21.5 25M11.8 19.5C14 17.5 17 17.5 19.2 19.5"
           stroke="currentColor"
-          strokeWidth="2.8"
+          strokeWidth="2.4"
+          strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <circle cx="25" cy="7" r="3" fill="currentColor" />
+        <circle cx="23.5" cy="9.5" r="2.2" fill="currentColor" />
       </svg>
     </span>
   );

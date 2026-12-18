@@ -112,11 +112,6 @@ export function RuntimeResult({ data, csrf, onSaved }) {
             </tbody>
           </table>
         </div>
-        {data.download && (
-          <a className="btn" href={data.download}>
-            Download
-          </a>
-        )}
       </section>
     );
   }

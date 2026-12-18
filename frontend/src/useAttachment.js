@@ -7,6 +7,7 @@ export function useAttachment({
   setPending,
   api,
   reveal,
+  openSheet,
   setMenu,
   setError,
 }) {
@@ -39,7 +40,10 @@ export function useAttachment({
         "/api/conversations/" + thread.id + "/attachment",
         { method: "POST", body },
       );
-      reveal(current);
+      if (current.sheet) {
+        openSheet(current.sheet.id);
+        reveal(await api("/api/conversations/" + thread.id));
+      } else reveal(current);
       setFile(null);
     });
   }

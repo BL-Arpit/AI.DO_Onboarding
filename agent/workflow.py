@@ -41,6 +41,17 @@ def run_graph(
     metrics,
 ):
     selected, model, key, *_ = profile
+    if selected == "groq":
+        import os
+
+        settings = {**settings}
+        for field, var in (
+            ("max_turn_tokens", "GROQ_TURN_TOKENS"),
+            ("output_tokens", "GROQ_OUTPUT_TOKENS"),
+        ):
+            settings[field] = min(
+                settings[field], max(1, int(os.getenv(var, settings[field])))
+            )
     validators = {
         f["function"]["name"]: Draft202012Validator(f["function"]["parameters"])
         for f in functions
