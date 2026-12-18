@@ -1,3 +1,4 @@
+"""Check schema validation, agent boundaries and proposal handling."""
 import ast
 import json
 import os
@@ -165,9 +166,16 @@ class PipelineTests(unittest.TestCase):
         model_calls = 0
         outputs = [
             {"rows": [], "ui": {"kind": "table", "title": "Accounts", "rows": []}},
-            {"rows": [{"name": "Reviewer"}], "ui": {"kind": "table", "rows": [{"name": "Reviewer"}]}},
-            {"rows": [{"name": "Reviewer"}], "ui": {"kind": "table", "rows": [{"name": "Reviewer"}]}},
+            {
+                "rows": [{"name": "Reviewer"}],
+                "ui": {"kind": "table", "rows": [{"name": "Reviewer"}]},
+            },
+            {
+                "rows": [{"name": "Reviewer"}],
+                "ui": {"kind": "table", "rows": [{"name": "Reviewer"}]},
+            },
         ]
+
         def respond(request):
             nonlocal model_calls
             if request.url.path == "/internal/schema":
@@ -176,12 +184,37 @@ class PipelineTests(unittest.TestCase):
                 return httpx.Response(200, json=outputs.pop(0))
             model_calls += 1
             if model_calls <= 3:
-                message = {"tool_calls": [{"id": str(model_calls), "type": "function", "function": {"name": "custom_tool", "arguments": '{"query":"synthetic"}'}}]}
+                message = {
+                    "tool_calls": [
+                        {
+                            "id": str(model_calls),
+                            "type": "function",
+                            "function": {
+                                "name": "custom_tool",
+                                "arguments": '{"query":"synthetic"}',
+                            },
+                        }
+                    ]
+                }
             else:
                 message = {"content": "Reviewer is listed."}
-            return httpx.Response(200, json={"choices": [{"message": message}], "usage": {"total_tokens": 10}})
-        with patch.dict(os.environ, {"SERVICE_SECRET": "x" * 40, "LLM_API_KEY": "synthetic-key", "LLM_MODEL": "synthetic-model"}):
-            result = run(Turn(capability="opaque", request="List accounts", context={}), httpx.MockTransport(respond))
+            return httpx.Response(
+                200,
+                json={"choices": [{"message": message}], "usage": {"total_tokens": 10}},
+            )
+
+        with patch.dict(
+            os.environ,
+            {
+                "SERVICE_SECRET": "x" * 40,
+                "LLM_API_KEY": "synthetic-key",
+                "LLM_MODEL": "synthetic-model",
+            },
+        ):
+            result = run(
+                Turn(capability="opaque", request="List accounts", context={}),
+                httpx.MockTransport(respond),
+            )
         self.assertEqual(len(result["cards"]), 1)
         self.assertEqual(result["cards"][0]["rows"][0]["name"], "Reviewer")
 

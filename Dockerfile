@@ -1,3 +1,4 @@
+# Build the React client and run Node and Python together on Render.
 FROM node:24-bookworm-slim AS ui
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
@@ -15,7 +16,7 @@ RUN pip install --no-cache-dir -r agent/requirements.lock
 COPY platform/package*.json ./platform/
 RUN cd platform && npm ci --omit=dev --no-audit --no-fund
 COPY platform/src ./platform/src
-COPY agent/pipeline.py ./agent/pipeline.py
+COPY agent/*.py ./agent/
 COPY config ./config
 COPY scripts ./scripts
 COPY --from=ui /build/frontend/dist ./frontend/dist

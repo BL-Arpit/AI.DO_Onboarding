@@ -1,3 +1,4 @@
+# Run the separate local development services.
 services:
   platform:
     build:
@@ -28,6 +29,7 @@ services:
       GROQ_MODEL: "${GROQ_MODEL:-}"
       GROQ_BASE_URL: "${GROQ_BASE_URL:-}"
       LLM_PROVIDER: "${LLM_PROVIDER:-}"
+      TELEMETRY_ENABLED: "${TELEMETRY_ENABLED:-true}"
       OLLAMA_BASE_URL: "${OLLAMA_BASE_URL:-}"
       OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
       OLLAMA_API_KEY: "${OLLAMA_API_KEY:-}"

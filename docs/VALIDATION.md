@@ -1,22 +1,7 @@
-# Validation — light interface and configured owner capacity
+# Verification
 
-Source UI: RBAC-vision, commit 7bcc883878559c8c042ba5e3ad8bbd4bffa973b2. Its continuous-chat layout and request/result adapters remain; the palette and header were updated as requested.
+The local Vite production build passed. The retained frontend suite passed 15 tests. Python passed 15 tests. The platform passed 45 tests, including the HTTP integration test using a simulated model and real Python workflow. Two PostgreSQL tests were skipped locally. The retired alternative interface and its tests are outside this distribution.
 
-| Check | Result |
-| --- | --- |
-| JavaScript suite, including real Python tool bridge | 44 passed; 2 PostgreSQL-only tests skipped because no local PostgreSQL server is installed in this session |
-| Frontend suite | 28 passed, including active entry/header, action menu, confirmation and sign-out |
-| Python pipeline/provider suite | 12 passed (4 unittest pipeline tests plus 8 provider tests run directly) |
-| React production build | Passed |
+The included GitHub workflow provisions disposable PostgreSQL databases and uses synthetic data. Never point test variables at production. Hosted CI, the full Docker image, the live Render service, real Google sign-in, model inference and production databases have not been verified in this revision.
 
-New engine tests create six owners in one company, enforce a configured cap, reject stale invitations after configuration changes, inherit unlimited defaults for existing configurations, reject invalid limits, keep configuration private to authorized roles, verify HR approval of another person, forbid self-approval, test optional maker separation, and restrict checker capabilities.
-
-History, existing compiled/legacy permission layouts, native data preservation, authentication, CSRF, invitation claims and reviewed commits remain covered by the JavaScript suite. Mongo history uses a deterministic fixture. The bridge uses a local model fixture through the real Python pipeline; no live Groq request is made.
-
-No rendered browser acceptance or screenshots are claimed: this environment has no usable Chromium binary. Docker images were not built. Live Render, PostgreSQL, MongoDB, Groq and mail accounts were not accessed or changed. Private environment files are excluded from the package.
-
-Additional regressions verify account rosters when employees/workflows are empty, configured approver membership, role filtering, disabled accounts and cross-company isolation; omission of empty UI tables; plain SVG-free assistant prose; and pipeline suppression of empty/duplicate cards. The real provider was not called, so natural-language tool selection was not live-tested against Groq.
-
-Provider regressions cover server-configured choice validation, absence of credentials/endpoints in browser choices, explicit remote private HTTP opt-in, rejection of public/metadata plain-HTTP targets, separation of Groq and Ollama credentials, Ollama-compatible request parameters and the active frontend selector. Ollama was simulated, not contacted on a real PC. Local inference quality and speed have not been benchmarked.
-
-Timeout regressions verify independent local turn/request budgets, bounds validation, unchanged Groq budget, and connection versus inference timeout classification. The platform timeout and capability/conversation leases derive from the same configured turn budget. No long real wait or inference on the user's PC was performed.
+Use the root Dockerfile on Render. Retain the existing environment and verify the temporary Ollama URL before sending any data. After deployment check /health, authenticate with a test account, submit a synthetic document, refresh a pending review and cancel it. Verify the cancellation survives a reload. Check Render logs for workflow and request events.

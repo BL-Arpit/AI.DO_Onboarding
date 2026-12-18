@@ -10,14 +10,12 @@ For an existing service, merge render.env into Environment after verifying the t
 3. Keep your existing Groq/model credentials. `GROQ_MODEL=qwen/qwen3.8-27b` remains supported by the request profile in `config/runtime.json`. Set `APP_URL` to the public service URL, or use Render's `RENDER_EXTERNAL_URL`.
 4. Deploy and sign in again. Existing user IDs and password hashes remain in their native tables. No new administrator is created when users already exist.
 
-Python runs only the model/tool loop in `agent/pipeline.py`. JavaScript supplies authenticated tools, transactions, database compatibility, document/mail connectors and history reading. React supplies the interface. Python does not import the old application database repository or need psycopg/libpq.
+Python runs the LangGraph workflow in `agent/workflow.py`. See [workflow architecture](docs/ARCHITECTURE.md) and [file guide](docs/FILES.md). JavaScript supplies authenticated tools, transactions, database compatibility, document/mail connectors and history reading. React supplies the interface. Python does not import the old application database repository or need psycopg/libpq.
 
 ## Interface and ongoing history
 
-`frontend/src/main.jsx` is the production entry copied from RBAC-vision. Request/result adapters connect that UI to the current generic runtime. The earlier AgentWorkspace modules are not mounted. Source details and hashes are in `docs/UI_SOURCE.md`.
-
-The branch's + menu provides role-specific actions. Tasks are sent to the model with supplied form details; it selects the available tools. Review cards confirm through the existing CSRF-protected proposal API. They do not rely on model-generated “Confirm” text to commit writes. Identity is read from the authenticated account. Assistant text is displayed without Markdown decoration.
-
+The active UI is split into login, message, attachment, results, settings and employee modules. Replace the previous source tree when upgrading so the unused alternative workspace is removed. Keep deployment secrets outside the repository.
+ 
 The ongoing conversation has a stable user/company identifier across reloads. Its timeline reads original private MongoDB messages and `_pages` archives, plus earlier runtime SQL messages belonging to the same authenticated account/company. Native SQL history is a fallback when no original Mongo conversation exists. Older messages remain paginated through Load earlier messages. Continuing the conversation writes only new runtime messages; it does not copy, migrate or delete source history. Old confirmation tokens and saved agent state are not restored.
 
 Keep the existing `MONGODB_URI`, `MONGODB_DATABASE` and `MONGODB_CONVERSATION_COLLECTION` (default: `agent_private_threads_v2`). Mongo connectivity failures are reported rather than treated as an empty history. The native business tables and database URL remain unchanged.
@@ -62,7 +60,8 @@ Settings changes publish through the generic configuration recipe. The earlier r
 ```sh
 npm --prefix platform ci
 npm --prefix platform test
-python -m pytest agent/test_pipeline.py agent/test_provider.py
+python -m pip install -r agent/requirements.lock pytest
+python -m pytest -q agent
 npm --prefix frontend ci
 npm --prefix frontend test -- --run
 npm --prefix frontend run build

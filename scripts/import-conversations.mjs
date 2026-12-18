@@ -1,3 +1,4 @@
+// Import existing conversation history into the platform.
 // Import a mongoexport --jsonArray dump for accounts already present in the existing database. Never revives pending plans.
 import { readFile } from "node:fs/promises";
 import { Store, id } from "../platform/src/store.js";
@@ -21,7 +22,9 @@ try {
       String(document.user_id),
     );
     if (!user)
-      throw Error("Conversation owner is missing; use the database containing the original accounts.");
+      throw Error(
+        "Conversation owner is missing; use the database containing the original accounts.",
+      );
     const key = "legacy-thread-" + String(document.thread_id || document._id);
     if (!threads.has(key)) {
       if (await store.one("SELECT id FROM threads WHERE id=?", key))

@@ -1,3 +1,4 @@
+// Verify credentials, manage sessions and throttle authentication.
 import {
   randomBytes,
   createHash,

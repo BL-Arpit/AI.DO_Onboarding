@@ -1,3 +1,4 @@
+// Index eligible workspace content and validate semantic search hits.
 // Rebuildable semantic index. Stored records and permission checks remain authoritative.
 import { createHash } from "node:crypto";
 import { blueprint, unpack } from "./engine.js";
@@ -169,7 +170,10 @@ export async function semanticSearch(engine, actor, text, fetcher = fetch) {
     const p = hit.payload;
     if (p?.tenant !== actor.tenant) continue;
     try {
-      const row = await engine.store.redactRecord(actor,await engine.read(actor, p.entity, p.id));
+      const row = await engine.store.redactRecord(
+        actor,
+        await engine.read(actor, p.entity, p.id),
+      );
       if (row.version !== p.version) continue;
       matches.push({
         entity: p.entity,

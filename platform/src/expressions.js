@@ -1,3 +1,4 @@
+// Evaluate declarative workflow expressions.
 // Small data expression interpreter. No eval, imports, generated code or SQL.
 import { fail } from "./store.js";
 const forbidden = new Set(["__proto__", "prototype", "constructor"]);

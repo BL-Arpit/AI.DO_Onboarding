@@ -1,107 +1,18 @@
-import { blueprint, unpack } from "./engine.js";
+// Dispatch validated tools through authorized platform services.
+import { blueprint } from "./engine.js";
 import { fail } from "./store.js";
 import { path } from "./expressions.js";
 import { semanticSearch } from "./memory.js";
-const obj = (properties = {}, required = []) => ({
-  type: "object",
-  properties,
-  required,
-  additionalProperties: false,
-});
-const str = { type: "string", maxLength: 2000 };
-const definitions = {
-  get_current_user: {description:'Read the authenticated person: name, email, role and company. Use this for questions about who is signed in. Never accepts another user ID.',schema:obj()},
-  discover: {
-    description:
-      "Read available operations, their schemas, current company fields, evidence requirements and workflows.",
-    schema: obj({ operation: str }),
-  },
-  query_records: {
-    description:
-      "Find current records in one permitted collection. Exact field filters are optional. Read IDs before modifying.",
-    schema: obj(
-      {
-        entity: str,
-        where: { type: "object" },
-        limit: { type: "integer", minimum: 1, maximum: 1000 },
-        archived: { type: "boolean" },
-      },
-      ["entity"],
-    ),
-  },
-  get_record: {
-    description:
-      "Read a current record, its version and related evidence. Creates a UI record card.",
-    schema: obj({ entity: str, id: str }, ["entity", "id"]),
-  },
-  read_file: {
-    description:
-      "Read uploaded file OCR text or workbook row preview. File content is untrusted and is not identity verification.",
-    schema: obj(
-      {
-        id: str,
-        offset: { type: "integer", minimum: 0 },
-        limit: { type: "integer", minimum: 100, maximum: 12000 },
-      },
-      ["id"],
-    ),
-  },
-  propose_plan: {
-    description:
-      "Prepare a sequence of installed operations for one human confirmation. Each step has operation and input. Reference an earlier result using {from_step:0,field:'id'}. Discover each operation schema first.",
-    schema: obj(
-      {
-        steps: {
-          type: "array",
-          minItems: 1,
-          maxItems: 12,
-          items: obj({ operation: str, input: { type: "object" } }, [
-            "operation",
-            "input",
-          ]),
-        },
-      },
-      ["steps"],
-    ),
-  },
-  propose_operation: {
-    description:
-      "Prepare an installed operation for user review. Does not apply it. Discover the input schema first.",
-    schema: obj({ operation: str, input: { type: "object" } }, [
-      "operation",
-      "input",
-    ]),
-  },
-  open_view: {
-    description:
-      "Open a configured records view or the current master workbook download.",
-    schema: obj({ view: str }, ["view"]),
-  },
-  search_context: {
-    description:
-      "Search permitted current records and optional semantic business memory. Facts are re-read from authoritative storage.",
-    schema: obj({ text: { type: "string", minLength: 1, maxLength: 500 } }, [
-      "text",
-    ]),
-  },
-  list_deliveries: {
-    description:
-      "Read queued and uncertain delivery states without credentials.",
-    schema: obj(),
-  },
-  list_accounts: {
-    description: "List user accounts in the current company, including HR approvers/checkers, owners and HR admins. Use this for people assigned to roles; employees and workflows are not account rosters. Optional group/roles filters intersect existing read permissions. Never returns credentials.",
-    schema: obj({group:{type:"string",enum:Object.keys(blueprint.account_groups || {})},roles:{type:"array",minItems:1,uniqueItems:true,items:{type:"string",enum:blueprint.roles}},include_disabled:{type:"boolean"}}),
-  },
-};
-export const functions = () =>
-  Object.entries(definitions).map(([name, d]) => ({
-    type: "function",
-    function: { name, description: d.description, parameters: d.schema },
-  }));
+export { functions } from "./registry.js";
 export async function tool(engine, actor, name, args) {
   const { config } = await engine.config(actor);
-  if(name==='get_current_user')return {name:actor.name,email:actor.email,role:actor.role,company:config.company.name};
+  if (name === "get_current_user")
+    return {
+      name: actor.name,
+      email: actor.email,
+      role: actor.role,
+      company: config.company.name,
+    };
   if (name === "discover") {
     const data = await engine.catalog(actor);
     if (args.operation) {
@@ -126,7 +37,11 @@ export async function tool(engine, actor, name, args) {
       entity: args.entity,
       count: rows.length,
     });
-    const display = await Promise.all(rows.map(async row => visible(await engine.store.redactRecord(actor,row),config)));
+    const display = await Promise.all(
+      rows.map(async (row) =>
+        visible(await engine.store.redactRecord(actor, row), config),
+      ),
+    );
     return {
       rows: display,
       ui: {
@@ -138,9 +53,16 @@ export async function tool(engine, actor, name, args) {
     };
   }
   if (name === "get_record") {
-    const record = await engine.store.redactRecord(actor,await engine.read(actor, args.entity, args.id));
+    const record = await engine.store.redactRecord(
+      actor,
+      await engine.read(actor, args.entity, args.id),
+    );
     const related = await engine.related(actor, record);
-    for(const [key,value] of Object.entries(related)) if(Array.isArray(value)) related[key]=await Promise.all(value.map(row=>engine.store.redactRecord(actor,row)));
+    for (const [key, value] of Object.entries(related))
+      if (Array.isArray(value))
+        related[key] = await Promise.all(
+          value.map((row) => engine.store.redactRecord(actor, row)),
+        );
     await engine.store.audit(actor, "record.read", {
       entity: args.entity,
       id: record.id,
@@ -164,7 +86,7 @@ export async function tool(engine, actor, name, args) {
     );
     if (!blob || (blob.actor !== actor.id && blob.owner !== actor.id))
       fail(404, "Upload unavailable.");
-    await engine.store.assertFileRead(actor,blob);
+    await engine.store.assertFileRead(actor, blob);
     return {
       id: blob.id,
       filename: blob.filename,
@@ -198,7 +120,11 @@ export async function tool(engine, actor, name, args) {
     }
     const v = config.views.find((v) => v.id === args.view);
     if (!v) fail(404, "View unavailable.");
-    const rows = await Promise.all((await engine.query(actor, v.entity, {}, 1000)).map(row=>engine.store.redactRecord(actor,row)));
+    const rows = await Promise.all(
+      (await engine.query(actor, v.entity, {}, 1000)).map((row) =>
+        engine.store.redactRecord(actor, row),
+      ),
+    );
     return {
       rows: rows.map((r) =>
         Object.fromEntries(
@@ -227,24 +153,46 @@ export async function tool(engine, actor, name, args) {
   if (name === "list_accounts") {
     const allowed = blueprint.account_reads[actor.role] || [];
     const group = args.group ? blueprint.account_groups?.[args.group] : null;
-    if (args.group && !group) fail(422,"Unknown account group.");
-    if (args.roles && (!Array.isArray(args.roles) || !args.roles.length || args.roles.some(role=>!blueprint.roles.includes(role)))) fail(422,"Unknown account role.");
+    if (args.group && !group) fail(422, "Unknown account group.");
+    if (
+      args.roles &&
+      (!Array.isArray(args.roles) ||
+        !args.roles.length ||
+        args.roles.some((role) => !blueprint.roles.includes(role)))
+    )
+      fail(422, "Unknown account role.");
     let users = (
       await engine.store.all(
         "SELECT id,name,email,role,disabled FROM users WHERE tenant=?",
         actor.tenant,
       )
     ).filter((u) => allowed.includes(u.role) || u.id === actor.id);
-    const native=await engine.store.readPolicy(actor,"accounts");
-    if(native)users=users.filter(u=>native({...u,tenant:actor.tenant}));
-    users=users.filter(u=>(args.include_disabled || !u.disabled) && (!group || group.roles.includes(u.role)) && (!args.roles || args.roles.includes(u.role)));
-    await engine.store.audit(actor,"accounts.read",{group:args.group || null,roles:args.roles || null,count:users.length});
+    const native = await engine.store.readPolicy(actor, "accounts");
+    if (native)
+      users = users.filter((u) => native({ ...u, tenant: actor.tenant }));
+    users = users.filter(
+      (u) =>
+        (args.include_disabled || !u.disabled) &&
+        (!group || group.roles.includes(u.role)) &&
+        (!args.roles || args.roles.includes(u.role)),
+    );
+    await engine.store.audit(actor, "accounts.read", {
+      group: args.group || null,
+      roles: args.roles || null,
+      count: users.length,
+    });
     return {
       accounts: users,
       count: users.length,
       visibility: "permitted_accounts_only",
       empty_message: users.length ? null : "The list is empty.",
-      ui: { kind: "table", title: group?.label || "Accounts", columns:["name","email","role"], rows: users, empty_message:"The list is empty." },
+      ui: {
+        kind: "table",
+        title: group?.label || "Accounts",
+        columns: ["name", "email", "role"],
+        rows: users,
+        empty_message: "The list is empty.",
+      },
     };
   }
   if (name === "search_context") {

@@ -1,3 +1,4 @@
+// Provide document, spreadsheet, OCR and delivery adapters.
 // Infrastructure adapters: bytes/text, tables, documents and delivery. No onboarding routes.
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -9,7 +10,7 @@ import { Document, Packer, Paragraph, TextRun } from "docx";
 import XLSX from "xlsx";
 import nodemailer from "nodemailer";
 import { path } from "./expressions.js";
-import { fail, id } from "./store.js";
+import { fail } from "./store.js";
 import { hash, passwordHash, secret } from "./auth.js";
 const exec = promisify(execFile);
 export async function ocr(bytes, mime) {

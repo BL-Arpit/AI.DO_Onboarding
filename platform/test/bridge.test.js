@@ -1,3 +1,4 @@
+// Regression tests for bridge — Exercise the client, platform and real agent against a simulated provider.
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";

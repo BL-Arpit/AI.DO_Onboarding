@@ -1,3 +1,4 @@
+// Configure production bundling and the development API proxy.
 import { defineConfig } from "vite";
 export default defineConfig({
   base: "/",

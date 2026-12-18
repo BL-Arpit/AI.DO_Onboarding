@@ -1,3 +1,4 @@
+-- Create synthetic existing-schema SQLite tables for tests.
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_sessions(token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires REAL NOT NULL,last_seen REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_attempts(subject TEXT NOT NULL,created REAL NOT NULL);

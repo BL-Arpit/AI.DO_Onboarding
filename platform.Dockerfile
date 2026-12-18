@@ -1,3 +1,4 @@
+# Build the platform service and production web assets.
 FROM node:24-bookworm-slim AS ui
 WORKDIR /build/frontend
 COPY frontend/package*.json ./

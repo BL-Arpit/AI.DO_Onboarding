@@ -1,3 +1,4 @@
+# Keep local data, generated output and secrets out of the build context.
 .env
 **/node_modules
 **/__pycache__

@@ -1,3 +1,4 @@
+// Initialize a local environment without replacing existing secrets.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 const args = process.argv.slice(2),

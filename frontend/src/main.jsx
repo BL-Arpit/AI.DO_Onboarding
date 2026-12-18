@@ -1,13 +1,12 @@
-import {GoogleButton} from "./AuthScreen";
-import React, { useState, useEffect, useRef } from "react";
-import { createRoot } from "react-dom/client";
+// Coordinate the chat workspace, session and conversation controls.
+import { useAttachment } from "./useAttachment";
+import React from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowUp,
   Plus,
   X,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   LogOut,
   Paperclip,
   FileText,
@@ -18,68 +17,19 @@ import {
   Upload,
   Building2,
   ShieldCheck,
-  Sparkles,
-  Copy,
   CheckCheck,
   Settings2,
-  MoreHorizontal,
-  AlertCircle,
 } from "lucide-react";
+import { TYPES, ROLES, formValues, Mark, Btn, ErrorLine } from "./ui";
+import { Access } from "./login";
+import { Message } from "./messages";
+import { Result } from "./results";
+import { runtimeRequest } from "./vision-transport";
+import { createRoot } from "react-dom/client";
 import "./style.css";
-import {runtimeRequest} from "./vision-transport";
-import {RuntimeResult} from "./vision-results";
-import {plainAssistantText} from "./message-text";
-
-const TYPES = {
-  PAN_CARD: "PAN card",
-  AADHAAR_CARD: "Aadhaar",
-  BANK_PASSBOOK: "Bank passbook",
-  CHEQUE: "Cancelled cheque",
-};
-const ROLES = {
-  super_admin: "Forward engineer",
-  owner: "Owner",
-  hr_admin: "HR admin",
-  employee: "Employee",
-  hr_approver:"HR checker",
-  operation:"HR checker",
-};
-const formValues = (form) => Object.fromEntries(new FormData(form));
-function Mark({ large = false }) {
-  return (
-    <span className={"mark " + (large ? "large" : "")}>
-      <svg viewBox="0 0 32 32" width={large ? 34 : 20} height={large ? 34 : 20} fill="none" aria-hidden="true"><path d="M5 25 14 7h4l9 18M9 19h14" stroke="currentColor" strokeWidth="2.8" strokeLinejoin="round"/><circle cx="25" cy="7" r="3" fill="currentColor"/></svg>
-    </span>
-  );
+async function request(path, options = {}) {
+  return runtimeRequest(path, options);
 }
-function Btn({ children, primary = false, className = "", ...props }) {
-  return (
-    <button
-      type="button"
-      className={(primary ? "btn primary" : "btn") + " " + className}
-      {...props}
-    >
-      {children}
-    </button>
-  );
-}
-function Field({ label, ...props }) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <input {...props} />
-    </label>
-  );
-}
-function ErrorLine({ text }) {
-  return text ? (
-    <div className="error-line" role="alert">
-      <AlertCircle size={16} />
-      <span>{text}</span>
-    </div>
-  ) : null;
-}
-async function request(path, options = {}) { return runtimeRequest(path,options); }
 
 export function App() {
   const [session, setSession] = useState(null),
@@ -91,15 +41,13 @@ export function App() {
     [prompt, setPrompt] = useState("");
   const [menu, setMenu] = useState(false),
     [agent, setAgent] = useState(false);
-  const [file, setFile] = useState(null),
-    [kind, setKind] = useState(""),
-    [pending, setPending] = useState(null),
+  const [pending, setPending] = useState(null),
     [fresh, setFresh] = useState(-1);
   const [drag, setDrag] = useState(false),
     [orgs, setOrgs] = useState(null);
   const [requestForm, setRequestForm] = useState(false);
   const [documentPolicy, setDocumentPolicy] = useState(null);
-  const [provider,setProvider] = useState("");
+  const [provider, setProvider] = useState("");
   const input = useRef(),
     scroll = useRef(),
     textarea = useRef(),
@@ -150,10 +98,14 @@ export function App() {
     else
       current = await request("/api/conversations", { ...opt, method: "POST" });
     if (details.user.role === "employee" && !current.messages?.length) {
-      current = await request("/api/conversations/" + current.id + "/turn", {...opt, method:"POST", body:{text:"Get started", action:"profile"}});
+      current = await request("/api/conversations/" + current.id + "/turn", {
+        ...opt,
+        method: "POST",
+        body: { text: "Get started", action: "profile" },
+      });
     }
     setThread(current);
-    if(current.warnings?.length)setError(current.warnings.join(" "));
+    if (current.warnings?.length) setError(current.warnings.join(" "));
   }
   useEffect(() => {
     request("/api/auth/session")
@@ -173,8 +125,7 @@ export function App() {
     } catch (e) {
       setError(e.message);
       if (e.status === 401) {
-    
-    setSession(null);
+        setSession(null);
         setThread(null);
       }
     } finally {
@@ -184,8 +135,23 @@ export function App() {
     }
   }
   function reveal(current) {
-    const next=thread?.id===current.id&&thread.messages?.length?{...current,offset:thread.offset,next_cursor:thread.next_cursor,has_more:thread.has_more,messages:[...thread.messages.filter(m=>!current.messages.some(n=>n.id===m.id)),...current.messages]}:current;
-    setThread(next);setFresh(next.messages.length-1);
+    const next =
+      thread?.id === current.id && thread.messages?.length
+        ? {
+            ...current,
+            offset: thread.offset,
+            next_cursor: thread.next_cursor,
+            has_more: thread.has_more,
+            messages: [
+              ...thread.messages.filter(
+                (m) => !current.messages.some((n) => n.id === m.id),
+              ),
+              ...current.messages,
+            ],
+          }
+        : current;
+    setThread(next);
+    setFresh(next.messages.length - 1);
   }
 
   async function send(text, extra = {}) {
@@ -195,12 +161,17 @@ export function App() {
       setPending(text);
       nearBottom.current = true;
       setPrompt("");
-      textarea.current?.focus({preventScroll:true});
+      textarea.current?.focus({ preventScroll: true });
       if (textarea.current) textarea.current.style.height = "auto";
       setRequestForm(false);
       const result = await api("/api/conversations/" + thread.id + "/turn", {
         method: "POST",
-        body: { ...(provider?{provider}:{}), text: Object.keys(extra).filter(k=>k!=="action").length?text+"\nDetails supplied in the form: "+JSON.stringify(extra):text },
+        body: {
+          ...(provider ? { provider } : {}),
+          text: Object.keys(extra).filter((k) => k !== "action").length
+            ? text + "\nDetails supplied in the form: " + JSON.stringify(extra)
+            : text,
+        },
       });
       reveal(result);
       if (role === "owner" && !result.active_setup)
@@ -216,48 +187,30 @@ export function App() {
           : "smooth",
       });
   }, [thread, pending]);
-  function chooseFile(selected) {
-    if (!selected) return;
-    if (!/\.(pdf|png|jpe?g|docx|xlsx?)$/i.test(selected.name)) {
-      setError("Choose a PDF, PNG, JPEG, DOCX, XLS or XLSX file.");
-      return;
-    }
-    if (!selected.size || selected.size > 10 * 1024 * 1024) {
-      setError("Choose a non-empty file up to 10 MB.");
-      return;
-    }
-    setError("");
-    setFile(selected);
-    setKind("");
-    setMenu(false);
-  }
-  async function upload() {
-    if (!file || !thread) return;
-    const body = new FormData();
-    body.set("file", file);
-    if (kind) body.set("document_type", kind);
-    await perform(async () => {
-      setPending("Attached " + file.name);
-      nearBottom.current = true;
-      const current = await api(
-        "/api/conversations/" + thread.id + "/attachment",
-        { method: "POST", body },
-      );
-      reveal(current);
-      setFile(null);
-    });
-  }
+  const { file, setFile, kind, setKind, chooseFile, upload } = useAttachment({
+    thread,
+    perform,
+    nearBottom,
+    setPending,
+    api,
+    reveal,
+    setMenu,
+    setError,
+  });
   async function older() {
     await perform(async () => {
       const page = await api(
-        "/api/conversations/" + encodeURIComponent(thread.id) + "?cursor=" + encodeURIComponent(thread.next_cursor),
+        "/api/conversations/" +
+          encodeURIComponent(thread.id) +
+          "?cursor=" +
+          encodeURIComponent(thread.next_cursor),
       );
       nearBottom.current = false;
       setThread({
         ...thread,
         offset: page.offset,
-        next_cursor:page.next_cursor,
-        has_more:page.has_more,
+        next_cursor: page.next_cursor,
+        has_more: page.has_more,
         messages: [...page.messages, ...thread.messages],
       });
       setFresh(-1);
@@ -275,7 +228,12 @@ export function App() {
       () => send("Show requests", { action: "requests" }),
     ],
   ];
-  const documentTypes = [...new Set([...(documentPolicy?.government_types || []), ...(documentPolicy?.bank_types || [])])];
+  const documentTypes = [
+    ...new Set([
+      ...(documentPolicy?.government_types || []),
+      ...(documentPolicy?.bank_types || []),
+    ]),
+  ];
   const roleActions =
     role === "super_admin"
       ? [
@@ -312,53 +270,70 @@ export function App() {
               Settings2,
               () => send("Show accounts", { action: "accounts" }),
             ],
-            ...(documentPolicy?.capabilities?.includes("invite.hr_approver")?[["Invite approver",UserPlus,()=>send("Invite an approver")]]:[]),
+            ...(documentPolicy?.capabilities?.includes("invite.hr_approver")
+              ? [
+                  [
+                    "Invite approver",
+                    UserPlus,
+                    () => send("Invite an approver"),
+                  ],
+                ]
+              : []),
             ...oversight,
           ]
-        : ["hr_approver","operation"].includes(role) ? oversight : employee
-          ? [
-              [
-                "My profile & checklist",
-                ShieldCheck,
-                () => send("My checklist", { action: "profile" }),
-              ],
-              ["Request HR permission", CheckCheck, () => setRequestForm(true)],
-              [
-                "My requests",
-                FileText,
-                () => send("My requests", { action: "requests" }),
-              ],
-              [
-                "Submit for review",
-                CheckCheck,
-                () => send("Submit for review", { action: "submit" }),
-              ],
-            ]
-          : [
-              [
-                "Add employee",
-                UserPlus,
-                () => send("Add employee", { action: "add" }),
-              ],
-              ["Upload employee list", Upload, () => input.current.click()],
-              [
-                "Manage employee accounts",
-                Settings2,
-                () => send("Show accounts", { action: "accounts" }),
-              ],
-              ...oversight,
-              [
-                "Review documents",
-                ShieldCheck,
-                () => send("Review documents", { action: "review" }),
-              ],
-              [
-                "Export master sheet",
-                FileText,
-                () => send("Export master Excel", { action: "export" }),
-              ],
-            ];
-  const actions = [["Upload document", Paperclip, () => input.current.click()], ...roleActions];
+        : ["hr_approver", "operation"].includes(role)
+          ? oversight
+          : employee
+            ? [
+                [
+                  "My profile & checklist",
+                  ShieldCheck,
+                  () => send("My checklist", { action: "profile" }),
+                ],
+                [
+                  "Request HR permission",
+                  CheckCheck,
+                  () => setRequestForm(true),
+                ],
+                [
+                  "My requests",
+                  FileText,
+                  () => send("My requests", { action: "requests" }),
+                ],
+                [
+                  "Submit for review",
+                  CheckCheck,
+                  () => send("Submit for review", { action: "submit" }),
+                ],
+              ]
+            : [
+                [
+                  "Add employee",
+                  UserPlus,
+                  () => send("Add employee", { action: "add" }),
+                ],
+                ["Upload employee list", Upload, () => input.current.click()],
+                [
+                  "Manage employee accounts",
+                  Settings2,
+                  () => send("Show accounts", { action: "accounts" }),
+                ],
+                ...oversight,
+                [
+                  "Review documents",
+                  ShieldCheck,
+                  () => send("Review documents", { action: "review" }),
+                ],
+                [
+                  "Export master sheet",
+                  FileText,
+                  () => send("Export master Excel", { action: "export" }),
+                ],
+              ];
+  const actions = [
+    ["Upload document", Paperclip, () => input.current.click()],
+    ...roleActions,
+  ];
   if (loading)
     return (
       <div className="app-loading">
@@ -376,8 +351,8 @@ export function App() {
           perform(async () => {
             if (session) {
               await api("/api/auth/password", { method: "POST", body: values });
-          
-    setSession(null);
+
+              setSession(null);
               setThread(null);
             } else {
               const auth = await request("/api/auth/login", {
@@ -398,7 +373,10 @@ export function App() {
       <section className="chat-shell">
         <header className="topbar">
           <div className="brand-group">
-            <span className="brand-logo"><Mark /><span className="wordmark">AI.DO</span></span>
+            <span className="brand-logo">
+              <Mark />
+              <span className="wordmark">AI.DO</span>
+            </span>
             <span className="brand-divider" />
             <div className="agent-control">
               <button className="agent-button" onClick={() => setAgent(!agent)}>
@@ -417,30 +395,48 @@ export function App() {
             </div>
           </div>
           <div className="header-account">
-            {!!documentPolicy.model_providers?.options?.length && <select className="provider-select" aria-label="Model provider" disabled={busy} value={provider} onChange={e=>setProvider(e.target.value)}>{documentPolicy.model_providers.options.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select>}
+            {!!documentPolicy.model_providers?.options?.length && (
+              <select
+                className="provider-select"
+                aria-label="Model provider"
+                disabled={busy}
+                value={provider}
+                onChange={(e) => setProvider(e.target.value)}
+              >
+                {documentPolicy.model_providers.options.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+            )}
             <div className="header-identity" title={session.user.email}>
               <strong>{session.user.name || session.user.email}</strong>
-              <small>{ROLES[role] || role}{documentPolicy.name ? ` · ${documentPolicy.name}` : ""}</small>
+              <small>
+                {ROLES[role] || role}
+                {documentPolicy.name ? ` · ${documentPolicy.name}` : ""}
+              </small>
             </div>
             <button
-            className="logout-button"
-            disabled={busy}
-            onClick={() =>
-              perform(async () => {
-                await api("/api/auth/logout", { method: "POST" });
-                setSession(null);
-                setThread(null);
-                setFile(null);
-                setOrgs(null);
-                setPrompt("");
-                setMenu(false);
-                setAgent(false);
-              })
-            }
-          >
-            <LogOut size={16} />
-            <span>Sign out</span>
-          </button></div>
+              className="logout-button"
+              disabled={busy}
+              onClick={() =>
+                perform(async () => {
+                  await api("/api/auth/logout", { method: "POST" });
+                  setSession(null);
+                  setThread(null);
+                  setFile(null);
+                  setOrgs(null);
+                  setPrompt("");
+                  setMenu(false);
+                  setAgent(false);
+                })
+              }
+            >
+              <LogOut size={16} />
+              <span>Sign out</span>
+            </button>
+          </div>
         </header>
         <div
           ref={scroll}
@@ -465,7 +461,7 @@ export function App() {
               )}
               {messages.map((message, i) => (
                 <Message
-                  key={message.id||`${thread.id}-${i}`}
+                  key={message.id || `${thread.id}-${i}`}
                   message={message}
                   fresh={i === fresh}
                   onResize={() => {
@@ -478,7 +474,20 @@ export function App() {
                   {message.data && (
                     <Result
                       csrf={session.csrf_token}
-                      onSaved={async()=>{try{reveal(await api("/api/conversations/"+encodeURIComponent(thread.id)));}catch(e){setError("Changes saved. Reload the workspace to refresh the view.");}}}
+                      onSaved={async () => {
+                        try {
+                          reveal(
+                            await api(
+                              "/api/conversations/" +
+                                encodeURIComponent(thread.id),
+                            ),
+                          );
+                        } catch (e) {
+                          setError(
+                            "Changes saved. Reload the workspace to refresh the view.",
+                          );
+                        }
+                      }}
                       data={message.data}
                       active={
                         message.data.type === "schema_choice"
@@ -602,11 +611,13 @@ export function App() {
                   onChange={(e) => setKind(e.target.value)}
                 >
                   <option value="">Document type (optional)</option>
-                  {documentTypes.map(k => [k, TYPES[k] || k]).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
+                  {documentTypes
+                    .map((k) => [k, TYPES[k] || k])
+                    .map(([k, v]) => (
+                      <option key={k} value={k}>
+                        {v}
+                      </option>
+                    ))}
                 </select>
               )}
               <Btn primary disabled={busy} onClick={upload}>
@@ -713,1113 +724,10 @@ export function App() {
               e.target.value = "";
             }}
           />
-
         </footer>
       </section>
     </div>
   );
 }
-function Access({ change, error, busy, onSubmit }) {
-  const [google, setGoogle] = useState(false);
-  useEffect(() => {
-    if (!change) request("/api/features").then(flags => setGoogle(!!flags.FEATURE_GOOGLE_LOGIN)).catch(() => setGoogle(false));
-  }, [change]);
-  return (
-    <div className="access-page">
-      <div className="access-wordmark">AI.DO</div>
-      <div className="access-card">
-        <Mark large />
-        <h1>{change ? "Make it yours." : "Welcome back."}</h1>
-        <p>
-          {change
-            ? "Choose your password to open your workspace."
-            : "Your people. Your process. One conversation."}
-        </p>
-        {!change && google && <GoogleButton disabled={busy} />}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            onSubmit(formValues(e.currentTarget));
-          }}
-        >
-          {change ? (
-            <>
-              <Field
-                label="Temporary password"
-                name="old_password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-              <Field
-                label="New password"
-                name="new_password"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                required
-              />
-            </>
-          ) : (
-            <>
-              <Field
-                label="Email address"
-                name="email"
-                type="email"
-                placeholder="you@company.com"
-                autoComplete="username"
-                required
-              />
-              <Field
-                label="Password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </>
-          )}
-          <ErrorLine text={error} />
-          <button className="btn primary" disabled={busy}>
-            {busy ? "Please wait…" : change ? "Set password" : "Continue"}
-            <ArrowRight size={16} />
-          </button>
-        </form>
-      </div>
-    </div>
-  );
-}
-function Message({ message: original, fresh, children, onResize }) {
-  const message={...original,text:original.role==="assistant"?plainAssistantText(original.text):original.text};
-  const [shown, setShown] = useState(message.role==="assistant"?plainAssistantText(message.text):message.text),
-    [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (
-      !fresh ||
-      message.role === "user" ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      setShown(message.text);
-      return;
-    }
-    let n = 0;
-    const words = message.text.match(/\S+\s*/g) || [];
-    setShown("");
-    const timer = setInterval(() => {
-      n += 4;
-      setShown(words.slice(0, n).join(""));
-      onResize?.();
-      if (n >= words.length) clearInterval(timer);
-    }, 18);
-    return () => clearInterval(timer);
-  }, [fresh, message.text]);
-  const mine = message.role === "user";
-  return (
-    <article
-      className={
-        (mine ? "user-message" : "assistant-message") + (fresh ? " arrive" : "")
-      }
-    >
-      {!mine && <Mark />}
-      <div className="message-body">
-        <p className="message-text">{shown}</p>
-        {children}
-        {!mine && message.text && (
-          <button
-            className="copy-button"
-            aria-label="Copy response"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(message.text);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 1800);
-              } catch {
-                setCopied(false);
-              }
-            }}
-          >
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-          </button>
-        )}
-      </div>
-    </article>
-  );
-}
-function Result({ data, active, role, busy, fields, send, choose,csrf,onSaved }) {
-  if(Array.isArray(data)||['action_proposal','action_result','runtime_table','runtime_record','runtime_artifact','attachment_result','document_result'].includes(data.type))return <RuntimeResult data={data} csrf={csrf} onSaved={onSaved}/>;
-  const confirm = () =>
-    send("Confirm", { action: "confirm", confirmation_id: data.id });
-  const cancel = () =>
-    send("Cancel", { action: "cancel", confirmation_id: data.id });
-  const confirmation = (
-    <div className="card-actions">
-      <Btn primary disabled={busy} onClick={confirm}>
-        <Check size={15} />
-        {data.confirm_label || "Confirm change"}
-      </Btn>
-      <Btn disabled={busy} onClick={cancel}>
-        Cancel
-      </Btn>
-    </div>
-  );
-  switch (data.type) {
-    case "accounts":
-      return (
-        <Card>
-          <div className="card-heading">
-            <Users size={17} />
-            <h3>Company accounts</h3>
-          </div>
-          {data.accounts?.length ? (
-            data.accounts.map((a) => (
-              <AccountCard
-                key={a.id + ":" + a.revision}
-                account={a}
-                busy={busy}
-                send={send}
-              />
-            ))
-          ) : (
-            <p className="muted">No accounts found.</p>
-          )}
-        </Card>
-      );
-    case "requests":
-      return (
-        <Card>
-          <div className="card-heading">
-            <CheckCheck size={17} />
-            <h3>Employee requests</h3>
-          </div>
-          {data.requests?.length ? (
-            data.requests.map((r) => (
-              <RequestCard
-                key={r.id + ":" + r.version}
-                item={r}
-                role={role}
-                busy={busy}
-                send={send}
-              />
-            ))
-          ) : (
-            <p className="muted">No requests yet.</p>
-          )}
-        </Card>
-      );
-
-    case "owner_invite":
-      return active ? (
-        <InlineForm
-          title="Invite the owner"
-          subtitle="Send their invitation. Configure the schema afterward."
-          busy={busy}
-          cancel={cancel}
-          submit={(v) =>
-            send("Invite " + v.name, {
-              draft_id: data.id,
-              setup: {
-                name: v.company,
-                owner: { name: v.name, email: v.email },
-              },
-            })
-          }
-        >
-          <Field
-            label="Company name"
-            name="company"
-            placeholder="Company or organization"
-            maxLength={160}
-            required
-          />
-          <div className="form-grid">
-            <Field
-              label="Owner name"
-              name="name"
-              placeholder="Full name"
-              maxLength={120}
-              required
-            />
-            <Field
-              label="Owner email"
-              name="email"
-              type="email"
-              placeholder="owner@company.com"
-              required
-            />
-          </div>
-        </InlineForm>
-      ) : null;
-    case "employee_draft":
-      return active ? (
-        <InlineForm
-          title="New employee"
-          subtitle="Check the details before sending their invitation."
-          busy={busy}
-          cancel={cancel}
-          submit={(v) => {
-            const metadata = {};
-            fields
-              .filter(
-                (f) =>
-                  !["name", "email", "phone", "client", "track"].includes(
-                    f.key,
-                  ),
-              )
-              .forEach((f) => {
-                const value = v["meta." + f.key];
-                delete v["meta." + f.key];
-                if (f.type === "boolean") metadata[f.key] = value === "on";
-                else if (value)
-                  metadata[f.key] = f.type === "number" ? Number(value) : value;
-              });
-            send("Review employee details", {
-              action: "add",
-              draft_id: data.id,
-              fields: { ...v, metadata },
-            });
-          }}
-        >
-          <Field
-            label="Full name"
-            name="name"
-            defaultValue={data.fields?.name || ""}
-            required
-            maxLength={120}
-          />
-          <div className="form-grid">
-            <Field
-              label="Email address"
-              type="email"
-              name="email"
-              defaultValue={data.fields?.email || ""}
-              required
-            />
-            <Field
-              label="Phone number"
-              type="tel"
-              name="phone"
-              defaultValue={data.fields?.phone || ""}
-              required
-            />
-          </div>
-          {fields
-            .filter(
-              (f) =>
-                !["name", "email", "phone", "client", "track"].includes(f.key),
-            )
-            .map((f) => (
-              <Field
-                key={f.key}
-                label={f.label}
-                name={"meta." + f.key}
-                type={
-                  { date: "date", number: "number", boolean: "checkbox" }[
-                    f.type
-                  ] || "text"
-                }
-                required={f.type !== "boolean" && f.required}
-                defaultValue={data.fields?.metadata?.[f.key]}
-              />
-            ))}
-          {Object.values(data.errors || {}).map((e, i) => (
-            <ErrorLine key={i} text={e} />
-          ))}
-        </InlineForm>
-      ) : null;
-    case "setup":
-      if (!data.organization)
-        return (
-          <Result
-            data={{ ...data, type: "owner_invite" }}
-            active={active}
-            role={role}
-            busy={busy}
-            fields={fields}
-            send={send}
-            choose={choose}
-          />
-        );
-      return active ? (
-        <SchemaForm
-          key={data.id}
-          data={data}
-          send={send}
-          busy={busy}
-          cancel={cancel}
-        />
-      ) : null;
-    case "schema_choice":
-      return (
-        <Card>
-          <Delivery invitations={data.invitations} />
-          {active && (
-            <div className="schema-options">
-              <button disabled={busy} onClick={choose}>
-                <Upload size={20} />
-                <strong>Upload a sheet</strong>
-                <span>Use your existing employee columns</span>
-                <ArrowRight size={16} />
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => send("Create schema in chat")}
-              >
-                <Sparkles size={20} />
-                <strong>Create through chat</strong>
-                <span>Describe the fields and documents</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          )}
-        </Card>
-      );
-    case "confirmation":
-      return active ? (
-        <Card>
-          <div className="card-heading">
-            <span className="soft-icon">
-              <Check size={17} />
-            </span>
-            <h3>{data.confirm_label || "Review this action"}</h3>
-          </div>
-          <p className="muted">{data.summary}</p>
-          {confirmation}
-        </Card>
-      ) : null;
-    case "invitations":
-      return (
-        <Card>
-          <h3>Invitation delivery</h3>
-          <Delivery invitations={data.invitations} />
-          {role === "hr_admin" && <><p className="muted">The employees can sign in using their invitation, upload their documents and submit them to HR. You can track their progress in the employee list.</p><Btn disabled={busy} onClick={() => send("List employees")}>View employee list</Btn></>}
-        </Card>
-      );
-    case "employee":
-    case "profile":
-      return (
-        <Person
-          person={data.employee || data.profile}
-          role={role}
-          busy={busy}
-          send={send}
-        />
-      );
-    case "employees":
-      return (
-        <Card>
-          <div className="card-heading">
-            <Users size={18} />
-            <h3>Employees</h3>
-            <span className="count">{data.employees?.length || 0}</span>
-          </div>
-          {!data.employees?.length ? (
-            <p className="muted">No employees in this view. “List employees” shows everyone; “Review submissions” shows only applications submitted to HR.</p>
-          ) : (
-            data.employees.map((person) => (
-              <button
-                className="employee-row"
-                key={person.id}
-                disabled={busy}
-                onClick={() =>
-                  send("Show " + person.email, { action: "status" })
-                }
-              >
-                <span className="person-avatar">{person.name?.[0]}</span>
-                <span>
-                  <strong>{person.name}</strong>
-                  <small>{person.email}</small>
-                </span>
-                <Badge status={person.status} />
-                <ChevronRight size={16} />
-              </button>
-            ))
-          )}
-        </Card>
-      );
-    case "hr_admins":
-      return (
-        <Card>
-          <div className="card-heading">
-            <ShieldCheck size={18} />
-            <h3>HR team</h3>
-          </div>
-          {data.admins?.length ? (
-            data.admins.map((a) => (
-              <div className="employee-row" key={a.id}>
-                <span className="person-avatar">{a.name?.[0]}</span>
-                <span>
-                  <strong>{a.name}</strong>
-                  <small>{a.email}</small>
-                </span>
-                <Badge status={a.status} />
-              </div>
-            ))
-          ) : (
-            <p className="muted">No HR administrators found.</p>
-          )}
-        </Card>
-      );
-    case "import":
-      return (
-        <Card>
-          <div className="card-heading">
-            <FileText size={18} />
-            <h3>Review employee list</h3>
-          </div>
-          <p className="muted">{data.accepted || 0} employees are ready to add. Confirm below to create their accounts and send invitations.</p>
-          {(data.people || []).map(p => <div className="employee-row" key={p.email}><span><strong>{p.name}</strong><small>{p.email}</small></span></div>)}
-          {(data.rejected || []).map((r, i) => (
-            <ErrorLine
-              key={i}
-              text={"Row " + r.row + " · " + r.issues.join(", ")}
-            />
-          ))}
-          {active && data.id && confirmation}
-        </Card>
-      );
-    case "export":
-      return data.href === "/api/onboarding/export" ? (
-        <Card>
-          <a className="btn" href={data.href}>
-            <FileText size={16} />
-            Download master Excel
-          </a>
-        </Card>
-      ) : null;
-    case "upload":
-      return (
-        <Btn onClick={choose} disabled={busy}>
-          <Paperclip size={16} />
-          Choose document
-        </Btn>
-      );
-    default:
-      return null;
-  }
-}
-function Card({ children }) {
-  return <section className="result-card">{children}</section>;
-}
-function InlineForm({ title, subtitle, children, submit, cancel, busy }) {
-  return (
-    <Card>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!busy) submit(formValues(e.currentTarget));
-        }}
-      >
-        <div className="card-heading">
-          <span className="soft-icon">
-            <UserPlus size={17} />
-          </span>
-          <h3>{title}</h3>
-        </div>
-        <p className="card-subtitle">{subtitle}</p>
-        <fieldset disabled={busy} className="form-fields">
-          {children}
-        </fieldset>
-        <div className="card-actions">
-          <button className="btn primary" disabled={busy}>
-            Review invitation
-            <ArrowRight size={15} />
-          </button>
-          <Btn onClick={cancel} disabled={busy}>
-            Cancel
-          </Btn>
-        </div>
-      </form>
-    </Card>
-  );
-}
-function Delivery({ invitations = [] }) {
-  return invitations.map((i, n) => (
-    <div key={i.email + n} className="delivery">
-      <span className={i.email_accepted ? "success-icon" : "failure-icon"}>
-        {i.email_accepted ? (
-          <CheckCheck size={17} />
-        ) : (
-          <AlertCircle size={17} />
-        )}
-      </span>
-      <span>
-        <strong>{i.email}</strong>
-        <small>
-          {i.email_accepted
-            ? "Accepted by Gmail"
-            : "Delivery failed — check email setup"}
-        </small>
-      </span>
-    </div>
-  ));
-}
-function Badge({ status }) {
-  const labels = {
-    draft: "Awaiting submission",
-    submitted: "Submitted · HR review pending",
-    onboarded: "Onboarded",
-    active: "Active",
-    password_change_required: "Invited",
-  };
-  return (
-    <span className={"badge " + status}>
-      {labels[status] || status?.replaceAll("_", " ")}
-    </span>
-  );
-}
-function Person({ person, role, busy, send }) {
-  const [editing, setEditing] = useState(false);
-  const [correctionError, setCorrectionError] = useState("");
-  const [previewDoc, setPreviewDoc] = useState(null);
-  if (!person) return null;
-  return (
-    <Card>
-      <div className="card-heading">
-        <span className="person-avatar">{person.name?.[0]}</span>
-        <div className="person-title">
-          <h3>{person.name}</h3>
-          <small>{person.email}</small>
-        </div>
-        <Badge status={person.status} />
-      </div>
-      <dl className="detail-grid">
-        {[
-          ["Phone", person.phone],
-          ["Client", person.client],
-          ["Track", person.track],
-        ]
-          .filter(([, v]) => v)
-          .map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{v}</dd>
-            </div>
-          ))}
-      </dl>
-      {person.workflow && (
-        <section className="onboarding-guide" aria-label="Onboarding steps">
-          <ol className="journey">
-            <li className={person.workflow.ready_to_submit ? "done" : "current"}>1. Upload documents</li>
-            <li className={person.status === "submitted" || person.status === "onboarded" ? "done" : ""}>2. Submit to HR</li>
-            <li className={person.status === "onboarded" ? "done" : person.status === "submitted" ? "current" : ""}>3. HR review</li>
-          </ol>
-          <div className="requirement-list">
-            {[
-              ["Government documents", person.workflow.minimum_government, person.workflow.government_types, person.workflow.allowed_government_types],
-              ["Bank proof", person.workflow.minimum_bank, person.workflow.bank_types, person.workflow.allowed_bank_types],
-            ].map(([label, minimum, received, allowed]) => (
-              <div className="requirement" key={label}>
-                <strong>{label}</strong>
-                <span>{minimum ? `${received.length} of ${minimum} received` : "Not required by your company"}</span>
-                <small>{minimum ? (minimum === (allowed || []).length ? "Upload each document below" : `Choose ${minimum} different types below`) : (allowed || []).length ? "Optional accepted documents" : "No bank document needs to be uploaded."}</small>
-                <ul className="document-requirements">{(allowed || []).map(k => <li key={k}><span>{TYPES[k] || k}</span><em>{received.includes(k) ? "Received" : minimum ? "Not uploaded" : "Optional"}</em></li>)}</ul>
-              </div>
-            ))}
-          </div>
-          <p className="next-step">{person.status === "submitted" ? "Submitted to HR. Wait for review; uploading is complete." : person.status === "onboarded" ? "HR approved onboarding." : person.workflow.ready_to_submit ? "Documents received. Check the details, then submit your application to HR." : "Upload the missing accepted documents using + → Upload document. Each required document must be a different type."}</p>
-          {role === "employee" && person.status === "draft" && (
-            <div className="card-actions">
-              <Btn disabled={busy} onClick={() => send("How do I upload documents?", {action:"upload"})}>Upload guidance</Btn>
-              <Btn primary disabled={busy || !person.workflow.ready_to_submit} onClick={() => send("Submit to HR", {action:"submit"})}>Submit to HR</Btn>
-            </div>
-          )}
-        </section>
-      )}
-      <div className="document-list">
-        {person.documents?.filter((doc, i, docs) => !docs.slice(i+1).some(other => other.kind === doc.kind)).map((doc) => (
-          <button
-            key={doc.id}
-            disabled={busy}
-            onClick={() =>
-              setPreviewDoc(previewDoc?.id === doc.id ? null : doc)
-            }
-          >
-            <span className="file-icon">
-              <FileText size={17} />
-            </span>
-            <span>
-              <strong>{TYPES[doc.kind] || doc.kind}</strong>
-              <small>Uploaded · {doc.extraction?.status === "success" ? "Fields extracted" : "Check extracted details"} · Preview</small>
-            </span>
-            <ChevronRight size={16} />
-          </button>
-        ))}
-      </div>
-      {previewDoc?.extraction?.extracted_data && <div className="extracted-fields"><h4>Details read from this document</h4><dl className="detail-grid">{Object.entries(previewDoc.extraction.extracted_data).filter(([,v]) => v !== null && v !== "" && typeof v !== "object").map(([key,value]) => <div key={key}><dt>{key.replaceAll("_"," ")}</dt><dd>{String(value)}</dd></div>)}</dl><p className="muted">Check these details against your document. If they are incorrect, ask HR for help.</p></div>}
-      {previewDoc && (
-        <DocumentPreview
-          key={previewDoc.id}
-          doc={previewDoc}
-          onClose={() => setPreviewDoc(null)}
-        />
-      )}
-      {role === "employee" && (
-        <>
-          <Btn disabled={busy} onClick={() => setEditing(!editing)}>
-            Request a correction
-          </Btn>
-          {editing && (
-            <form
-              className="form-fields compact-edit"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const v = formValues(e.currentTarget);
-                const changes = Object.fromEntries(
-                  Object.entries(v).filter(
-                    ([k, value]) => value !== String(person[k] ?? ""),
-                  ),
-                );
-                if (!Object.keys(changes).length) {
-                  setCorrectionError("Change at least one detail before requesting a correction.");
-                  return;
-                }
-                setCorrectionError("");
-                send("Request a profile correction", {
-                  action: "request_hr",
-                  payload: {
-                    message: "Please review my contact details.",
-                    fields: changes,
-                  },
-                });
-              }}
-            >
-              <Field
-                name="name"
-                label="Full name"
-                defaultValue={person.name}
-                required
-              />
-              <Field
-                name="phone"
-                label="Phone"
-                defaultValue={person.phone}
-                required
-              />
-              <Field
-                name="email"
-                type="email"
-                label="Email address"
-                defaultValue={person.email}
-                required
-              />
-              <button className="btn primary" disabled={busy}>
-                Review correction request
-              </button>
-              <ErrorLine text={correctionError} />
-            </form>
-          )}
-        </>
-      )}
-      {role === "hr_admin" && person.status === "submitted" && (
-        <div className="card-actions">
-          <Btn
-            primary
-            disabled={busy}
-            onClick={() =>
-              send("Onboard " + person.email, { action: "onboard" })
-            }
-          >
-            <Check size={15} />
-            Approve onboarding
-          </Btn>
-          <Btn
-            disabled={busy}
-            onClick={() => send("Reopen " + person.email, { action: "reopen" })}
-          >
-            Request correction
-          </Btn>
-        </div>
-      )}
-      {role === "hr_admin" && person.status !== "submitted" && person.status !== "onboarded" && <p className="muted">Awaiting the employee’s submission. HR approval is available after they choose Submit to HR.</p>}
-      {role === "hr_admin" && (
-        <details className="quiet-details">
-          <summary>More actions</summary>
-          <Btn
-            disabled={busy}
-            onClick={() =>
-              send("Offboard " + person.email, { action: "offboard" })
-            }
-          >
-            Offboard employee
-          </Btn>
-        </details>
-      )}
-    </Card>
-  );
-}
-function SchemaForm({ data, send, busy, cancel }) {
-  const [schema, setSchema] = useState(() => structuredClone(data.schema));
-  function fieldChange(index, key, value) {
-    setSchema((old) => ({
-      ...old,
-      fields: old.fields.map((f, i) =>
-        i === index ? { ...f, [key]: value } : f,
-      ),
-    }));
-  }
-  return (
-    <Card>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          const rename_fields = {};
-          data.schema.fields.forEach((f, i) => {
-            if (f.key !== schema.fields[i].key)
-              rename_fields[f.key] = schema.fields[i].key;
-          });
-          send("Review schema change", {
-            draft_id: data.id,
-            setup: {
-              expected_version: data.organization.version,
-              schema_definition: schema,
-              rename_fields,
-            },
-          });
-        }}
-      >
-        <div className="card-heading">
-          <span className="soft-icon">
-            <Settings2 size={17} />
-          </span>
-          <h3>Onboarding requirements</h3>
-        </div>
-        <p className="card-subtitle">
-          {data.organization?.name} · Review the fields and documents your
-          employees provide.
-        </p>
-        <fieldset disabled={busy} className="form-fields">
-          <div className="form-grid">
-            {[
-              ["government_minimum", "Government documents"],
-              ["bank_minimum", "Bank documents"],
-            ].map(([k, label]) => (
-              <Field
-                key={k}
-                label={label}
-                type="number"
-                min={0}
-                max={2}
-                value={schema[k]}
-                onChange={(e) =>
-                  setSchema({ ...schema, [k]: Number(e.target.value) })
-                }
-                required
-              />
-            ))}
-          </div>
-          {[
-            ["government_types", ["PAN_CARD", "AADHAAR_CARD"]],
-            ["bank_types", ["BANK_PASSBOOK", "CHEQUE"]],
-          ].map(([group, kinds]) => (
-            <div key={group} className="checkbox-row">
-              {kinds.map((k) => (
-                <label key={k}>
-                  <input
-                    type="checkbox"
-                    checked={schema[group].includes(k)}
-                    onChange={(e) =>
-                      setSchema({
-                        ...schema,
-                        [group]: e.target.checked
-                          ? [...schema[group], k]
-                          : schema[group].filter((x) => x !== k),
-                      })
-                    }
-                  />
-                  {TYPES[k]}
-                </label>
-              ))}
-            </div>
-          ))}
-          <details className="quiet-details">
-            <summary>
-              Employee fields <span>{schema.fields.length}</span>
-            </summary>
-            <div className="schema-fields">
-              {schema.fields.map((f, i) => (
-                <div key={i}>
-                  <Field
-                    label={f.label}
-                    value={f.key}
-                    disabled={[
-                      "name",
-                      "email",
-                      "phone",
-                      "client",
-                      "track",
-                    ].includes(f.key)}
-                    onChange={(e) => fieldChange(i, "key", e.target.value)}
-                  />
-                  <select
-                    aria-label={f.label + " type"}
-                    value={f.type}
-                    disabled={[
-                      "name",
-                      "email",
-                      "phone",
-                      "client",
-                      "track",
-                    ].includes(f.key)}
-                    onChange={(e) => fieldChange(i, "type", e.target.value)}
-                  >
-                    {["text", "number", "date", "boolean"].map((t) => (
-                      <option key={t}>{t}</option>
-                    ))}
-                  </select>
-                  <label className="check-label">
-                    <input
-                      type="checkbox"
-                      checked={f.required}
-                      onChange={(e) =>
-                        fieldChange(i, "required", e.target.checked)
-                      }
-                    />
-                    Required
-                  </label>
-                </div>
-              ))}
-            </div>
-          </details>
-        </fieldset>
-        <div className="card-actions">
-          <button className="btn primary" disabled={busy}>
-            Review schema
-            <ArrowRight size={15} />
-          </button>
-          <Btn onClick={cancel} disabled={busy}>
-            Cancel
-          </Btn>
-        </div>
-      </form>
-    </Card>
-  );
-}
-function AccountCard({ account: a, busy, send }) {
-  const [edit, setEdit] = useState(false);
-  return (
-    <section className="account-record">
-      <div className="employee-row">
-        <span className="person-avatar">{a.name[0]}</span>
-        <span>
-          <strong>{a.name}</strong>
-          <small>
-            {a.email} · {ROLES[a.role]}
-          </small>
-        </span>
-        <Badge
-          status={
-            a.disabled
-              ? "disabled"
-              : a.must_change
-                ? "password_change_required"
-                : "active"
-          }
-        />
-      </div>
-      <div className="account-actions">
-        <Btn disabled={busy} onClick={() => setEdit(!edit)}>
-          Correct details
-        </Btn>
-        {a.must_change && !a.disabled && (
-          <Btn
-            disabled={busy}
-            onClick={() =>
-              send("Resend invitation", {
-                action: "account_resend",
-                payload: { id: a.id },
-              })
-            }
-          >
-            Resend invitation
-          </Btn>
-        )}
-        <Btn
-          disabled={busy}
-          onClick={() =>
-            send(a.disabled ? "Restore account" : "Disable account", {
-              action: a.disabled ? "account_enable" : "account_disable",
-              payload: { id: a.id, revision: a.revision },
-            })
-          }
-        >
-          {a.disabled ? "Restore access" : "Disable access"}
-        </Btn>
-      </div>
-      {edit && (
-        <form
-          className="form-fields compact-edit"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const v = formValues(e.currentTarget);
-            const fields = Object.fromEntries(
-              Object.entries(v).filter(([k, value]) => value !== a[k]),
-            );
-            if (Object.keys(fields).length)
-              send("Correct account details", {
-                action: "account_change",
-                payload: { id: a.id, revision: a.revision, fields },
-              });
-          }}
-        >
-          <Field label="Full name" name="name" defaultValue={a.name} required />
-          <Field
-            label="Email address"
-            name="email"
-            type="email"
-            defaultValue={a.email}
-            required
-          />
-          <button className="btn primary" disabled={busy}>
-            Review correction
-          </button>
-        </form>
-      )}
-    </section>
-  );
-}
-function RequestCard({ item: r, role, busy, send }) {
-  return (
-    <section className="request-record">
-      <div className="card-heading">
-        <h3>{r.name || "Your request"}</h3>
-        <Badge status={r.status} />
-      </div>
-      <p className="muted">{r.message}</p>
-      {Object.entries(r.fields || {}).map(([k, value]) => (
-        <p className="request-value" key={k}>
-          {k} · {String(r.before_values?.[k] ?? "")} → {String(value)}
-        </p>
-      ))}
-      {r.note && <p className="muted">HR decision · {r.note}</p>}
-      {r.status === "pending" && role === "employee" && (
-        <Btn
-          disabled={busy}
-          onClick={() =>
-            send("Cancel my request", {
-              action: "cancel_request",
-              payload: { id: r.id },
-            })
-          }
-        >
-          Cancel request
-        </Btn>
-      )}
-      {r.status === "pending" && role === "hr_admin" && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            const v = formValues(e.currentTarget);
-            send("Review HR decision", {
-              action: e.nativeEvent.submitter.value,
-              payload: { id: r.id, note: v.note },
-            });
-          }}
-        >
-          <textarea
-            name="note"
-            aria-label="HR decision reason"
-            placeholder="Reason for your decision…"
-            minLength={3}
-            maxLength={1000}
-            required
-          />
-          <div className="card-actions">
-            <button
-              className="btn primary"
-              value="approve_request"
-              disabled={busy}
-            >
-              Approve request
-            </button>
-            <button className="btn" value="reject_request" disabled={busy}>
-              Reject request
-            </button>
-          </div>
-        </form>
-      )}
-    </section>
-  );
-}
-function DocumentPreview({ doc, onClose }) {
-  const [page, setPage] = useState(1),
-    [pages, setPages] = useState(1),
-    [image, setImage] = useState(null),
-    [error, setError] = useState(""),
-    [loading, setLoading] = useState(true);
-  useEffect(() => {
-    const controller = new AbortController();
-    let url;
-    setLoading(true);
-    setError("");
-    fetch("/api/onboarding/documents/" + doc.id + "/preview?page=" + page, {
-      credentials: "same-origin",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          const value = await response.json();
-          throw new Error(value.detail || "Preview unavailable.");
-        }
-        const blob = await response.blob();
-        if (controller.signal.aborted) return;
-        url = URL.createObjectURL(blob);
-        setImage(url);
-        setPages(Number(response.headers.get("X-Page-Count")) || 1);
-      })
-      .catch((e) => {
-        if (e.name !== "AbortError") setError(e.message);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => {
-      controller.abort();
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [doc.id, page]);
-  return (
-    <section className="inline-document" aria-label="Document preview">
-      <div className="preview-toolbar">
-        <span>{TYPES[doc.kind] || doc.kind}</span>
-        <button
-          className="icon-button"
-          aria-label="Close document preview"
-          onClick={onClose}
-        >
-          <X size={16} />
-        </button>
-      </div>
-      <div className="preview-surface">
-        {loading ? (
-          <p className="muted">Loading preview…</p>
-        ) : error ? (
-          <ErrorLine text={error} />
-        ) : (
-          <img src={image} alt={(TYPES[doc.kind] || doc.kind) + " original"} />
-        )}
-      </div>
-      {pages > 1 && (
-        <div className="inline-pagination">
-          <Btn
-            disabled={loading || page <= 1}
-            onClick={() => setPage(page - 1)}
-          >
-            <ChevronLeft size={15} />
-            Previous
-          </Btn>
-          <span>
-            {page} / {pages}
-          </span>
-          <Btn
-            disabled={loading || page >= pages}
-            onClick={() => setPage(page + 1)}
-          >
-            Next
-            <ChevronRight size={15} />
-          </Btn>
-        </div>
-      )}
-    </section>
-  );
-}
-const root=document.getElementById("root");if(root)createRoot(root).render(<App />);
+const root = document.getElementById("root");
+if (root) createRoot(root).render(<App />);

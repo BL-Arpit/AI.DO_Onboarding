@@ -1,3 +1,4 @@
+// Regression tests for engine — Expose authorized record queries, proposals and exports.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Store, id } from "../src/store.js";
@@ -864,85 +865,312 @@ test("the agent can compose dependent operations into one atomic reviewed plan",
     await w.s.close();
   }
 });
-test('owner can invite an approver and a separate approver can approve submitted onboarding',async()=>{
- const w=await world();try{
-  await apply(w,w.a.owner,'invite.hr_approver',{name:'Independent Approver',email:'approver@test.example'});
-  let approver=await w.s.one('SELECT * FROM users WHERE email=?','approver@test.example');assert.equal(approver.role,'hr_approver');await w.s.run('UPDATE users SET must_change=0 WHERE id=?',approver.id);approver=await w.s.one('SELECT * FROM users WHERE id=?',approver.id);
-  let row=await employee(w);for(const kind of ['PAN_CARD','AADHAAR_CARD','CHEQUE'])row=await attach(w,row,kind);await apply(w,w.a.employee,'onboarding.submit',{id:row.id,version:row.version});row=await w.e.read(approver,'employees',row.id);
-  await w.s.run('UPDATE users SET role=? WHERE id=?','hr_approver',w.a.employee.id);const maker=await w.s.one('SELECT * FROM users WHERE id=?',w.a.employee.id);await assert.rejects(w.e.propose(maker,'onboarding.onboard',{id:row.id,version:row.version}));
-  await apply(w,approver,'onboarding.onboard',{id:row.id,version:row.version});assert.equal((await w.e.read(approver,'employees',row.id)).status,'onboarded');
- }finally{await w.s.close();}
+test("owner can invite an approver and a separate approver can approve submitted onboarding", async () => {
+  const w = await world();
+  try {
+    await apply(w, w.a.owner, "invite.hr_approver", {
+      name: "Independent Approver",
+      email: "approver@test.example",
+    });
+    let approver = await w.s.one(
+      "SELECT * FROM users WHERE email=?",
+      "approver@test.example",
+    );
+    assert.equal(approver.role, "hr_approver");
+    await w.s.run("UPDATE users SET must_change=0 WHERE id=?", approver.id);
+    approver = await w.s.one("SELECT * FROM users WHERE id=?", approver.id);
+    let row = await employee(w);
+    for (const kind of ["PAN_CARD", "AADHAAR_CARD", "CHEQUE"])
+      row = await attach(w, row, kind);
+    await apply(w, w.a.employee, "onboarding.submit", {
+      id: row.id,
+      version: row.version,
+    });
+    row = await w.e.read(approver, "employees", row.id);
+    await w.s.run(
+      "UPDATE users SET role=? WHERE id=?",
+      "hr_approver",
+      w.a.employee.id,
+    );
+    const maker = await w.s.one(
+      "SELECT * FROM users WHERE id=?",
+      w.a.employee.id,
+    );
+    await assert.rejects(
+      w.e.propose(maker, "onboarding.onboard", {
+        id: row.id,
+        version: row.version,
+      }),
+    );
+    await apply(w, approver, "onboarding.onboard", {
+      id: row.id,
+      version: row.version,
+    });
+    assert.equal(
+      (await w.e.read(approver, "employees", row.id)).status,
+      "onboarded",
+    );
+  } finally {
+    await w.s.close();
+  }
 });
 
-test('owner capacity is per-company configuration, supports more than two and unlimited, and invalidates pending invitations', async () => {
- const w=await world();try {
-  const initial=await w.e.config(w.a.owner);
-  assert.equal(initial.config.access.role_limits.owner,null);
-  for(let i=0;i<4;i++) await apply(w,w.a.super_admin,'invite.owner',{name:'Co-owner '+i,email:`coowner${i}@test.example`});
-  assert.equal(Number((await w.s.one("SELECT count(*) n FROM users WHERE tenant=? AND role='owner'",w.tenant)).n),5);
-  const pending=await w.e.propose(w.a.super_admin,'invite.owner',{name:'Pending',email:'pending@test.example'});
-  const current=await w.e.config(w.a.owner),config=structuredClone(current.config);config.access.role_limits.owner=5;
-  await apply(w,w.a.owner,'configuration.publish',{config,expected_revision:current.revision});
-  await assert.rejects(w.e.confirm(w.a.super_admin,pending.proposal));
-  await assert.rejects(w.e.propose(w.a.super_admin,'invite.owner',{name:'Sixth',email:'sixth@test.example'}),/capacity/);
-  const next=await w.e.config(w.a.owner);next.config.access.role_limits.owner=6;
-  await apply(w,w.a.owner,'configuration.publish',{config:next.config,expected_revision:next.revision});
-  await apply(w,w.a.super_admin,'invite.owner',{name:'Sixth',email:'sixth@test.example'});
-  assert.equal(Number((await w.s.one("SELECT count(*) n FROM users WHERE tenant=? AND role='owner'",w.tenant)).n),6);
-  // A pre-existing company with no access section inherits configured defaults without rewriting its database.
-  const legacy=structuredClone(defaults);delete legacy.access;
-  await w.s.run('UPDATE tenants SET config=? WHERE id=?',JSON.stringify(legacy),w.tenant);
-  assert.equal((await w.e.config(w.a.owner)).config.access.role_limits.owner,null);
-  for(const invalid of [0,-1,1.5,'unlimited',false]) {const c=structuredClone(defaults);c.access.role_limits.owner=invalid;assert.throws(()=>validateConfig(c));}
-  assert.equal((await w.e.catalog(w.a.owner)).configuration.access.role_limits.owner,null);
-  assert.equal((await w.e.catalog(w.a.employee)).configuration,undefined);
- }finally{await w.s.close();}
+test("owner capacity is per-company configuration, supports more than two and unlimited, and invalidates pending invitations", async () => {
+  const w = await world();
+  try {
+    const initial = await w.e.config(w.a.owner);
+    assert.equal(initial.config.access.role_limits.owner, null);
+    for (let i = 0; i < 4; i++)
+      await apply(w, w.a.super_admin, "invite.owner", {
+        name: "Co-owner " + i,
+        email: `coowner${i}@test.example`,
+      });
+    assert.equal(
+      Number(
+        (
+          await w.s.one(
+            "SELECT count(*) n FROM users WHERE tenant=? AND role='owner'",
+            w.tenant,
+          )
+        ).n,
+      ),
+      5,
+    );
+    const pending = await w.e.propose(w.a.super_admin, "invite.owner", {
+      name: "Pending",
+      email: "pending@test.example",
+    });
+    const current = await w.e.config(w.a.owner),
+      config = structuredClone(current.config);
+    config.access.role_limits.owner = 5;
+    await apply(w, w.a.owner, "configuration.publish", {
+      config,
+      expected_revision: current.revision,
+    });
+    await assert.rejects(w.e.confirm(w.a.super_admin, pending.proposal));
+    await assert.rejects(
+      w.e.propose(w.a.super_admin, "invite.owner", {
+        name: "Sixth",
+        email: "sixth@test.example",
+      }),
+      /capacity/,
+    );
+    const next = await w.e.config(w.a.owner);
+    next.config.access.role_limits.owner = 6;
+    await apply(w, w.a.owner, "configuration.publish", {
+      config: next.config,
+      expected_revision: next.revision,
+    });
+    await apply(w, w.a.super_admin, "invite.owner", {
+      name: "Sixth",
+      email: "sixth@test.example",
+    });
+    assert.equal(
+      Number(
+        (
+          await w.s.one(
+            "SELECT count(*) n FROM users WHERE tenant=? AND role='owner'",
+            w.tenant,
+          )
+        ).n,
+      ),
+      6,
+    );
+    // A pre-existing company with no access section inherits configured defaults without rewriting its database.
+    const legacy = structuredClone(defaults);
+    delete legacy.access;
+    await w.s.run(
+      "UPDATE tenants SET config=? WHERE id=?",
+      JSON.stringify(legacy),
+      w.tenant,
+    );
+    assert.equal(
+      (await w.e.config(w.a.owner)).config.access.role_limits.owner,
+      null,
+    );
+    for (const invalid of [0, -1, 1.5, "unlimited", false]) {
+      const c = structuredClone(defaults);
+      c.access.role_limits.owner = invalid;
+      assert.throws(() => validateConfig(c));
+    }
+    assert.equal(
+      (await w.e.catalog(w.a.owner)).configuration.access.role_limits.owner,
+      null,
+    );
+    assert.equal((await w.e.catalog(w.a.employee)).configuration, undefined);
+  } finally {
+    await w.s.close();
+  }
 });
-test('HR can approve another person they prepared; maker separation is optional and self-approval remains forbidden', async () => {
- const w=await world();try {
-  let row=await employee(w);for(const kind of ['PAN_CARD','AADHAAR_CARD','CHEQUE'])row=await attach(w,row,kind);
-  await apply(w,w.a.employee,'onboarding.submit',{id:row.id,version:row.version});
-  row=await w.e.read(w.a.hr_admin,'employees',row.id);
-  const native=await w.s.one('SELECT data FROM records WHERE id=?',row.id),data=JSON.parse(native.data);data.last_maker=w.a.hr_admin.id;
-  await w.s.run('UPDATE records SET data=? WHERE id=?',JSON.stringify(data),row.id);
-  const current=await w.e.config(w.a.owner);current.config.access.require_different_maker=true;
-  await apply(w,w.a.owner,'configuration.publish',{config:current.config,expected_revision:current.revision});
-  await assert.rejects(w.e.propose(w.a.hr_admin,'onboarding.onboard',{id:row.id,version:row.version}),/different person/);
-  const next=await w.e.config(w.a.owner);next.config.access.require_different_maker=false;
-  await apply(w,w.a.owner,'configuration.publish',{config:next.config,expected_revision:next.revision});
-  await w.s.run('UPDATE users SET role=? WHERE id=?','hr_admin',w.a.employee.id);
-  const self=await w.s.one('SELECT * FROM users WHERE id=?',w.a.employee.id);
-  await assert.rejects(w.e.propose(self,'onboarding.onboard',{id:row.id,version:row.version}),/different person/);
-  await apply(w,w.a.hr_admin,'onboarding.onboard',{id:row.id,version:row.version});
-  assert.equal((await w.e.read(w.a.hr_admin,'employees',row.id)).status,'onboarded');
- }finally{await w.s.close();}
+test("HR can approve another person they prepared; maker separation is optional and self-approval remains forbidden", async () => {
+  const w = await world();
+  try {
+    let row = await employee(w);
+    for (const kind of ["PAN_CARD", "AADHAAR_CARD", "CHEQUE"])
+      row = await attach(w, row, kind);
+    await apply(w, w.a.employee, "onboarding.submit", {
+      id: row.id,
+      version: row.version,
+    });
+    row = await w.e.read(w.a.hr_admin, "employees", row.id);
+    const native = await w.s.one("SELECT data FROM records WHERE id=?", row.id),
+      data = JSON.parse(native.data);
+    data.last_maker = w.a.hr_admin.id;
+    await w.s.run(
+      "UPDATE records SET data=? WHERE id=?",
+      JSON.stringify(data),
+      row.id,
+    );
+    const current = await w.e.config(w.a.owner);
+    current.config.access.require_different_maker = true;
+    await apply(w, w.a.owner, "configuration.publish", {
+      config: current.config,
+      expected_revision: current.revision,
+    });
+    await assert.rejects(
+      w.e.propose(w.a.hr_admin, "onboarding.onboard", {
+        id: row.id,
+        version: row.version,
+      }),
+      /different person/,
+    );
+    const next = await w.e.config(w.a.owner);
+    next.config.access.require_different_maker = false;
+    await apply(w, w.a.owner, "configuration.publish", {
+      config: next.config,
+      expected_revision: next.revision,
+    });
+    await w.s.run(
+      "UPDATE users SET role=? WHERE id=?",
+      "hr_admin",
+      w.a.employee.id,
+    );
+    const self = await w.s.one(
+      "SELECT * FROM users WHERE id=?",
+      w.a.employee.id,
+    );
+    await assert.rejects(
+      w.e.propose(self, "onboarding.onboard", {
+        id: row.id,
+        version: row.version,
+      }),
+      /different person/,
+    );
+    await apply(w, w.a.hr_admin, "onboarding.onboard", {
+      id: row.id,
+      version: row.version,
+    });
+    assert.equal(
+      (await w.e.read(w.a.hr_admin, "employees", row.id)).status,
+      "onboarded",
+    );
+  } finally {
+    await w.s.close();
+  }
 });
-test('HR checker is restricted to reviewing onboarding rather than creating accounts or editing employee details',async()=>{
- const w=await world();try {
-  await apply(w,w.a.owner,'invite.hr_approver',{name:'Checker',email:'checker@test.example'});
-  const checker=await w.s.one('SELECT * FROM users WHERE email=?','checker@test.example');
-  const ops=(await w.e.catalog(checker)).operations.map(x=>x.id);
-  assert.ok(ops.includes('onboarding.onboard'));assert.ok(ops.includes('onboarding.reopen'));assert.ok(ops.includes('document.name_review'));
-  for(const op of ['employee.create','employee.update','account.update','invite.employee','document.correct','configuration.publish','onboarding.offboard'])assert.ok(!ops.includes(op),op);
-  await assert.rejects(w.e.propose(checker,'employee.create',{values:{name:'Denied',email:'denied@test.example',phone:'123'}}),/not permitted/);
- }finally{await w.s.close();}
+test("HR checker is restricted to reviewing onboarding rather than creating accounts or editing employee details", async () => {
+  const w = await world();
+  try {
+    await apply(w, w.a.owner, "invite.hr_approver", {
+      name: "Checker",
+      email: "checker@test.example",
+    });
+    const checker = await w.s.one(
+      "SELECT * FROM users WHERE email=?",
+      "checker@test.example",
+    );
+    const ops = (await w.e.catalog(checker)).operations.map((x) => x.id);
+    assert.ok(ops.includes("onboarding.onboard"));
+    assert.ok(ops.includes("onboarding.reopen"));
+    assert.ok(ops.includes("document.name_review"));
+    for (const op of [
+      "employee.create",
+      "employee.update",
+      "account.update",
+      "invite.employee",
+      "document.correct",
+      "configuration.publish",
+      "onboarding.offboard",
+    ])
+      assert.ok(!ops.includes(op), op);
+    await assert.rejects(
+      w.e.propose(checker, "employee.create", {
+        values: { name: "Denied", email: "denied@test.example", phone: "123" },
+      }),
+      /not permitted/,
+    );
+  } finally {
+    await w.s.close();
+  }
 });
 
-test('approver roster reads configured account groups even when employee and workflow collections are empty',async()=>{
- const w=await world();try{
-  assert.equal((await w.e.query(w.a.owner,'employees')).length,0);
-  const result=await tool(w.e,w.a.owner,'list_accounts',{group:'hr_approvers'});
-  assert.deepEqual(result.accounts.map(u=>u.role).sort(),['hr_admin','operation']);
-  assert.equal(result.count,2);assert.equal(result.ui.title,'HR approvers');
-  assert.ok(result.accounts.every(u=>!('password' in u)&&!('tenant' in u)));
-  const other=id();await w.s.run('INSERT INTO tenants VALUES(?,?,?,1)',other,'Other company',JSON.stringify(defaults));
-  await w.s.run('INSERT INTO users(id,tenant,name,email,role,password,must_change) VALUES(?,?,?,?,?,?,0)',id(),other,'Hidden','hidden@test.example','hr_approver','unused');
-  await w.s.run('UPDATE users SET disabled=1 WHERE id=?',w.a.operation.id);
-  assert.equal((await tool(w.e,w.a.owner,'list_accounts',{group:'hr_approvers'})).count,1);
-  assert.equal((await tool(w.e,w.a.owner,'list_accounts',{group:'hr_approvers',include_disabled:true})).count,2);
-  const empty=await tool(w.e,w.a.owner,'list_accounts',{roles:['hr_approver']});
-  assert.equal(empty.count,0);assert.equal(empty.empty_message,'The list is empty.');
-  assert.equal((await tool(w.e,w.a.employee,'list_accounts',{group:'hr_approvers'})).count,0);
-  assert.equal((await w.e.catalog(w.a.owner)).account_groups.hr_approvers.roles.includes('hr_admin'),true);
- }finally{await w.s.close();}
+test("approver roster reads configured account groups even when employee and workflow collections are empty", async () => {
+  const w = await world();
+  try {
+    assert.equal((await w.e.query(w.a.owner, "employees")).length, 0);
+    const result = await tool(w.e, w.a.owner, "list_accounts", {
+      group: "hr_approvers",
+    });
+    assert.deepEqual(result.accounts.map((u) => u.role).sort(), [
+      "hr_admin",
+      "operation",
+    ]);
+    assert.equal(result.count, 2);
+    assert.equal(result.ui.title, "HR approvers");
+    assert.ok(
+      result.accounts.every((u) => !("password" in u) && !("tenant" in u)),
+    );
+    const other = id();
+    await w.s.run(
+      "INSERT INTO tenants VALUES(?,?,?,1)",
+      other,
+      "Other company",
+      JSON.stringify(defaults),
+    );
+    await w.s.run(
+      "INSERT INTO users(id,tenant,name,email,role,password,must_change) VALUES(?,?,?,?,?,?,0)",
+      id(),
+      other,
+      "Hidden",
+      "hidden@test.example",
+      "hr_approver",
+      "unused",
+    );
+    await w.s.run("UPDATE users SET disabled=1 WHERE id=?", w.a.operation.id);
+    assert.equal(
+      (await tool(w.e, w.a.owner, "list_accounts", { group: "hr_approvers" }))
+        .count,
+      1,
+    );
+    assert.equal(
+      (
+        await tool(w.e, w.a.owner, "list_accounts", {
+          group: "hr_approvers",
+          include_disabled: true,
+        })
+      ).count,
+      2,
+    );
+    const empty = await tool(w.e, w.a.owner, "list_accounts", {
+      roles: ["hr_approver"],
+    });
+    assert.equal(empty.count, 0);
+    assert.equal(empty.empty_message, "The list is empty.");
+    assert.equal(
+      (
+        await tool(w.e, w.a.employee, "list_accounts", {
+          group: "hr_approvers",
+        })
+      ).count,
+      0,
+    );
+    assert.equal(
+      (await w.e.catalog(w.a.owner)).account_groups.hr_approvers.roles.includes(
+        "hr_admin",
+      ),
+      true,
+    );
+  } finally {
+    await w.s.close();
+  }
 });

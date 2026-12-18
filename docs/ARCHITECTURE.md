@@ -1,35 +1,40 @@
-# Runtime boundaries
+# AI.DO workflow and ownership
+
+The root Docker image runs a single Render service. Node serves the React build and manages authorization, data and writes. FastAPI runs a LangGraph graph per turn over a private loopback connection. One model is selected per turn. No model receives database credentials or a commit tool.
+
+## Execution
 
 ```mermaid
 flowchart TD
-  R["React: conversation and schema cards"] --> J["JavaScript platform: identity and generic tools"]
-  J --> P["Python: model and tool loop"]
-  P --> M["Configured model endpoint"]
-  P --> T["Scoped tool endpoint"]
-  T --> J
-  J --> D["Atomic record store and connector queue"]
+  A[Authenticate and acquire thread lease] --> B[Load recent history and review state]
+  B --> C[Select provider and tools]
+  C --> D[Infer]
+  D --> E{Model output}
+  E -->|Answer| F[Save messages and release lease]
+  E -->|Tool calls| G[Validate schema and permissions]
+  G --> H{Tool result}
+  H -->|Read| D
+  H -->|Proposed changes| I[Save proposal and return review card]
+  I --> F
+  D -->|Limit or provider error| F
+  I --> J{User decision}
+  J -->|Confirm| K[Revalidate scope and commit transaction]
+  J -->|Cancel| L[Invalidate proposal]
 ```
 
-Python receives an opaque short-lived run capability from the authenticated JavaScript platform. It never receives a database connection, browser session cookie or account password. The capability is not added to model messages. Every tool call resolves the current account/session again; the model cannot choose actor, tenant or role.
+## Persistence and failure boundaries
 
-The Python loop discovers tool schemas from the platform. A typed tool can compose a multi-step plan with earlier-result references, read current records, inspect an uploaded file, open a view, search context or prepare an installed recipe. There is no confirmation/commit tool exposed to the model. A user confirms through an authenticated CSRF-protected platform request.
+The Python graph is transient. SQL stores conversation messages, upload records, proposals and outcomes. Reopening a conversation rehydrates pending, completed, cancelled and expired cards from actor-scoped rows. A proposal expires after 15 minutes. Reloading an interrupted inference does not resume a partially executed Python node. A user must retry after a lost request. Existing version checks and transaction boundaries remain authoritative.
 
-Recipes use a small installed vocabulary: record create/patch/transition/archive, account/invitation operations, blob linking, artifact rendering, mail enqueue, configuration publication, bulk expansion and workflow primitives. Workflow states, role-owned steps, guards and document coverage are data. The interpreter does not dispatch to an employee/onboarding Python service.
+A multi-step change uses propose_plan and one review. An approval applies the stored operation through the platform. External delivery runs through the existing job mechanism. A connection failure before model inference can retry once within the same deadline. The agent never retries a tool mutation. No automatic provider fallback sends context elsewhere.
 
-Planning builds an in-memory projection. Rendering and password preparation happen before the atomic database commit. Confirmation re-evaluates guards and permissions, checks current versions and workspace revision, and commits records, files, account changes, queue entries and proposal consumption together. A changed revision requires a new proposal. Mail is sent only by the committed queue, never inside the model loop or preview.
+## Adding a capability
 
-React retains the original application components and styles. A JavaScript API compatibility layer translates their requests and result cards to the generic tool runtime. Its primary interaction is conversation; schemas provide a manual fallback when a model is unavailable. Uploads and drag/drop create staged inputs rather than silently changing employee records.
+1. For a new business operation, start with config/blueprint.json and its role, input schema and effects. Reuse discover and propose_operation when possible.
+2. For a genuinely new tool add its contract to platform/src/registry.js and implement permission checks and execution in platform/src/tools.js. Keep database writes behind review. Add a test for unauthorized input and stale versions.
+3. Keep model-specific wire details in agent/providers.py. The context builder narrows only exact simple read intents. Ambiguous and multi-step requests retain the complete tool catalog. Recent messages and bounded excerpts are drawn from persisted conversation history. Read caching lasts one turn.
+4. Render structured cards in frontend/src/vision-results.jsx. The transport adapter preserves the existing client API during migration.
 
-Infrastructure remains explicit code. Adding a new external system requires a connector. A schema can compose installed primitives; it cannot make an LLM safely invent and execute arbitrary application code. The package deliberately contains no copied `app/engine`, `app/services` or legacy Python application tree.
+## Observability
 
-## Existing database adapter
-
-`platform/src/legacy-store.js` is the database compatibility boundary. It translates generic tool operations into existing application tables, and creates only namespaced runtime support tables/views. PostgreSQL transactions acquire the same advisory lock as the original application; SQLite uses a serialized transaction and native foreign-key checks. Existing policy rules further restrict installed recipes, including team scopes and field edit masks. Existing company configuration is translated once into namespaced settings. Old conversations, pending actions and delivery queues are preserved in their source tables but are not replayed as new agent sessions or jobs.
-
-The root Dockerfile packages both services. `scripts/start.mjs` runs the Python tool loop on loopback and the JavaScript platform on the host-provided port, sharing a private service capability secret. The platform serves the built React app. No Python database driver is required.
-
-## Production UI and history
-
-The RBAC-vision continuous-chat React entry is retained with the requested white theme and original AI.DO logo. The + menu sends requests to the model, and runtime review cards commit only through the protected proposal API. The account rail is removed; authenticated identity and Sign out are in the top-right header. One stable private ongoing conversation reads original history in place and includes earlier runtime messages. There is no history picker or newly invented navigation layout.
-
-Owner capacity is read from each company's published `access.role_limits` configuration. A null limit is unlimited; positive integers impose a cap. Older configurations inherit the defaults. Configuration publication invalidates pending proposals through the existing tenant revision check. Optional maker separation is configured as `access.require_different_maker`; final self-approval remains forbidden.
+Set TELEMETRY_ENABLED=false to disable the new JSON events. Render stdout receives workflow events with attempts, retries, tool count, cache hits, status and elapsed milliseconds. Completed graph runs also report steps and token counts. Token numbers are estimates when the provider omits usage. Request events contain the action category, status code and duration. HTTP 200 can include a model error, so monitor workflow status separately. These events exclude prompts, documents, tool arguments, tokens used for authentication and user IDs. No external monitoring service is required.
