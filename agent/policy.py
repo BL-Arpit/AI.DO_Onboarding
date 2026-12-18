@@ -4,7 +4,9 @@ import re, unicodedata
 from jsonschema import Draft202012Validator, FormatChecker
 from sqlalchemy import select
 from fastapi import HTTPException
-from database import config, decode, one, require, rows
+from database import config, decode, require, rows
+import os, time
+import telemetry as obs
 
 bindings = config("legacy-bindings")
 
@@ -78,19 +80,31 @@ def checks(spec, ctx):
 
 def grant(db, c, a, resource, action, owner=None, target_role=None):
     t = db.policy
-    if t is None:
-        return True
-    tenant_query = select(t).where(t.c.tenant_id == a["tenant"])
-    if not one(c, tenant_query.limit(1)):
-        return True
+    # Hold only this transaction's tenant policy, never cache across pooled requests.
+    tx = c.get_transaction()
+    cached = getattr(c, "_policy_snapshot", None)
+    if not cached or cached[:2] != (tx, a["tenant"]):
+        entries = (
+            [] if t is None else rows(c, select(t).where(t.c.tenant_id == a["tenant"]))
+        )
+        c._policy_snapshot = (c.get_transaction(), a["tenant"], entries)
+    else:
+        entries = cached[2]
+    if not entries:
+        obs.annotate(
+            policy_missing=True, policy_resource=resource, policy_action=action
+        )
+        deadline = int(os.getenv("POLICY_ENFORCE_AT", "0"))
+        return os.getenv("POLICY_MODE", "shadow") == "shadow" and (
+            not deadline or time.time() < deadline
+        )
     aliases = [resource, "*"]
     if resource in ("employees", "accounts", "requests", "workflows"):
         aliases.append(resource[:-1])
-    entries = rows(
-        c, tenant_query.where(t.c.resource.in_(aliases), t.c.action.in_([action, "*"]))
-    )
     allowed = False
     for row in entries:
+        if row["resource"] not in aliases or row["action"] not in (action, "*"):
+            continue
         if row["role"] not in (a["role"], "*"):
             continue
         rule = decode(row["spec"]) if "spec" in row else row

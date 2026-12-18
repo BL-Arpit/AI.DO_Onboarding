@@ -1,6 +1,8 @@
 // Validate file selection and stage attachments in the active thread.
 import { useState } from "react";
+import { uploadFile } from "./api";
 export function useAttachment({
+  provider,
   thread,
   perform,
   nearBottom,
@@ -30,16 +32,10 @@ export function useAttachment({
   }
   async function upload() {
     if (!file || !thread) return;
-    const body = new FormData();
-    body.set("file", file);
-    if (kind) body.set("document_type", kind);
     await perform(async () => {
       setPending("Attached " + file.name);
       nearBottom.current = true;
-      const current = await api(
-        "/api/conversations/" + thread.id + "/attachment",
-        { method: "POST", body },
-      );
+      const current = await uploadFile(api, thread.id, file, kind, provider);
       if (current.sheet) {
         openSheet(current.sheet.id);
         reveal(await api("/api/conversations/" + thread.id));

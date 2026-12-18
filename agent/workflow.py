@@ -3,7 +3,7 @@
 import telemetry as obs
 
 
-import json, time
+import json, time, logging
 from typing import TypedDict
 import httpx
 from langgraph.graph import StateGraph, START, END
@@ -107,6 +107,27 @@ def run_graph(
         update = dict(usage=state["usage"] + max(1, used), steps=state["steps"] + 1)
         if not calls:
             text = msg.get("content")
+            if (
+                isinstance(text, str)
+                and text.strip()
+                and not state["cards"]
+                and state["steps"] == 0
+                and len(functions) == 1
+            ):
+                # A small model may acknowledge an explicit UI request without calling its tool.
+                name = functions[0]["function"]["name"]
+                if name in {"open_employee_table", "reopen_panel"}:
+                    output = dispatch(name, {})
+                    if output.get("ui"):
+                        return dict(
+                            **update,
+                            status="completed",
+                            answer=text[:6000],
+                            cards=[output["ui"]]
+                        )
+                    return stop(
+                        "panel_unavailable", output.get("error", "Panel unavailable.")
+                    )
             if isinstance(text, str) and text.strip():
                 return dict(**update, status="completed", answer=text[:6000])
             if choice.get("finish_reason") == "length":
@@ -158,7 +179,13 @@ def run_graph(
                     metrics["cache_hits"] += 1
                     output = cache[signature]
                 else:
-                    output = dispatch(name, args)
+                    try:
+                        output = dispatch(name, args)
+                    except (KeyError, ValueError, TypeError):
+                        logging.exception("Tool execution failed")
+                        output = {
+                            "error": "Tool execution failed. Check the request trace."
+                        }
                     if (
                         name in {"read_file", "discover", "get_current_user"}
                         and "error" not in output

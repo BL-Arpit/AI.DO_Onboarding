@@ -4,7 +4,7 @@ import telemetry as obs
 
 
 import json
-from sqlalchemy import select
+from sqlalchemy import select, cast, JSON, Text, func
 from database import decode, files, now, one, records, require, rules, scoped
 from policy import grant
 
@@ -13,7 +13,17 @@ class Repository:
     def __init__(self, db, c, a):
         self.db, self.c, self.a = db, c, a
         self.tenant = a["tenant"]
-        self.cfg, self.revision = db.company_config(c, self.tenant)
+
+    @property
+    def cfg(self):
+        if not hasattr(self, "_cfg"):
+            self._cfg, self._revision = self.db.company_config(self.c, self.tenant)
+        return self._cfg
+
+    @property
+    def revision(self):
+        _ = self.cfg
+        return self._revision
 
     @obs.traced("record.query")
     def query(self, entity, where=None, archived=False, limit=100):
@@ -34,10 +44,34 @@ class Repository:
             q = q.where((t.c.user_id if native else t.c.owner) == self.a["id"])
         if where and "id" in where:
             q = q.where(t.c.id == where["id"])
+        for field, value in (where or {}).items():
+            if (
+                native
+                and field in {"name", "email", "phone", "status"}
+                and field in t.c
+            ):
+                q = q.where(t.c[field] == value)
+            elif (
+                not native
+                and field in {"employee_id", "definition", "kind", "sha"}
+                and isinstance(value, str)
+            ):
+                q = q.where(
+                    cast(t.c.payload, JSON)[field].as_string() == value
+                    if self.c.dialect.name == "postgresql"
+                    else func.json_extract(t.c.payload, "$." + field) == value
+                )
         resource, action = {
             "offers": ("action:offer.read", "execute"),
             "evidence": ("employees", "read"),
         }.get(entity, (entity, "read"))
+        if (
+            native
+            and not where
+            and isinstance(limit, int)
+            and grant(self.db, self.c, self.a, resource, action, None)
+        ):
+            q = q.limit(limit)
         out = []
         for r in self.c.execute(q.order_by(t.c.id)).mappings():
             if native:
@@ -199,6 +233,23 @@ class Repository:
             self.c.execute(t.insert().values(id=r["id"], **values))
         r["version"] += 1
         return r
+
+    def offer_for_file(self, key):
+        for table, column in [(records, "payload"), (self.db.prior_records, "data")]:
+            if table is None:
+                continue
+            q = select(table.c.id).where(
+                table.c.tenant == self.tenant,
+                table.c.entity == "offers",
+                cast(table.c[column], Text).contains(key, autoescape=True),
+            )
+            for offer in self.c.execute(q):
+                if any(
+                    key in item.get("files", [])
+                    for item in self.query("offers", {"id": offer.id}, limit=1)
+                ):
+                    return True
+        return False
 
     @obs.traced("document.read")
     def blob(self, key):

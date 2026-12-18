@@ -1,6 +1,7 @@
 """Assemble an in-process LangGraph workflow for an authenticated turn."""
 
-import json
+import json, threading, functools
+from fastapi import HTTPException
 import os
 import time
 from pathlib import Path
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class Turn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    action: str | None = None
     provider: str | None = None
     request: str = Field(min_length=1, max_length=6000)
     context: dict
@@ -26,7 +28,23 @@ from workflow import run_graph
 from context_builder import build_messages, select_tools
 from telemetry import measure
 
+slots = threading.BoundedSemaphore(max(1, int(os.getenv("MODEL_CONCURRENCY", "4"))))
 
+
+def bounded(fn):
+    @functools.wraps(fn)
+    def handle(*args, **kwargs):
+        if not slots.acquire(timeout=1):
+            raise HTTPException(503, "Model busy. Please retry shortly.")
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            slots.release()
+
+    return handle
+
+
+@bounded
 @measure
 def run(turn, dispatch, transport=None, *, metrics):
     settings = json.loads((ROOT / "config/runtime.json").read_text())
@@ -45,9 +63,18 @@ def run(turn, dispatch, transport=None, *, metrics):
         timeout=turn_timeout,
         trust_env=os.getenv("LLM_TRUST_ENV", "1") != "0",
     ) as client:
-        functions = select_tools(
-            turn.request, json.loads((ROOT / "config/tools.json").read_text())
-        )
+        tools = json.loads((ROOT / "config/tools.json").read_text())
+        functions = select_tools(turn.request, tools)
+        routes = {
+            "accounts": {"list_accounts"},
+            "hr_list": {"list_accounts"},
+            "requests": {"query_records", "open_view"},
+            "submissions": {"query_records", "open_view"},
+        }
+        if turn.action in routes:
+            functions = [
+                t for t in tools if t["function"]["name"] in routes[turn.action]
+            ]
         if "sheet_review" in turn.context:
             functions = []
         return run_graph(

@@ -1,6 +1,6 @@
 // Share labels, form fields, buttons and reusable card primitives.
 import React from "react";
-import { UserPlus, ArrowRight, CheckCheck, AlertCircle } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 export const TYPES = {
   PAN_CARD: "PAN card",
   AADHAAR_CARD: "Aadhaar",
@@ -8,7 +8,7 @@ export const TYPES = {
   CHEQUE: "Cancelled cheque",
 };
 export const ROLES = {
-  super_admin: "Forward engineer",
+  super_admin: "Super Admin",
   owner: "Owner",
   hr_admin: "HR admin",
   employee: "Employee",
@@ -64,81 +64,4 @@ export function ErrorLine({ text }) {
       <span>{text}</span>
     </div>
   ) : null;
-}
-export function Card({ children }) {
-  return <section className="result-card">{children}</section>;
-}
-export function InlineForm({
-  title,
-  subtitle,
-  children,
-  submit,
-  cancel,
-  busy,
-}) {
-  return (
-    <Card>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!busy) submit(formValues(e.currentTarget));
-        }}
-      >
-        <div className="card-heading">
-          <span className="soft-icon">
-            <UserPlus size={17} />
-          </span>
-          <h3>{title}</h3>
-        </div>
-        <p className="card-subtitle">{subtitle}</p>
-        <fieldset disabled={busy} className="form-fields">
-          {children}
-        </fieldset>
-        <div className="card-actions">
-          <button className="btn primary" disabled={busy}>
-            Review invitation
-            <ArrowRight size={15} />
-          </button>
-          <Btn onClick={cancel} disabled={busy}>
-            Cancel
-          </Btn>
-        </div>
-      </form>
-    </Card>
-  );
-}
-export function Delivery({ invitations = [] }) {
-  return invitations.map((i, n) => (
-    <div key={i.email + n} className="delivery">
-      <span className={i.email_accepted ? "success-icon" : "failure-icon"}>
-        {i.email_accepted ? (
-          <CheckCheck size={17} />
-        ) : (
-          <AlertCircle size={17} />
-        )}
-      </span>
-      <span>
-        <strong>{i.email}</strong>
-        <small>
-          {i.email_accepted
-            ? "Accepted by Gmail"
-            : "Delivery failed — check email setup"}
-        </small>
-      </span>
-    </div>
-  ));
-}
-export function Badge({ status }) {
-  const labels = {
-    draft: "Awaiting submission",
-    submitted: "Submitted · HR review pending",
-    onboarded: "Onboarded",
-    active: "Active",
-    password_change_required: "Invited",
-  };
-  return (
-    <span className={"badge " + status}>
-      {labels[status] || status?.replaceAll("_", " ")}
-    </span>
-  );
 }

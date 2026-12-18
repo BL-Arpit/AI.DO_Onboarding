@@ -3,7 +3,7 @@
 import json
 from fastapi import APIRouter, Request
 from auth import actor
-from database import require
+from database import require, log
 from repository import Repository
 import chat
 import telemetry as obs
@@ -33,7 +33,7 @@ def attach(c, a, thread, f):
 @obs.traced("sheet.preview")
 def preview(req: Request, key: str):
     db = req.app.state.db
-    with db.engine.connect() as c:
+    with db.engine.begin() as c:
         a = actor(req, c)
         if key == "employees":
             repo = Repository(db, c, a)
@@ -48,6 +48,7 @@ def preview(req: Request, key: str):
                 ],
             )
         f = sheet(db, c, a, key)
+        log(c, a, "sheet.preview", {"id": key})
         return dict(id=f.id, filename=f.filename, rows=json.loads(f.text))
 
 

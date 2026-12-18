@@ -6,6 +6,8 @@ import json, re
 def select_tools(request, tools):
     text = request.strip().lower().rstrip("?.!")
     patterns = {
+        "reopen_panel": r"(?:(?:please|can you) )?(?:show|open|bring up|reopen)(?: me)? (?:it|that|(?:the |that |my )?(?:drawer|preview|table|sheet|spreadsheet|panel))(?: again)?",
+        "open_employee_table": r"(?:show|open|reopen|list|view)(?: me)? (?:the |all )?employees?(?: (?:table|sheet|list|directory|records))?(?: again)?",
         "get_current_user": r"who am i|my account details",
         "list_accounts": r"(?:show|list) (?:all )?(?:accounts|admins|approvers)",
         "list_deliveries": r"(?:show|list) (?:all )?deliveries",

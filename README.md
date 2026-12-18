@@ -4,7 +4,7 @@ One FastAPI service handles browser requests, sessions, file processing, databas
 
 ## Deploy to Render
 
-Use a clean checkout on rbac/workflow. Preserve secrets outside Git and back up the existing database. Replace the previous application source with the contents of this ZIP at the repository root. Remove the obsolete platform directory, scripts/start.mjs and old Compose configuration from the deployment branch. Do not run the earlier cleanup script. It targeted a different package.
+See docs/UPDATE.md for the Windows installer, database migration and policy rollout.
 
 Use the root Dockerfile. Clear any Docker command override. Set health check path to /health. Use a staging copy of the existing PostgreSQL database for the first deployment. Keep DATABASE_LAYOUT=existing and DATABASE_URL. Existing mode requires populated AI.DO users and employees tables. It adds aido_py_* support tables and updates native users and employees when reviewed operations are committed. The database role needs table-creation permissions. Sessions are new. Sign in again.
 

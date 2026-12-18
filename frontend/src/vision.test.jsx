@@ -133,7 +133,10 @@ it("keeps the original actions menu while sending tasks through the model and co
   fireEvent.click(screen.getByRole("button", { name: "Appoint HR admin" }));
   await screen.findByText("Review before confirming");
   const turn = fetch.mock.calls.find(([p]) => p.endsWith("/turn"));
-  expect(JSON.parse(turn[1].body)).toEqual({ text: "Appoint HR" });
+  expect(JSON.parse(turn[1].body)).toEqual({
+    text: "Appoint HR",
+    action: "appoint",
+  });
   fireEvent.click(screen.getByRole("button", { name: "Confirm", exact: true }));
   await screen.findByText("Changes saved");
   const call = fetch.mock.calls.find(
@@ -250,3 +253,35 @@ it.each(["Enter", "click"])(
     expect(box.value).toBe("Next draft");
   },
 );
+
+it("reopens a closed employee drawer from its saved reply", async () => {
+  const fetch = mock();
+  const normal = fetch.getMockImplementation();
+  fetch.mockImplementation((url, options) => {
+    if (url === "/api/sheets/employees")
+      return ok({ filename: "Employees", rows: [{ name: "Ada" }] });
+    if (url === "/api/conversations/chat")
+      return ok({
+        id: "chat",
+        messages: [
+          {
+            id: "r",
+            role: "assistant",
+            text: "Here it is.",
+            data: [{ type: "employee_panel" }],
+          },
+        ],
+      });
+    return normal(url, options);
+  });
+  render(<App />);
+  const button = await screen.findByRole("button", {
+    name: /Open employee table/,
+  });
+  for (let i = 0; i < 2; i++) {
+    fireEvent.click(button);
+    await screen.findByText("Ada");
+    fireEvent.click(screen.getByLabelText("Close spreadsheet"));
+    expect(screen.queryByText("Ada")).toBeNull();
+  }
+});

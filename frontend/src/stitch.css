@@ -393,7 +393,7 @@
 }
 
 .employee-toggle {
-  display: grid;
+  display:flex;gap:5px;align-items:center;font-size:12px;font-weight:600;
   place-items: center;
   padding: 7px;
   border: 0;
@@ -411,3 +411,5 @@
   padding: 11px 12px;
   white-space: nowrap;
 }
+
+@media(max-width:700px){.employee-toggle span{display:none}}

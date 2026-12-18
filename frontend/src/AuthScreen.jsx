@@ -1,6 +1,6 @@
 // Render the Google sign-in link.
 import React from "react";
-import { ArrowUpRight } from "@phosphor-icons/react";
+import { ArrowUpRight } from "lucide-react";
 export function GoogleButton({ disabled = false }) {
   return (
     <a

@@ -1,4 +1,5 @@
 [
+  {"type":"function","function":{"name":"reopen_panel","description":"Reopen the last table or workbook in this conversation, including when asked to show it again.","parameters":{"type":"object","properties":{},"required":[],"additionalProperties":false}}},
   {
     "type": "function",
     "function": {

@@ -8,7 +8,9 @@ from pathlib import Path
 from docx import Document
 from openpyxl import load_workbook
 import xlrd
-import json
+import json, re
+from decimal import Decimal
+from policy import path
 from fastapi import HTTPException
 from database import files, log, now, require, sha, uid
 
@@ -115,7 +117,7 @@ def extract(name, raw):
 
 
 @obs.traced("document.stage")
-def stage(c, a, b):
+def prepare(b):
     name = Path(str(b.get("filename", "")).replace("\\", "/")).name[:150]
     try:
         raw = base64.b64decode(b["base64"], validate=True)
@@ -126,6 +128,11 @@ def stage(c, a, b):
     except Exception:
         raise HTTPException(422, "Unable to read the supplied document.")
     require(len(text) <= 2000000, "Extracted text exceeds the limit.", 413)
+    return name, raw, mime, text
+
+
+def stage(c, a, prepared):
+    name, raw, mime, text = prepared
     key = uid()
     obs.annotate(file_ref=obs.file_ref(key))
     c.execute(
@@ -146,18 +153,42 @@ def stage(c, a, b):
 
 
 @obs.traced("offer.generate")
-def offer_file(c, a, r):
+def offer_file(c, a, r, cfg):
     doc = Document()
-    doc.add_heading("Offer letter", 0)
-    doc.add_paragraph(r["employee_name"])
-    for k, v in r["terms"].items():
-        doc.add_paragraph(f"{k}: {v}")
+    amounts = r["terms"].get("compensation", [])
+    context = {
+        "record": r,
+        "company": cfg["company"],
+        "annual_total": sum(Decimal(str(v["annual_amount"])) for v in amounts),
+        "compensation": "\n".join(
+            f"{v['label']}: {v['annual_amount']}" for v in amounts
+        ),
+    }
+    template = cfg.get("templates", {}).get("offer")
+    if template:
+        doc.add_paragraph(
+            re.sub(
+                r"{{([a-zA-Z0-9_.]+)}}",
+                lambda m: str(path(context, m[1]) or ""),
+                template,
+            )
+        )
+    else:
+        doc.add_heading("Offer letter", 0)
+        doc.add_paragraph(r["employee_name"])
+        for k, v in r["terms"].items():
+            doc.add_paragraph(f"{k}: {v}")
     stream = io.BytesIO()
     doc.save(stream)
     return [
         stage(
             c,
             a,
-            {"filename": "offer.docx", "base64": base64.b64encode(stream.getvalue())},
+            prepare(
+                {
+                    "filename": "offer.docx",
+                    "base64": base64.b64encode(stream.getvalue()),
+                }
+            ),
         )["id"]
     ]

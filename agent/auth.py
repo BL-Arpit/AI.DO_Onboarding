@@ -4,7 +4,7 @@ import telemetry as obs
 
 
 import base64, hashlib, secrets, threading, urllib.parse
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 import httpx, bcrypt
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError, InvalidHashError
@@ -13,11 +13,10 @@ from fastapi.responses import RedirectResponse
 from google.oauth2.id_token import verify_oauth2_token
 from google.auth.transport.requests import Request as GoogleRequest
 import os
-import secrets
 import sqlalchemy as sa
 from sqlalchemy import select
 from fastapi import HTTPException
-from database import links, now, one, require, sessions, sha, states, uid
+from database import log, links, now, one, require, sessions, sha, states, uid
 
 router = APIRouter()
 ph = PasswordHasher(memory_cost=19456, time_cost=2, parallelism=1)
@@ -33,14 +32,20 @@ google = bool(
     and os.getenv("FEATURE_GOOGLE_LOGIN", "true").lower() not in ("0", "false")
 )
 callback = origin + "/api/auth/google/callback"
-buckets = defaultdict(deque)
+dummy_hash = ph.hash(secrets.token_hex(32))
+buckets = OrderedDict()
 lock = threading.Lock()
 
 
 def throttle(key, limit=15):
     with lock:
-        q = buckets[key]
-        while q and q[0] < now() - 60:
+        cutoff = now() - 60
+        while buckets and next(iter(buckets.values()))[-1] < cutoff:
+            buckets.popitem(last=False)
+        require(key in buckets or len(buckets) < 8192, "Please retry later.", 429)
+        q = buckets.setdefault(key, deque())
+        buckets.move_to_end(key)
+        while q and q[0] < cutoff:
             q.popleft()
         require(len(q) < limit, "Too many requests. Try again in a minute.", 429)
         q.append(now())
@@ -94,32 +99,29 @@ def actor(req, c, allow_change=False):
     db = req.app.state.db
     s = one(
         c,
-        select(sessions).where(
+        select(db.users, sessions.c.csrf.label("_csrf"))
+        .join_from(sessions, db.users, db.users.c.id == sessions.c.actor)
+        .where(
+            ~sa.cast(db.users.c.disabled, sa.Boolean),
+            db.users.c[db.version] == sessions.c.version,
+            db.users.c[db.tenant] == sessions.c.tenant,
             sessions.c.id == sha(req.cookies.get("session", "")),
             sessions.c.expires > now(),
         ),
     )
     require(s, "Please sign in.", 401)
-    row = one(c, select(db.users).where(db.users.c.id == s.actor))
-    require(
-        row
-        and not row.disabled
-        and row[db.version] == s.version
-        and row[db.tenant] == s.tenant,
-        "Session expired.",
-        401,
-    )
+    row = s
     if req.method != "GET":
         require(
             secrets.compare_digest(
-                req.headers.get("x-csrf-token", "").encode(), s.csrf.encode()
+                req.headers.get("x-csrf-token", "").encode(), s._csrf.encode()
             ),
             "Invalid CSRF token.",
         )
     require(
         allow_change or not row.must_change, "Change your temporary password first."
     )
-    return dict(db.identity(row), csrf=s.csrf)
+    return dict(db.identity(row), csrf=s._csrf)
 
 
 @router.get("/api/features")
@@ -136,17 +138,37 @@ def login(req: Request, res: Response, b: dict):
     db = req.app.state.db
     with db.engine.begin() as c:
         r = one(c, select(db.users).where(sa.func.lower(db.users.c.email) == email))
-        require(
-            r
+        valid = check(
+            b.get("password", ""),
+            (
+                r.password
+                if r and r.password and r.password != "!google-only!"
+                else dummy_hash
+            ),
+        )
+        if (
+            valid
+            and r
             and not r.disabled
             and (
                 not r.get("temp_expires") or not r.must_change or r.temp_expires > now()
             )
-            and check(b.get("password", ""), r.password),
-            "Invalid credentials.",
-            401,
+        ):
+            if not r.password.startswith("$argon2"):
+                c.execute(
+                    db.users.update()
+                    .where(db.users.c.id == r.id, db.users.c.password == r.password)
+                    .values(password=ph.hash(b["password"]))
+                )
+            return issue(c, db.identity(r), res)
+        obs.annotate(login_failed=True)
+        log(
+            c,
+            db.identity(r) if r else {"id": "unknown", "tenant": "unknown"},
+            "login.failed",
+            {},
         )
-        return issue(c, db.identity(r), res)
+    raise HTTPException(401, "Invalid credentials.")
 
 
 @router.get("/api/auth/session")
@@ -241,7 +263,7 @@ def start(req: Request):
 
 @router.get("/api/auth/google/callback")
 @obs.traced("oauth.callback")
-def finish(req: Request, state: str, code: str):
+def finish(req: Request, state: str, code: str = "", error: str = ""):
     require(state and req.cookies.get("oauth") == state)
     db = req.app.state.db
     with db.engine.begin() as c:
@@ -252,6 +274,11 @@ def finish(req: Request, state: str, code: str):
             .returning(states),
         )
         require(r)
+    if error == "access_denied":
+        response = RedirectResponse("/", status_code=303)
+        response.delete_cookie("oauth")
+        return response
+    require(code, "Missing authorization code.", 400)
     try:
         token = (
             httpx.post(

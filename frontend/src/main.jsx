@@ -25,19 +25,16 @@ import {
 import { TYPES, ROLES, formValues, Mark, Btn, ErrorLine } from "./ui";
 import { Access } from "./login";
 import { Message } from "./messages";
-import { Result } from "./results";
-import { runtimeRequest } from "./vision-transport";
+import { RuntimeResult as Result } from "./vision-results";
+import { runtimeRequest as request, workspace } from "./api";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import "./stitch.css";
-async function request(path, options = {}) {
-  return runtimeRequest(path, options);
-}
-
 export function App() {
   const [sheet, setSheet] = useState(null);
+  const [revision, refresh] = useState(0);
   function openSheet(id) {
-    if (id === sheet) return;
+    if (id && id === sheet) refresh((n) => n + 1);
     setSheet(id);
     if (location.search.includes("sheet="))
       window.history.replaceState(null, "", id ? "/?sheet=" + id : "/");
@@ -51,8 +48,7 @@ export function App() {
       setSheet(null);
     }
   }, [session]);
-  const [fields, setFields] = useState([]),
-    [busy, setBusy] = useState(false),
+  const [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [prompt, setPrompt] = useState("");
   const [menu, setMenu] = useState(false),
@@ -98,22 +94,18 @@ export function App() {
 
     if (details.user.must_change) return;
     const opt = { csrf: details.csrf_token };
-    const [list, config] = await Promise.all([
-      request("/api/conversations", opt),
-      request("/api/organizations/current", opt),
+    const [home, config] = await Promise.all([
+      request("/api/conversation-home", opt),
+      workspace(opt),
     ]);
-    setFields(config.fields || []);
     setDocumentPolicy(config);
     setProvider(config.model_providers?.default || "");
-    let current;
-    if (list.conversations?.length)
-      current = await request(
-        "/api/conversations/" + list.conversations[0].id,
-        opt,
-      );
-    else
-      current = await request("/api/conversations", { ...opt, method: "POST" });
-    if (details.user.role === "employee" && !current.messages?.length) {
+    let current = await request("/api/conversations/" + home.id, opt);
+    if (
+      !location.search.includes("sheet=") &&
+      details.user.role === "employee" &&
+      !current.messages?.length
+    ) {
       current = await request("/api/conversations/" + current.id + "/turn", {
         ...opt,
         method: "POST",
@@ -158,7 +150,6 @@ export function App() {
       thread?.id === current.id && thread.messages?.length
         ? {
             ...current,
-            offset: thread.offset,
             next_cursor: thread.next_cursor,
             has_more: thread.has_more,
             messages: [
@@ -195,6 +186,7 @@ export function App() {
           ...(activeSheet && activeSheet !== "employees"
             ? { sheet_id: activeSheet, review_sheet: reviewOnly }
             : {}),
+          action: extra.action,
           text: Object.keys(extra).filter((k) => k !== "action").length
             ? text + "\nDetails supplied in the form: " + JSON.stringify(extra)
             : text,
@@ -202,9 +194,7 @@ export function App() {
       });
       setPending(null);
       reveal(result);
-      if (result.open_sheet === "employees") openSheet("employees");
-      if (role === "owner" && !result.active_setup)
-        setFields((await api("/api/organizations/current")).fields || []);
+      if (result.open_sheet) openSheet(result.open_sheet);
     });
   }
   useEffect(() => {
@@ -218,6 +208,7 @@ export function App() {
   }, [thread, pending]);
   const { file, setFile, kind, setKind, chooseFile, upload } = useAttachment({
     thread,
+    provider,
     perform,
     nearBottom,
     setPending,
@@ -238,7 +229,6 @@ export function App() {
       nearBottom.current = false;
       setThread({
         ...thread,
-        offset: page.offset,
         next_cursor: page.next_cursor,
         has_more: page.has_more,
         messages: [...page.messages, ...thread.messages],
@@ -273,7 +263,9 @@ export function App() {
             Settings2,
             () =>
               perform(async () => {
-                setOrgs(await api("/api/organizations"));
+                setOrgs([
+                  { id: session.user.tenant, name: documentPolicy.name },
+                ]);
                 setMenu(false);
               }),
           ],
@@ -393,6 +385,10 @@ export function App() {
       />
     );
   const messages = thread?.messages || [];
+  const workbook = messages
+    .flatMap((m) => (Array.isArray(m.data) ? m.data : []))
+    .filter((card) => card.type === "sheet")
+    .at(-1);
   return (
     <div className="app">
       <section className="chat-shell">
@@ -407,8 +403,21 @@ export function App() {
                 openSheet(sheet === "employees" ? null : "employees")
               }
             >
-              <Table2 size={18} />
+              <Table2 size={18} /> <span>Employees</span>
             </button>
+            {workbook && (
+              <button
+                className="employee-toggle"
+                title={workbook.filename}
+                aria-label="Reopen Excel preview"
+                aria-expanded={sheet === workbook.id}
+                onClick={() =>
+                  openSheet(sheet === workbook.id ? null : workbook.id)
+                }
+              >
+                <FileText size={18} />
+              </button>
+            )}
             <span className="brand-logo">
               <Mark />
               <span className="wordmark">AI.DO</span>
@@ -489,8 +498,12 @@ export function App() {
               <h1>AI.DO</h1>
             </div>
           ) : (
-            <div className="message-list">
-              {thread?.offset > 0 && (
+            <div
+              className="message-list"
+              aria-live="polite"
+              aria-relevant="additions"
+            >
+              {thread?.has_more && (
                 <button className="older" disabled={busy} onClick={older}>
                   Load earlier messages
                 </button>
@@ -501,52 +514,22 @@ export function App() {
                   message={message}
                   fresh={i === fresh}
                 >
-                  {message.data?.[0]?.type === "sheet" ? (
-                    <button
-                      className="sheet-link"
-                      onClick={() => openSheet(message.data[0].id)}
-                    >
-                      Open spreadsheet ↗
-                    </button>
-                  ) : (
-                    message.data && (
-                      <Result
-                        csrf={session.csrf_token}
-                        onSaved={async () => {
-                          try {
-                            reveal(
-                              await api(
-                                "/api/conversations/" +
-                                  encodeURIComponent(thread.id),
-                              ),
-                            );
-                          } catch (e) {
-                            setError(
-                              "Changes saved. Reload the workspace to refresh the view.",
-                            );
-                          }
-                        }}
-                        data={message.data}
-                        active={
-                          message.data.type === "schema_choice"
-                            ? i === messages.length - 1
-                            : message.data.id ===
-                              (["setup", "owner_invite"].includes(
-                                message.data.type,
-                              )
-                                ? thread.active_setup
-                                : message.data.type === "employee_draft"
-                                  ? thread.active_draft
-                                  : thread.active_confirmation)
-                        }
-                        role={role}
-                        busy={busy}
-                        fields={fields}
-                        send={send}
-                        choose={() => input.current.click()}
-                      />
-                    )
-                  )}
+                  <Result
+                    data={message.data}
+                    csrf={session.csrf_token}
+                    openSheet={openSheet}
+                    onExpired={() => {
+                      setSession(null);
+                      setThread(null);
+                    }}
+                    onSaved={async (changed) => {
+                      reveal(await api("/api/conversations/" + thread.id));
+                      if (changed)
+                        setDocumentPolicy(
+                          await workspace({ csrf: session.csrf_token }),
+                        );
+                    }}
+                  />
                 </Message>
               ))}
               {pending && (
@@ -767,7 +750,7 @@ export function App() {
       </section>
       {sheet && thread && (
         <SheetPanel
-          key={sheet}
+          key={sheet + revision}
           id={sheet}
           api={api}
           busy={busy}
@@ -786,5 +769,26 @@ export function App() {
     </div>
   );
 }
+class WorkspaceBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <main role="alert">
+        Workspace unavailable.{" "}
+        <button onClick={() => location.reload()}>Reload</button>
+      </main>
+    ) : (
+      this.props.children
+    );
+  }
+}
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);
+if (root)
+  createRoot(root).render(
+    <WorkspaceBoundary>
+      <App />
+    </WorkspaceBoundary>,
+  );

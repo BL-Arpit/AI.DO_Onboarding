@@ -3,7 +3,7 @@
 import telemetry as obs
 
 
-import os, json, secrets, time, hashlib
+import json, secrets, time, hashlib
 from pathlib import Path
 from fastapi import HTTPException
 import sqlalchemy as sa
@@ -97,7 +97,13 @@ sessions = table(
 states = table("oauth", key(), C("nonce", S), C("verifier", S), expires())
 links = table("identities", key(), C("subject", S, unique=True))
 threads = table(
-    "threads", key(), tenant(), actor(), C("lease", B, default=0), C("run", S)
+    "threads",
+    key(),
+    tenant(),
+    actor(),
+    C("created", B, default=now),
+    C("lease", B, default=0),
+    C("run", S),
 )
 messages = table(
     "messages",
@@ -154,6 +160,18 @@ jobs = table(
     C("created", B),
     payload(),
 )
+
+
+for table_, keys in [
+    (records, "tenant entity archived"),
+    (reviews, "tenant actor status expires"),
+    (sessions, "expires"),
+    (audit, "tenant created"),
+    (jobs, "status created"),
+    (files, "tenant actor created"),
+    (threads, "tenant actor created"),
+]:
+    sa.Index("ix_" + table_.name + "_lookup", *(table_.c[k] for k in keys.split()))
 
 
 def connect(url):
@@ -234,7 +252,16 @@ class Database:
             "deleted_at",
         } <= set(self.employees.c.keys()):
             raise RuntimeError("Unsupported employee schema.")
-        meta.create_all(self.engine)
+        if existing:
+            if (
+                "aido_py_threads" not in names
+                or "created" not in reflect("aido_py_threads").c
+            ):
+                raise RuntimeError(
+                    "Run python agent/migrate.py before starting the service."
+                )
+        else:
+            meta.create_all(self.engine)
 
     def identity(self, r):
         return {**dict(r), "tenant": r[self.tenant], "version": r[self.version]}

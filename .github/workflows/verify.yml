@@ -17,6 +17,14 @@ jobs:
       - run: npm --prefix frontend ci
       - run: npm --prefix frontend run build
       - run: npm --prefix frontend test
-      - run: python -m pip install -r agent/requirements.lock pytest
-      - run: PYTHONPATH=agent python -m pytest -q tests
+      - run: python -m pip install -r agent/requirements.lock pytest pytest-cov ruff pip-audit
+      - run: ruff check --select F agent
+      - run: pip-audit --no-deps --disable-pip -r agent/requirements.lock
+      - run: PYTHONPATH=agent python -m pytest -q tests --cov=agent --cov-fail-under=74
       - run: docker build -t aido-python .
+
+      - name: Start the built container against disposable SQLite
+        run: |
+          docker run -d --name smoke -e DATABASE_LAYOUT=development -p 127.0.0.1:10000:10000 aido-python
+          trap 'docker rm -f smoke' EXIT
+          curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:10000/health

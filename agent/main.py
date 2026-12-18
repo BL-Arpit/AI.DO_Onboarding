@@ -9,12 +9,12 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
 from sqlalchemy.exc import IntegrityError
 import os
-import json
-import time
 from sqlalchemy import select
 from database import (
     Database,
+    log,
     ROOT,
+    jobs,
     audit,
     decode,
     files,
@@ -29,7 +29,7 @@ from database import (
 import auth, chat, sheets
 from auth import actor
 from accounts import deliver
-from documents import stage
+from documents import stage, prepare
 from operations import decide, propose
 from tools import Repository, catalog
 
@@ -45,8 +45,23 @@ async def startup(app):
         raise RuntimeError("Development bootstrap is restricted to SQLite.")
     if not url and existing:
         raise RuntimeError("DATABASE_URL is required for an existing workspace.")
+    if existing and url and not url.startswith("sqlite:") and not auth.secure:
+        raise RuntimeError("Set APP_URL to the HTTPS service origin.")
     db = Database(url or "sqlite:///development.db", existing)
+    from jsonschema import Draft202012Validator
+    from database import rules
+
+    for operation in rules["operations"].values():
+        Draft202012Validator.check_schema(operation["schema"])
+    if os.getenv("POLICY_MODE", "shadow") not in {"shadow", "enforce"}:
+        raise RuntimeError("Invalid POLICY_MODE")
     app.state.db = db
+    with db.engine.begin() as c:
+        c.execute(
+            jobs.update()
+            .where(jobs.c.status == "pending", jobs.c.created < now() - 900)
+            .values(status="delivery_unknown")
+        )
     if not existing and os.getenv("BOOTSTRAP_EMAIL"):
         with db.engine.begin() as c:
             if not one(c, select(db.users)):
@@ -88,6 +103,11 @@ async def protect(request: Request, call_next):
         ):
             return JSONResponse({"detail": "Missing or excessive request length."}, 413)
     res = await call_next(request)
+    res.headers["Content-Security-Policy"] = (
+        "default-src 'self'; object-src 'none'; frame-ancestors 'none'; style-src 'self' 'unsafe-inline'; base-uri 'none'; img-src 'self' data:"
+    )
+    if auth.secure:
+        res.headers["Strict-Transport-Security"] = "max-age=31536000"
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["X-Frame-Options"] = "DENY"
     res.headers["Referrer-Policy"] = "no-referrer"
@@ -151,18 +171,26 @@ def health():
 def schema(req: Request):
     db = req.app.state.db
     with db.engine.connect() as c:
-        return catalog(Repository(db, c, actor(req, c)))
+        result = catalog(Repository(db, c, actor(req, c)))
+        return result
 
 
 @app.post("/api/uploads")
 @obs.traced("upload.receive")
 def upload(req: Request, b: dict):
-    with req.app.state.db.engine.begin() as c:
+    db = req.app.state.db
+    with db.engine.connect() as c:
         a = actor(req, c)
         auth.throttle("uploads" + a["id"])
         if b.get("thread_id"):
             chat.scoped_thread(c, a, b["thread_id"])
-        result = stage(c, a, b)
+    prepared = prepare(b)
+    with db.engine.begin() as c:
+        current = actor(req, c)
+        require((current["id"], current["tenant"]) == (a["id"], a["tenant"]))
+        if b.get("thread_id"):
+            chat.scoped_thread(c, current, b["thread_id"])
+        result = stage(c, current, prepared)
         if b.get("thread_id"):
             if result["mime"] == sheets.EXCEL:
                 sheets.attach(c, a, b["thread_id"], result)
@@ -177,7 +205,7 @@ def upload(req: Request, b: dict):
 @obs.traced("file.download")
 def download(req: Request, key: str):
     db = req.app.state.db
-    with db.engine.connect() as c:
+    with db.engine.begin() as c:
         a = actor(req, c)
         repo = Repository(db, c, a)
         f = one(
@@ -186,10 +214,11 @@ def download(req: Request, key: str):
         require(f, "File unavailable.", 404)
         # Only application-generated offer artifacts are eligible for download.
         require(
-            any(key in r.get("files", []) for r in repo.query("offers", limit=10000)),
+            repo.offer_for_file(key),
             "Uploads are private and cannot be downloaded.",
             403,
         )
+        log(c, a, "offer.download", {"id": key})
         return Response(
             f.content, media_type=f.mime, headers={"Content-Disposition": "attachment"}
         )

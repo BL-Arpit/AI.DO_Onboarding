@@ -36,6 +36,9 @@ def client(tmp_path, monkeypatch):
     ).items():
         monkeypatch.setenv(k, v)
     monkeypatch.setattr("main.deliver", lambda *args: None)
+    from migrate import upgrade
+
+    upgrade("sqlite:///" + str(path))
     with TestClient(app) as cl:
         login(cl, "hr_admin")
         yield cl
@@ -293,7 +296,9 @@ def test_sheet(client, monkeypatch):
         assert body["max_completion_tokens"] == 300 and "tools" not in body
         assert "sample@example.org" not in str(body)
         review = json.loads(body["messages"][-1]["content"])["context"]["sheet_review"]
-        assert review["examples"] == [dict(row=2, missing=["phone"], duplicate_email=True)]
+        assert review["examples"] == [
+            dict(row=2, missing=["phone"], duplicate_email=True)
+        ]
         return httpx.Response(
             200, json={"choices": [{"message": {"content": "Duplicate found"}}]}
         )
@@ -346,6 +351,146 @@ def test_employee_panel(client, monkeypatch):
     ).json()
     assert turn["open_sheet"] == "employees"
     last = turn["messages"][-1]
-    assert last["text"] == "Your directory is open." and not last["data"]
+    assert last["text"] == "Your directory is open." and last["data"] == [
+        {"type": "employee_panel"}
+    ]
     login(client, "employee")
     assert client.get(path).json()["rows"] == []
+
+
+def test_duplicate_workflow(client):
+    key = add(client).json()["proposal"]
+    assert client.post(f"/api/actions/{key}/confirm", json={}).is_success
+    db = app.state.db
+    with db.engine.connect() as c:
+        employee = rows(c, select(db.employees))[0]
+    b = dict(
+        operation="workflow.start",
+        input=dict(
+            id=employee["id"], version=employee["version"], definition="onboarding"
+        ),
+    )
+    result = client.post("/api/proposals", json=b)
+    assert result.is_success, result.text
+    key = result.json()["proposal"]
+    assert client.post(f"/api/actions/{key}/confirm", json={}).is_success
+    assert client.post("/api/proposals", json=b).status_code == 409
+
+
+def test_policy_and_queries(client, monkeypatch):
+    from sqlalchemy import event
+    from policy import grant
+
+    db = app.state.db
+    count = []
+    event.listen(db.engine, "before_cursor_execute", lambda *args: count.append(1))
+    assert client.get("/api/schema").is_success
+    assert len(count) <= 3
+    user = dict(id="0", role="hr_admin", tenant="t")
+    with db.engine.begin() as c:
+        monkeypatch.setenv("POLICY_MODE", "enforce")
+        assert not grant(db, c, user, "employees", "read")
+        c.execute(
+            db.policy.insert().values(
+                id="scope",
+                tenant_id="t",
+                role="hr_admin",
+                resource="employees",
+                action="read",
+                spec='{"scope":"self"}',
+            )
+        )
+    with db.engine.begin() as c:
+        count.clear()
+        assert grant(db, c, user, "employees", "read", "0")
+        for i in range(1, 31):
+            assert not grant(db, c, user, "employees", "read", str(i))
+        assert len(count) == 1
+        c.execute(
+            db.policy.insert().values(
+                id="deny",
+                tenant_id="t",
+                role="*",
+                resource="*",
+                action="*",
+                spec='{"effect":"deny"}',
+            )
+        )
+    with db.engine.connect() as c:
+        assert not grant(db, c, user, "employees", "read", "0")
+
+
+def test_reopen_without_tool_call(client, monkeypatch):
+    def model(req):
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": "Here it is."}}]}
+        )
+
+    monkeypatch.setattr(
+        app.state, "transport", httpx.MockTransport(model), raising=False
+    )
+    key = client.get("/api/conversation-home").json()["id"]
+    path = f"/api/conversations/{key}"
+    for prompt in ["Open employee table", "Show it again", "Reopen the drawer"]:
+        result = client.post(path + "/turn", json={"text": prompt}).json()
+        assert result.get("open_sheet") == "employees", result
+        assert client.get(path).json()["messages"][-1]["data"] == [
+            {"type": "employee_panel"}
+        ]
+
+
+def test_policy_rollout(client, monkeypatch):
+    from seed_policy import seed
+    from tools import catalog
+    from repository import Repository
+    from database import rules
+
+    db = app.state.db
+
+    def permissions():
+        with db.engine.connect() as c:
+            return {
+                role: [
+                    op["id"]
+                    for op in catalog(
+                        Repository(db, c, dict(id="0", tenant="t", role=role))
+                    )["operations"]
+                ]
+                for role in {
+                    role
+                    for spec in rules["operations"].values()
+                    for role in spec["roles"]
+                }
+            }
+
+    before = permissions()
+    seed(db, "t")
+    monkeypatch.setenv("POLICY_MODE", "enforce")
+    assert before == permissions()
+    with pytest.raises(ValueError):
+        seed(db, "t")
+
+
+def test_upgrade_safe_twice(client):
+    from migrate import upgrade
+
+    upgrade(str(app.state.db.engine.url))
+    assert client.get("/api/auth/session").is_success
+
+
+def test_database_upgrade_preserves_existing_threads(tmp_path):
+    from migrate import upgrade
+
+    path = tmp_path / "prior.db"
+    with sqlite3.connect(path) as c:
+        c.executescript(open("tests/existing-sqlite.sql").read())
+        c.execute(
+            "CREATE TABLE aido_py_threads(id TEXT PRIMARY KEY, tenant TEXT, actor TEXT, lease INTEGER, run TEXT)"
+        )
+        c.execute("INSERT INTO aido_py_threads VALUES('chat','t','a',0,NULL)")
+    upgrade("sqlite:///" + str(path))
+    with sqlite3.connect(path) as c:
+        assert c.execute("SELECT id,created FROM aido_py_threads").fetchone() == (
+            "chat",
+            0,
+        )

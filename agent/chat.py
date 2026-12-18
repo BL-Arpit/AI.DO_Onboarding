@@ -3,7 +3,7 @@
 import telemetry as obs
 
 
-import json
+import json, logging
 from sqlalchemy import select
 from fastapi import HTTPException
 from database import (
@@ -12,7 +12,6 @@ from database import (
     messages,
     now,
     one,
-    records,
     require,
     reviews,
     rows,
@@ -42,9 +41,16 @@ def scoped_thread(c, a, key):
 def home(req: Request):
     with req.app.state.db.engine.begin() as c:
         a = actor(req, c)
-        t = one(c, select(threads).where(scoped(threads, a)))
+        t = one(
+            c,
+            select(threads)
+            .where(scoped(threads, a))
+            .order_by(threads.c.created.desc(), threads.c.id)
+            .limit(1),
+        )
         if t and req.method == "GET":
             return {"id": t.id}
+        throttle("threads" + a["id"], 10)
         key = uid()
         c.execute(threads.insert().values(id=key, actor=a["id"], tenant=a["tenant"]))
         if not t:
@@ -61,22 +67,38 @@ def page(c, a, key, cursor=None):
         q = q.where(messages.c.seq < cursor)
     records = rows(c, q.order_by(messages.c.seq.desc()).limit(41))
     data = []
-    for r in reversed(records[:40]):
-        m = decode(r["payload"])
+    decoded = [(r, decode(r["payload"])) for r in reversed(records[:40])]
+    keys = {
+        card["token"]
+        for _, m in decoded
+        for card in m.get("data", [])
+        if card.get("type") == "action_proposal"
+    }
+    decisions = (
+        {
+            r["id"]: r
+            for r in rows(
+                c, select(reviews).where(scoped(reviews, a), reviews.c.id.in_(keys))
+            )
+        }
+        if keys
+        else {}
+    )
+    for r, m in decoded:
         cards = m.get("data", [])
         for card in cards:
             if card.get("type") == "action_proposal":
-                review = one(
-                    c,
-                    select(reviews).where(
-                        scoped(reviews, a), reviews.c.id == card["token"]
-                    ),
-                )
-                status = review.status if review else "expired"
-                if status == "pending" and review.expires < now():
+                review = decisions.get(card["token"])
+                status = review["status"] if review else "expired"
+                if status == "pending" and review["expires"] <= now():
                     status = "expired"
                 if status != "pending":
+                    card.clear()
                     card.update(type="action_result", status=status)
+                    if status == "completed" and review:
+                        artifact = decode(review["payload"]).get("artifact")
+                        if artifact:
+                            card["artifact"] = artifact
         data.append(dict(id=str(r["seq"]), role=r["role"], **m))
     return dict(
         id=key,
@@ -126,7 +148,7 @@ def turn(req: Request, key: str, b: dict):
             "Configure the selected model provider.",
             503,
         )
-        history = page(c, a, key)["messages"][-12:]
+        history = page(c, a, key)["messages"]
         require(
             c.execute(
                 threads.update()
@@ -163,6 +185,17 @@ def turn(req: Request, key: str, b: dict):
             ],
         )
 
+        previous = next(
+            (
+                card
+                for m in reversed(history)
+                for card in m.get("data", [])
+                if card.get("type") in ("sheet", "employee_panel")
+            ),
+            None,
+        )
+        if previous:
+            context["last_panel"] = previous["type"]
         active = b.get("sheet_id")
         if active:
             f = Repository(db, c, a).blob(active)
@@ -204,6 +237,13 @@ def turn(req: Request, key: str, b: dict):
                                 verify(item)
 
                     verify(args)
+                if name == "reopen_panel":
+                    if not previous:
+                        return {"error": "No previous table in this conversation."}
+                    if previous["type"] == "employee_panel":
+                        return call(db, c, current, "open_employee_table", {})
+                    Repository(db, c, current).blob(previous["id"])
+                    return {"panel": "workbook", "ui": previous}
                 return call(db, c, current, name, args)
         except HTTPException as e:
             return {"error": e.detail}
@@ -218,15 +258,24 @@ def turn(req: Request, key: str, b: dict):
                 + " "
                 + " ".join(i.get("status", "") for i in m["data"]),
             )
-            for m in history
+            for m in history[-12:]
         ]
         try:
             result = run(
-                Turn(request=text, provider=selected, history=prior, context=context),
+                Turn(
+                    request=text,
+                    provider=selected,
+                    history=prior,
+                    context=context,
+                    action=(
+                        b.get("action") if isinstance(b.get("action"), str) else None
+                    ),
+                ),
                 dispatch,
                 getattr(req.app.state, "transport", None),
             )
         except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+            logging.exception("Chat turn failed")
             result = {
                 "answer": "Model response or settings invalid. Check pending approvals before retrying.",
                 "cards": [],
@@ -234,20 +283,20 @@ def turn(req: Request, key: str, b: dict):
         with db.engine.begin() as c:
             actor(req, c)
             require(scoped_thread(c, a, key).run == token)
-            append(c, a, key, "user", text)
+            shown = text
+            if text.startswith("Please review the file I uploaded: "):
+                try:
+                    file_id = json.loads(text.split(": ", 1)[1])["id"]
+                    shown = "Attached " + Repository(db, c, a).blob(file_id).filename
+                except (KeyError, TypeError, ValueError):
+                    obs.annotate(invalid_upload_message=True)
+            append(c, a, key, "user", shown)
             cards = result.get("cards", [])
-            panel = {"type": "employee_panel"}
-            append(
-                c,
-                a,
-                key,
-                "assistant",
-                result["answer"],
-                [x for x in cards if x != panel],
-            )
+            append(c, a, key, "assistant", result["answer"], cards)
             response = page(c, a, key)
-            if panel in cards:
-                response["open_sheet"] = "employees"
+            for card in cards:
+                if card.get("type") in ("employee_panel", "sheet"):
+                    response["open_sheet"] = card.get("id", "employees")
             return response
     finally:
         with db.engine.begin() as c:

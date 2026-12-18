@@ -5,7 +5,7 @@ import telemetry as obs
 
 from datetime import date
 import os
-import json
+import json, copy
 import time
 from sqlalchemy import select
 from fastapi import HTTPException
@@ -52,6 +52,7 @@ class Plan(Repository):
         super().__init__(*args)
         self.deliveries = []
         self.preview = []
+        self.artifact = None
 
     @obs.traced("operation")
     def apply(self, name, b, depth=0):
@@ -127,7 +128,15 @@ class Plan(Repository):
                         target_role="employee",
                     )
                 )
-        ctx.update(record=r, related=self.related(r))
+        ctx.update(
+            record=r,
+            related=(
+                self.related(r)
+                if "related." in json.dumps(spec)
+                or any(step["command"] == "record.transition" for step in spec["steps"])
+                else {}
+            ),
+        )
         checks(spec, ctx)
         if name == "request.approve":
             require(
@@ -135,12 +144,38 @@ class Plan(Repository):
                 <= {f["key"] for f in self.cfg["fields"]}
                 - set(rules["protected_fields"])
             )
-        self.preview.append(dict(action=spec["label"], input=b))
+        before = copy.deepcopy(r or {})
+        review = dict(
+            action=spec["label"],
+            input=b,
+            target=before.get("name")
+            or before.get("employee_name")
+            or before.get("id"),
+        )
+        self.preview.append(review)
         for raw in spec["steps"]:
             step = evaluate(raw, ctx)
             result = self.execute(step, ctx, depth)
             if raw.get("as"):
                 ctx["steps"][raw["as"]] = result
+        if r:
+            review["changes"] = [
+                {"field": k, "before": before.get(k), "after": v}
+                for k, v in r.items()
+                if k
+                not in {
+                    "version",
+                    "verification",
+                    "last_maker",
+                    "owner",
+                    "files",
+                    "tasks",
+                }
+                and before.get(k) != v
+                and isinstance(v, (str, int, bool, type(None)))
+            ]
+        if name == "employee.create":
+            review["target"] = b["values"].get("name")
         return {
             **(ctx["steps"].get("employee") or r or result or {}),
             **ctx["steps"],
@@ -224,7 +259,13 @@ class Plan(Repository):
                 )
             return len(data)
         if cmd == "artifact.render":
-            return offer_file(c, self.a, x["steps"]["offer"])
+            result = offer_file(c, self.a, x["steps"]["offer"], self.cfg)
+            self.artifact = dict(
+                type="runtime_artifact",
+                href="/api/files/" + result[0],
+                title="Download offer",
+            )
+            return result
         if cmd == "email.enqueue":
             require(
                 os.getenv("SMTP_HOST") and os.getenv("SMTP_FROM"),
@@ -257,7 +298,18 @@ class Plan(Repository):
                 422,
             )
             definition = s["definition"]
-            tasks = self.cfg["workflows"][definition]["steps"]
+            require(
+                not self.query(
+                    "workflows",
+                    {"employee_id": r["id"], "definition": definition},
+                    limit=1,
+                ),
+                "Workflow already started.",
+                409,
+            )
+            tasks = copy.deepcopy(self.cfg["workflows"][definition]["steps"])
+            require(tasks, "Workflow has no steps.", 422)
+            tasks[0]["due"] = now() + 86400 * int(tasks[0].get("due_days", 0))
             return self.save(
                 dict(
                     entity="workflows",
@@ -271,9 +323,15 @@ class Plan(Repository):
                 )
             )
         if cmd == "workflow.advance":
+            require(r["state"] != "completed", "Workflow already completed.", 409)
             tasks = r["tasks"]
             i = next((i for i, t in enumerate(tasks) if t["id"] == r["state"]), None)
             require(i is not None and tasks[i]["owner"] == self.a["role"])
+            tasks[i].update(advanced_by=self.a["id"], advanced_at=now())
+            if i + 1 < len(tasks):
+                tasks[i + 1]["due"] = now() + 86400 * int(
+                    tasks[i + 1].get("due_days", 0)
+                )
             r["state"] = tasks[i + 1]["id"] if i + 1 < len(tasks) else "completed"
             return self.save(r)
         if cmd == "tenant.create":
@@ -366,6 +424,7 @@ def propose(db, c, a, name, b):
     finally:
         savepoint.rollback()
     key = uid()
+    expires = now() + 900
     obs.annotate(review_ref=obs.review_ref(key))
     data = dict(name=name, input=b, preview=plan.preview, origin_trace=obs.trace_id())
     c.execute(
@@ -376,13 +435,14 @@ def propose(db, c, a, name, b):
             status="pending",
             revision=plan.revision,
             payload=json.dumps(data),
-            expires=now() + 900,
+            expires=expires,
         )
     )
     card = dict(
         type="action_proposal",
         token=key,
-        steps=[{"action": i["action"]} for i in plan.preview],
+        expires=expires,
+        steps=[{k: v for k, v in i.items() if k != "input"} for i in plan.preview],
         dry_run=[
             {"sample": [{"name": json.dumps(i["input"], ensure_ascii=False)}]}
             for i in plan.preview
@@ -422,6 +482,13 @@ def decide(db, c, a, key, verb):
         require(plan.revision == row.revision, "Configuration changed.", 409)
         data = decode(row.payload)
         plan.apply(data["name"], data["input"])
+        if plan.artifact:
+            source["artifact"] = plan.artifact
+            c.execute(
+                reviews.update()
+                .where(reviews.c.id == key)
+                .values(payload=json.dumps(source))
+            )
         for delivery in plan.deliveries:
             job = uid()
             batch.append((job, delivery))
@@ -437,4 +504,9 @@ def decide(db, c, a, key, verb):
                 )
             )
     log(c, a, "review." + verb, {"id": key})
-    return {"type": "action_result", "status": status}, batch
+    result = {"type": "action_result", "status": status}
+    if source.get("artifact"):
+        result["artifact"] = source["artifact"]
+    if verb == "confirm" and source["name"].startswith("configuration."):
+        result["configuration_changed"] = True
+    return result, batch

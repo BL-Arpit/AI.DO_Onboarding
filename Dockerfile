@@ -13,9 +13,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr p
 COPY agent/requirements.lock ./agent/
 RUN pip install --no-cache-dir -r agent/requirements.lock
 COPY agent/*.py ./agent/
+COPY agent/migrations ./agent/migrations
 COPY config/ ./config/
 COPY --from=ui /ui/dist ./frontend/dist
 RUN useradd --uid 10001 --create-home aido
 USER aido
 EXPOSE 10000
-CMD ["sh","-c","exec python -m uvicorn main:app --app-dir agent --host 0.0.0.0 --port ${PORT:-10000} --no-access-log"]
+CMD ["sh","-c","python agent/migrate.py && exec python -m uvicorn main:app --app-dir agent --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --no-access-log"]

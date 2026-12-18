@@ -1,12 +1,21 @@
 // Render runtime cards and submit explicit review decisions.
 import React, { useState } from "react";
-import { runtimeRequest } from "./vision-transport";
+import { runtimeRequest } from "./api";
 const text = (v) =>
   typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
-export function RuntimeResult({ data, csrf, onSaved }) {
+export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
   const [done, setDone] = useState(data?.status || null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [expired, setExpired] = useState(false);
+  React.useEffect(() => {
+    if (!data?.expires || done) return;
+    const timer = setTimeout(
+      () => setExpired(true),
+      Math.max(0, data.expires * 1000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [data?.expires, done]);
   if (Array.isArray(data))
     return (
       <>
@@ -16,11 +25,22 @@ export function RuntimeResult({ data, csrf, onSaved }) {
             data={card}
             csrf={csrf}
             onSaved={onSaved}
+            openSheet={openSheet}
+            onExpired={onExpired}
           />
         ))}
       </>
     );
   if (!data) return null;
+  if (data.type === "sheet" || data.type === "employee_panel")
+    return (
+      <button
+        className="sheet-link"
+        onClick={() => openSheet(data.id || "employees")}
+      >
+        {data.type === "sheet" ? "Open spreadsheet" : "Open employee table"} ↗
+      </button>
+    );
   async function apply(verb) {
     setBusy(true);
     setError("");
@@ -30,9 +50,14 @@ export function RuntimeResult({ data, csrf, onSaved }) {
         { method: "POST", body: {}, csrf },
       );
       setDone(result.status);
-      if (onSaved) await onSaved();
+      if (onSaved) await onSaved(result.configuration_changed);
     } catch (e) {
-      setError(e.message);
+      if (e.status === 401) return onExpired?.();
+      setError(
+        e.status === 409
+          ? "Review changed or expired. Request a fresh proposal."
+          : e.message,
+      );
     } finally {
       setBusy(false);
     }
@@ -55,23 +80,38 @@ export function RuntimeResult({ data, csrf, onSaved }) {
               {data.steps.map((step, i) => (
                 <li key={i}>
                   {step.action.replaceAll(".", " ")}
-                  {data.dry_run?.[i]?.sample?.map((row, n) => (
-                    <p key={n}>{row.name || row.id || "Selected record"}</p>
+                  {step.target && <strong> · {step.target}</strong>}
+                  {step.changes?.map(({ field, before, after }) => (
+                    <p key={field}>
+                      {field}: {text(before)} → {text(after)}
+                    </p>
                   ))}
+                  {!step.changes?.length &&
+                    data.dry_run?.[i]?.sample?.map((row, n) => (
+                      <p key={n}>{row.name || row.id || "Selected record"}</p>
+                    ))}
                 </li>
               ))}
             </ol>
+            {data.expires && (
+              <small>
+                {expired
+                  ? "Expired. Request a fresh proposal."
+                  : "Expires " +
+                    new Date(data.expires * 1000).toLocaleTimeString()}
+              </small>
+            )}
             <div className="card-actions">
               <button
                 className="btn primary"
-                disabled={busy}
+                disabled={busy || expired}
                 onClick={() => apply("confirm")}
               >
                 Confirm
               </button>
               <button
                 className="btn"
-                disabled={busy}
+                disabled={busy || expired}
                 onClick={() => apply("cancel")}
               >
                 Cancel
@@ -147,8 +187,11 @@ export function RuntimeResult({ data, csrf, onSaved }) {
             ? "Changes saved"
             : data.status === "cancelled"
               ? "Cancelled"
-              : "Earlier result"}
+              : data.status === "expired"
+                ? "Review expired"
+                : "Earlier result"}
         </h3>
+        {data.artifact && <RuntimeResult data={data.artifact} />}
         {data.message && <p>{data.message}</p>}
       </section>
     );

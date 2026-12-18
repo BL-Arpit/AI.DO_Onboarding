@@ -6,7 +6,7 @@ import telemetry as obs
 import os
 from sqlalchemy import select
 from fastapi import HTTPException
-from database import config, jobs, require, rows, rules, scoped
+from database import log, config, jobs, require, rows, rules, scoped
 from operations import permitted, propose
 from repository import Repository
 from auth import public
@@ -35,7 +35,12 @@ def providers():
 
 def catalog(repo):
     return {
-        **repo.cfg,
+        **{
+            k: v
+            for k, v in repo.cfg.items()
+            if repo.a["role"] != "employee"
+            or k not in {"access", "templates", "workflows"}
+        },
         "revision": repo.revision,
         "model_providers": providers(),
         "operations": [
@@ -81,15 +86,17 @@ def call(db, c, a, name, b):
         r = repo.get(b["entity"], b["id"])
         return dict(record=r, ui=dict(type="runtime_record", record=r))
     if name == "query_records":
-        return table_result(
-            b["entity"],
-            repo.query(
-                b["entity"],
-                b.get("where"),
-                b.get("archived", False),
-                b.get("limit", 20),
-            ),
+        entity = b["entity"]
+        records = repo.query(
+            entity, b.get("where"), b.get("archived", False), b.get("limit", 20)
         )
+        result = table_result(entity, records)
+        if entity == "employees":
+            keys = {"id", "name", "status", "version", "employment_status"}
+            result["rows"] = [
+                {k: v for k, v in row.items() if k in keys} for row in records
+            ]
+        return result
     if name == "open_view":
         view = next((v for v in repo.cfg["views"] if v["id"] == b["view"]), None)
         require(view)
@@ -141,6 +148,7 @@ def call(db, c, a, name, b):
         )
     if name == "read_file":
         f = repo.blob(b["id"])
+        log(c, a, "file.read", {"id": f.id})
         i = b.get("offset", 0)
         if f.mime == "application/vnd.ms-excel":
             import json

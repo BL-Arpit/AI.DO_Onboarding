@@ -10,6 +10,7 @@ import secrets
 import sqlalchemy as sa
 from sqlalchemy import select
 from fastapi import HTTPException
+import json
 from database import jobs, now, one, require, rules, uid
 from auth import ph, origin
 
@@ -108,6 +109,7 @@ def account(repo, step, deliveries):
 def deliver(db, batch):
     for key, (email, subject, text, attachment) in batch:
         with obs.span("mail.send") as delivery_span:
+            failure = {}
             status = "delivery_unknown"
             try:
                 msg = EmailMessage()
@@ -131,10 +133,15 @@ def deliver(db, batch):
                         smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
                     smtp.send_message(msg)
                 status = "sent"
-            except Exception:
-                pass
+            except Exception as exc:
+                failure = {"error_type": type(exc).__name__}
+                delivery_span.update(failure)
             with db.engine.begin() as c:
-                c.execute(jobs.update().where(jobs.c.id == key).values(status=status))
+                c.execute(
+                    jobs.update()
+                    .where(jobs.c.id == key)
+                    .values(status=status, payload=json.dumps(failure))
+                )
             delivery_span.update(
                 delivery=status, outcome="ok" if status == "sent" else "error"
             )

@@ -18,3 +18,5 @@ xlrd
 python-docx
 pymongo
 jsonschema[format]
+
+alembic==1.20.1
