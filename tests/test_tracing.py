@@ -1,6 +1,14 @@
 """Regression checks for trace continuity, isolation and privacy."""
 
 import json
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def json_mode(monkeypatch):
+    monkeypatch.setenv("LOG_FORMAT", "json")
+
+
 from test_api import client, add
 
 
@@ -97,3 +105,39 @@ def test_rate_limit_safe(client, monkeypatch, capsys):
         assert provider_failure(err, [])["error_code"] == "model_rate_limit"
     logs = events(capsys)
     assert logs[0]["provider_http_status"] == 429 and "private" not in json.dumps(logs)
+
+
+def test_pretty(client, monkeypatch, capsys):
+    from test_api import test_approval_from_chat
+
+    monkeypatch.setenv("LOG_FORMAT", "pretty")
+    events(capsys)
+    test_approval_from_chat(client, monkeypatch)
+    log = capsys.readouterr().out
+    assert log.count("AI.DO | WORKFLOW EXECUTION") == 1
+    assert all(
+        label in log
+        for label in (
+            "IST",
+            "Trace ID",
+            "LangGraph workflow",
+            "MODEL METRICS",
+            "DATABASE METRICS",
+            "Total latency",
+            "review_ref",
+            "origin_trace",
+        )
+    )
+    assert "someone@example.org" not in log and "Add a person" not in log
+
+
+def test_compact(client, monkeypatch, capsys):
+    monkeypatch.setenv("LOG_FORMAT", "compact")
+    events(capsys)
+    res = client.get("/api/files/private-identifier")
+    line = capsys.readouterr().out.strip()
+    assert "\n" not in line and "HTTP 404" in line and "private-identifier" not in line
+    assert res.headers["x-trace-id"] in line
+    monkeypatch.setenv("LOG_LEVEL", "ERROR")
+    client.get("/api/features")
+    assert not capsys.readouterr().out

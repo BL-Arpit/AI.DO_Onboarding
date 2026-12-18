@@ -6,6 +6,9 @@ from contextlib import contextmanager
 from functools import wraps
 from datetime import datetime, timezone
 from sqlalchemy import event
+from log_report import mode, report, emit
+
+_batch = ContextVar("aido_report", default=None)
 
 _current = ContextVar("aido_span", default=None)
 
@@ -43,6 +46,9 @@ def span(name):
         started_at=datetime.now(timezone.utc).isoformat(),
         outcome="ok",
     )
+    root = parent is None and name == "http.request" and mode() != "json"
+    if root:
+        batch_token = _batch.set([])
     context = _current.set(data)
     start = time.perf_counter()
     try:
@@ -56,9 +62,18 @@ def span(name):
         _current.reset(context)
         data["duration_ms"] = round((time.perf_counter() - start) * 1000, 3)
         try:
-            print(json.dumps(data, separators=(",", ":")), flush=True)
+            batch = _batch.get()
+            if root:
+                report(data, batch, mode())
+            elif batch is not None:
+                batch.append(data)
+            else:
+                emit(json.dumps(data, separators=(",", ":")))
         except (OSError, ValueError, TypeError):
             pass
+        finally:
+            if root:
+                _batch.reset(batch_token)
 
 
 def traced(name):

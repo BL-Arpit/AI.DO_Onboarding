@@ -1,5 +1,7 @@
 # HTTP API
 
+Routes are declared in agent/auth.py (features, sessions, password and Google OAuth), agent/chat.py (conversations, history and chat turns) and agent/main.py (configuration, files, approvals and health). The React client calls them through frontend/src/vision-transport.js. Swagger UI and public OpenAPI routes are disabled.
+
 Use the session cookie and X-CSRF-Token for authenticated POST requests. Login accepts JSON email and password. Use /api/auth/session to obtain csrf_token. For /api/actions/{key}/{verb}, use confirm or cancel with an empty JSON object.
 
 | Method | Endpoint | Purpose |

@@ -1,5 +1,11 @@
 # Trace a request on Render
 
+The default LOG_FORMAT=pretty prints a grouped report for each completed API request. LOG_FORMAT=compact prints one line per request. LOG_FORMAT=json preserves individual JSON spans for log analytics. LOG_LEVEL=INFO shows all reports. WARNING hides successful reports, and ERROR shows request or workflow failures only. Level filtering applies to pretty and compact. TELEMETRY_ENABLED=false disables all three.
+
+Pretty timestamps use IST. Execution rows include child time, so do not sum them. Database totals sum directly attributed SQL counters across all spans. A warning indicates a child error even if the overall workflow completed. Render may display each line separately. Use compact for busy services.
+
+## Find a request in JSON mode
+
 1. In browser Developer Tools open Network. Select an API call and copy the X-Trace-ID response header.
 2. Search the Render logs for that ID. Find event=request and follow parent_span_id to span_id. Children finish first. Durations include nested work, so do not add them together.
 3. For a review, search review_ref to find both preview and decision. The decision also contains origin_trace when the preview was traced. For uploads, file_ref links staging to subsequent reads.
