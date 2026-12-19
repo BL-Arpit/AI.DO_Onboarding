@@ -1,10 +1,10 @@
-"""Authorize account changes and deliver temporary credentials only after a reviewed commit."""
+"""Authorize account changes and deliver approved invitations via Gmail API or configured SMTP."""
 
 import telemetry as obs
 
 
 from email.message import EmailMessage
-from email.utils import parseaddr
+import base64
 import httpx
 import smtplib, ssl
 import os
@@ -37,6 +37,22 @@ def mail_ready():
             )
         )
     )
+
+
+def mail_failure(exc):
+    # Keep provider bodies, addresses, credentials and OAuth tokens out of logs.
+    if isinstance(exc, httpx.HTTPStatusError):
+        try:
+            error = exc.response.json()["error"]
+            if isinstance(error, str) and error in ("invalid_grant", "invalid_client", "unauthorized_client"):
+                return error
+            for detail in error.get("details", []):
+                if detail.get("reason") in ("ACCESS_TOKEN_SCOPE_INSUFFICIENT", "SERVICE_DISABLED"):
+                    return detail["reason"]
+        except (ValueError, AttributeError, KeyError, TypeError):
+            pass
+        return f"gmail_http_{exc.response.status_code}"
+    return type(exc).__name__
 
 
 def gmail_token():
@@ -72,11 +88,9 @@ def account(repo, step, deliveries):
             db.version: 1,
             "disabled": 0,
         }
-        require(
-            not one(c, select(t).where(sa.func.lower(t.c.email) == fields["email"])),
-            "Account already exists.",
-            409,
-        )
+        if one(c, select(t).where(sa.func.lower(t.c.email) == fields["email"])):
+            obs.annotate(reason="account_already_exists")
+            raise HTTPException(409, "Account already exists. Use Resend account for a pending invitation.")
     else:
         key = step["id"]
         u = one(c, select(t).where(t.c.id == key, t.c[db.tenant] == a["tenant"]))
@@ -108,13 +122,21 @@ def account(repo, step, deliveries):
             fields["disabled"] = int(step.get("disabled", cmd == "disable"))
         elif cmd not in ("reset", "resend"):
             raise HTTPException(422, "Unknown account command.")
+    if cmd in ("invite", "reset", "resend") and not mail_ready():
+        obs.annotate(reason="mail_not_configured")
+        raise HTTPException(503, "Configure Gmail OAuth and INVITE_FROM or an SMTP sender.")
+    if cmd == "resend":
+        require(not u.disabled, "Account disabled.", 409)
+        if u.password == "!google-only!":
+            deliveries.append((u.email, "Welcome to AI.DO",
+                f"Sign in with your work Google account: {auth.origin}/api/auth/google/start", None))
+            return {"id": key}
     if cmd == "invite" and step.get("google_only"):
         require(
             auth.google and auth.secure,
             "Configure Google login and the HTTPS app URL first.",
             503,
         )
-        require(mail_ready(), "Configure SMTP first.", 503)
         fields.update(password="!google-only!", must_change=0)
         deliveries.append(
             (
@@ -126,11 +148,6 @@ def account(repo, step, deliveries):
             )
         )
     elif cmd in ("invite", "reset", "resend"):
-        require(
-            mail_ready(),
-            "Configure SMTP_HOST and SMTP_FROM for invitations.",
-            503,
-        )
         if cmd == "resend":
             require(u.must_change, "Account already activated.", 409)
         temp = secrets.token_urlsafe(18)
@@ -182,30 +199,31 @@ def deliver(db, batch):
                         subtype="vnd.openxmlformats-officedocument.wordprocessingml.document",
                         filename="offer.docx",
                     )
-                port = int(os.getenv("SMTP_PORT", "587"))
-                factory = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
-                with factory(
-                    os.getenv("SMTP_HOST") or "smtp.gmail.com", port, timeout=20
-                ) as smtp:
-                    if port != 465:
-                        smtp.starttls(context=ssl.create_default_context())
-                    if gmail:
-                        token = token or gmail_token()
-                        address = os.getenv("GMAIL_USER") or parseaddr(sender())[1]
-                        auth_string = f"user={address}\x01auth=Bearer {token}\x01\x01"
-                        smtp.auth(
-                            "XOAUTH2",
-                            lambda challenge=None: (
-                                auth_string if challenge is None else ""
-                            ),
-                        )
-                    elif os.getenv("SMTP_USER"):
-                        smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
-                    smtp.send_message(msg)
+                if gmail:
+                    token = token or gmail_token()
+                    response = httpx.post(
+                        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                        headers={"Authorization": "Bearer " + token},
+                        json={"raw": base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")},
+                        timeout=25,
+                    )
+                    response.raise_for_status()
+                    if not response.json().get("id"):
+                        raise ValueError("Gmail did not acknowledge the message")
+                else:
+                    port = int(os.getenv("SMTP_PORT", "587"))
+                    factory = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
+                    with factory(os.environ["SMTP_HOST"], port, timeout=20) as smtp:
+                        if port != 465:
+                            smtp.starttls(context=ssl.create_default_context())
+                        if os.getenv("SMTP_USER"):
+                            smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+                        smtp.send_message(msg)
                 status = "sent"
             except Exception as exc:
-                failure = {"error_type": type(exc).__name__}
+                failure = {"error_type": type(exc).__name__, "reason": mail_failure(exc)}
                 delivery_span.update(failure)
+                obs.emit(json.dumps({"event": "mail.unconfirmed", **failure}))
             with db.engine.begin() as c:
                 c.execute(
                     jobs.update()
