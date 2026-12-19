@@ -16,7 +16,19 @@ import os
 import sqlalchemy as sa
 from sqlalchemy import select
 from fastapi import HTTPException
-from database import log, links, now, one, require, sessions, sha, states, uid
+from database import (
+    decode,
+    reviews,
+    log,
+    links,
+    now,
+    one,
+    require,
+    sessions,
+    sha,
+    states,
+    uid,
+)
 
 router = APIRouter()
 ph = PasswordHasher(memory_cost=19456, time_cost=2, parallelism=1)
@@ -261,6 +273,40 @@ def start(req: Request):
     return res
 
 
+def invited_gmail(c, db, user):
+    """Accept an approved invitation, never a password reset or an unregistered address."""
+    if not user.email.lower().endswith("@gmail.com") or user.role == "super_admin":
+        return False
+    query = (
+        select(reviews.c.payload)
+        .where(reviews.c.tenant == user[db.tenant], reviews.c.status == "completed")
+        .order_by(reviews.c.expires.desc())
+    )
+    invited = False
+    version = 1
+    for payload in c.scalars(query):
+        review = decode(payload)
+        steps = (
+            review["input"].get("steps", [])
+            if review["name"] == "plan.execute"
+            else [{"operation": review["name"], "input": review["input"]}]
+        )
+        for step in reversed(steps):
+            action = step["operation"]
+            values = step["input"]
+            if action == "account.reset" and values.get("id") == user.id:
+                return False
+            if action == "account.resend" and values.get("id") == user.id:
+                version += 1
+            if (
+                action == "invite." + user.role
+                and isinstance(values.get("email"), str)
+                and values["email"].strip().lower() == user.email.lower()
+            ):
+                invited = True
+    return invited and user[db.version] == version
+
+
 @router.get("/api/auth/google/callback")
 @obs.traced("oauth.callback")
 def finish(req: Request, state: str, code: str = "", error: str = ""):
@@ -310,8 +356,8 @@ def finish(req: Request, state: str, code: str = "", error: str = ""):
             ),
         )
         require(
-            u and not u.disabled and not u.must_change,
-            "An activated workspace account is required.",
+            u and not u.disabled,
+            "An invited, enabled account is required.",
         )
         if u.password == "!google-only!" and u.email.lower().endswith(
             "@bridgelabz.com"
@@ -336,5 +382,38 @@ def finish(req: Request, state: str, code: str = "", error: str = ""):
             require(link.subject == g["sub"])
         else:
             c.execute(links.insert().values(id=u.id, subject=g["sub"]))
+        if u.must_change:
+            require(
+                not u.get("temp_expires") or u.temp_expires > now(),
+                "Invitation expired. Ask for a resend.",
+            )
+            require(
+                invited_gmail(c, db, u),
+                "Complete the password change before using Google.",
+            )
+            changes = {
+                "password": "!google-only!",
+                "must_change": 0,
+                db.version: u[db.version] + 1,
+            }
+            if "temp_expires" in db.users.c:
+                changes["temp_expires"] = None
+            activated = one(
+                c,
+                db.users.update()
+                .where(
+                    db.users.c.id == u.id,
+                    db.users.c[db.version] == u[db.version],
+                    db.users.c.password == u.password,
+                    db.users.c.email == u.email,
+                    db.users.c.disabled == u.disabled,
+                    db.users.c.must_change == u.must_change,
+                )
+                .values(**changes)
+                .returning(db.users),
+            )
+            require(activated, "Account changed. Sign in again.", 409)
+            u = activated
+            log(c, db.identity(u), "google.invitation_accepted", {})
         issue(c, db.identity(u), res)
     return res
