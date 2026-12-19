@@ -95,7 +95,11 @@ def run_graph(
                 )
                 break
             except httpx.HTTPError as exc:
-                if transient(exc) and time.monotonic() < deadline:
+                rejected_fallback = (
+                    profile[0] != selected and isinstance(exc, httpx.HTTPStatusError)
+                    and exc.response.status_code in (400, 422)
+                )
+                if (transient(exc) or rejected_fallback) and time.monotonic() < deadline:
                     alternate = next(alternatives, None)
                     if alternate:
                         profile = alternate
@@ -113,27 +117,6 @@ def run_graph(
         update = dict(usage=state["usage"] + max(1, used), steps=state["steps"] + 1)
         if not calls:
             text = msg.get("content")
-            if (
-                isinstance(text, str)
-                and text.strip()
-                and not state["cards"]
-                and state["steps"] == 0
-                and len(functions) == 1
-            ):
-                # A small model may acknowledge an explicit UI request without calling its tool.
-                name = functions[0]["function"]["name"]
-                if name in {"open_employee_table", "reopen_panel"}:
-                    output = dispatch(name, {})
-                    if output.get("ui"):
-                        return dict(
-                            **update,
-                            status="completed",
-                            answer=text[:6000],
-                            cards=[output["ui"]]
-                        )
-                    return stop(
-                        "panel_unavailable", output.get("error", "Panel unavailable.")
-                    )
             if isinstance(text, str) and text.strip():
                 return dict(**update, status="completed", answer=text[:6000])
             if choice.get("finish_reason") == "length":
@@ -221,7 +204,10 @@ def run_graph(
             # Keep the display copy out of model context when structured data is present.
             if card and len(output) > 1:
                 output = {k: v for k, v in output.items() if k != "ui"}
-            text = json.dumps(output, separators=(",", ":"))
+            if (card and len(functions) == 1 and name in {"list_accounts", "list_deliveries"}
+                    and isinstance(output.get("rows"), list)):
+                output = {"rows_displayed": len(output["rows"]), "table_supplied": True}
+            text = json.dumps(output, ensure_ascii=False, separators=(",", ":"))
             if len(text) > settings["tool_chars"]:
                 text = '{"error":"Narrow the query or open a view."}'
             history.append(dict(role="tool", tool_call_id=call["id"], content=text))

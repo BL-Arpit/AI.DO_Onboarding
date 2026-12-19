@@ -165,6 +165,7 @@ def turn(req: Request, key: str, b: dict):
             role=a["role"],
             company=schema["company"],
             collections=schema["entities"],
+            operation_ids=[item["id"] for item in schema["operations"]],
             uploads=rows(
                 c,
                 select(files.c.id, files.c.filename)

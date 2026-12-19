@@ -48,7 +48,6 @@ def bounded(fn):
 @measure
 def run(turn, dispatch, transport=None, *, metrics):
     settings = json.loads((ROOT / "config/runtime.json").read_text())
-    messages = build_messages(turn, settings, ROOT)
     connection = model_connection(turn.provider, settings)
     selected = connection[0]
     metrics["provider"] = selected or "default"
@@ -77,7 +76,22 @@ def run(turn, dispatch, transport=None, *, metrics):
             ]
         if "sheet_review" in turn.context:
             functions = []
-        return run_graph(
+        messages = build_messages(turn, settings, ROOT, functions)
+        panel = None
+        if len(functions) == 1:
+            name = functions[0]["function"]["name"]
+            if name == "get_current_user" and turn.context.get("user"):
+                functions = []
+            elif name in {"open_employee_table", "reopen_panel"}:
+                metrics["tools"] += 1
+                result = dispatch(name, {})
+                panel = result.get("ui")
+                if not panel:
+                    return dict(answer=result.get("error") or "Panel unavailable.",
+                                cards=[], usage=0, error_code="panel_unavailable")
+                functions = []
+                settings = {**settings, "output_tokens": min(96, settings["output_tokens"])}
+        response = run_graph(
             messages,
             functions,
             settings,
@@ -88,3 +102,6 @@ def run(turn, dispatch, transport=None, *, metrics):
             request_timeout,
             metrics,
         )
+        if panel:
+            response["cards"] = [panel]
+        return response
