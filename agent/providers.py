@@ -152,6 +152,7 @@ def timeout_seconds(profile, key, fallback):
 @obs.traced("model.call")
 def complete(client, profile, messages, functions, limit, deadline, timeout, metrics):
     selected, model, key, url, effort = profile
+    obs.annotate(provider=selected or "default")
     payload = dict(model=model, messages=messages, temperature=0.1, stream=False)
     if functions:
         payload.update(tools=functions, tool_choice="auto")
@@ -175,6 +176,8 @@ def complete(client, profile, messages, functions, limit, deadline, timeout, met
                 json=payload,
                 timeout=httpx.Timeout(remaining, connect=min(10, remaining)),
             )
+            if response.is_error:
+                obs.annotate(provider_http_status=response.status_code)
             response.raise_for_status()
             return response.json()
         except httpx.ConnectError:
@@ -206,5 +209,5 @@ def fallback_profiles(primary, settings):
 
 def transient(exc):
     if isinstance(exc, httpx.HTTPStatusError):
-        return exc.response.status_code in (408, 429, 500, 502, 503, 504)
+        return exc.response.status_code in (404, 408, 429, 500, 502, 503, 504)
     return isinstance(exc, httpx.TransportError)

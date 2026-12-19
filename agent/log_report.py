@@ -105,7 +105,7 @@ def report(root, children, style):
                 name = e["name"]
                 label = _names.get(name, name.replace(".", " ").title())
                 if name == "model.call" and workflow:
-                    label = str(workflow.get("provider", "model")).title() + " API"
+                    label = str(e.get("provider") or workflow.get("provider", "model")).title() + " API"
                 extra = e.get("operation") or e.get("command") or e.get("tool")
                 if extra:
                     label += " / " + extra
