@@ -155,7 +155,7 @@ def complete(client, profile, messages, functions, limit, deadline, timeout, met
     payload = dict(model=model, messages=messages, temperature=0.1, stream=False)
     if functions:
         payload.update(tools=functions, tool_choice="auto")
-    if selected == "ollama":
+    if selected in ("ollama", "gemini", "openrouter"):
         payload["max_tokens"] = limit
     else:
         payload["max_completion_tokens"] = limit
@@ -182,3 +182,29 @@ def complete(client, profile, messages, functions, limit, deadline, timeout, met
                 raise
             metrics["retries"] += 1
             time.sleep(0.2)
+
+
+def fallback_profiles(primary, settings):
+    """Offer only explicitly enabled destinations for Groq turns."""
+    if primary[0] != "groq":
+        return
+    enabled = os.getenv("LLM_FALLBACKS", "").lower().replace(" ", "").split(",")
+    for name, base in (
+        ("gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
+        ("openrouter", "https://openrouter.ai/api/v1"),
+    ):
+        key = os.getenv(name.upper() + "_API_KEY", "").strip()
+        model = os.getenv(name.upper() + "_MODEL", "").strip()
+        if name in enabled and key and model:
+            yield name, model, key, base, None
+    if "ollama" in enabled and os.getenv("OLLAMA_BASE_URL"):
+        try:
+            yield model_connection("ollama", settings)
+        except (KeyError, ValueError):
+            return
+
+
+def transient(exc):
+    if isinstance(exc, httpx.HTTPStatusError):
+        return exc.response.status_code in (408, 429, 500, 502, 503, 504)
+    return isinstance(exc, httpx.TransportError)

@@ -8,7 +8,7 @@ from typing import TypedDict
 import httpx
 from langgraph.graph import StateGraph, START, END
 from jsonschema import Draft202012Validator, ValidationError
-from providers import complete, provider_failure
+from providers import complete, provider_failure, fallback_profiles, transient
 
 
 class State(TypedDict, total=False):
@@ -57,6 +57,7 @@ def run_graph(
         for f in functions
     }
     cache = {}
+    alternatives = fallback_profiles(profile, settings)
 
     def stop(reason, answer):
         return dict(status="failed", error_code=reason, answer=answer)
@@ -69,6 +70,7 @@ def run_graph(
 
     @obs.traced("graph.infer")
     def model_step(state):
+        nonlocal profile
         if not model or (not key and selected != "ollama"):
             return stop(
                 "model_unconfigured",
@@ -84,20 +86,24 @@ def run_graph(
         if available <= 0:
             return limit()
         budget = min(settings["output_tokens"], available)
-        try:
-            result = complete(
-                client,
-                profile,
-                history,
-                functions,
-                budget,
-                deadline,
-                request_timeout,
-                metrics,
-            )
-        except httpx.HTTPError as exc:
-            failure = provider_failure(exc, state["cards"], provider=selected)
-            return stop(failure["error_code"], failure["answer"])
+        # Switch only the failed inference. Never replay completed business tools.
+        while True:
+            try:
+                result = complete(
+                    client, profile, history, functions, budget, deadline,
+                    request_timeout, metrics,
+                )
+                break
+            except httpx.HTTPError as exc:
+                if transient(exc) and time.monotonic() < deadline:
+                    alternate = next(alternatives, None)
+                    if alternate:
+                        profile = alternate
+                        metrics["provider"] = profile[0]
+                        metrics["retries"] += 1
+                        continue
+                failure = provider_failure(exc, state["cards"], provider=profile[0])
+                return stop(failure["error_code"], failure["answer"])
         choice = result["choices"][0]
         msg = choice["message"]
         calls = msg.get("tool_calls") or []
