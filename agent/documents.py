@@ -30,6 +30,17 @@ def command(*args):
     )
 
 
+MAX_COLUMNS = 256
+
+
+def check_sheet_size(rows, columns):
+    require(rows <= 2001, "Workbook exceeds 2,000 data rows.", 422)
+    require(columns <= MAX_COLUMNS,
+            f"Workbook has {columns} columns. Maximum is {MAX_COLUMNS}.", 422)
+    require(rows * columns <= 200100,
+            "Workbook exceeds 200,100 cells. Split it into smaller batches.", 422)
+
+
 @obs.traced("document.extract")
 def extract(name, raw):
     ext = Path(name).suffix.lower()
@@ -52,25 +63,17 @@ def extract(name, raw):
     if ext in (".xls", ".xlsx"):
         if ext == ".xlsx":
             book = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
-            sheet = book.worksheets[0]
-            require(
-                (sheet.max_column or 0) <= 100 and (sheet.max_row or 0) <= 2001,
-                "Workbook exceeds 2,000 rows or 100 columns.",
-                422,
-            )
-            data = list(
-                sheet.iter_rows(
-                    values_only=True,
-                    max_row=sheet.max_row or 2001,
-                    max_col=sheet.max_column or 100,
-                )
-            )
-            book.close()
+            try:
+                sheet = book.worksheets[0]
+                if sheet.max_row is None or sheet.max_column is None:
+                    sheet.calculate_dimension(force=True)
+                check_sheet_size(sheet.max_row, sheet.max_column)
+                data = list(sheet.iter_rows(values_only=True))
+            finally:
+                book.close()
         else:
             sheet = xlrd.open_workbook(file_contents=raw).sheet_by_index(0)
-            require(
-                sheet.nrows <= 2001 and sheet.ncols <= 100, "Workbook too large.", 422
-            )
+            check_sheet_size(sheet.nrows, sheet.ncols)
             data = [sheet.row_values(i) for i in range(sheet.nrows)]
         require(len(data) > 1, "Include a header and at least one row.", 422)
         keys = [str(k or "").strip().lower().replace(" ", "_") for k in data[0]]
