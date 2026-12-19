@@ -606,7 +606,7 @@ export function App() {
                   key={o.id}
                   onClick={() => {
                     setOrgs(null);
-                    send("Configure " + o.name, { organization_id: o.id });
+                    send("Configure " + o.name, { action: "configure_company" });
                   }}
                 >
                   <Building2 size={15} />

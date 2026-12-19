@@ -22,6 +22,7 @@ from database import (
 from auth import actor, public, throttle
 from history import recent
 from tools import call, catalog, providers, Repository
+from invitations import invitation
 from pipeline import Turn, run
 from fastapi import APIRouter, Request
 from sqlalchemy.exc import IntegrityError
@@ -60,7 +61,7 @@ def home(req: Request):
         return dict(id=key, messages=[])
 
 
-def page(c, a, key, cursor=None):
+def page(c, a, key, cursor=None, internal=False):
     scoped_thread(c, a, key)
     q = select(messages).where(scoped(messages, a), messages.c.thread == key)
     if cursor:
@@ -85,6 +86,8 @@ def page(c, a, key, cursor=None):
         else {}
     )
     for r, m in decoded:
+        if not internal:
+            m.pop("invite_state", None)
         cards = m.get("data", [])
         for card in cards:
             if card.get("type") == "action_proposal":
@@ -93,7 +96,10 @@ def page(c, a, key, cursor=None):
                 if status == "pending" and review["expires"] <= now():
                     status = "expired"
                 if status != "pending":
+                    invite = card.get("invite")
                     card.clear()
+                    if invite:
+                        card["invite"] = invite
                     card.update(type="action_result", status=status)
                     if status == "completed" and review:
                         artifact = decode(review["payload"]).get("artifact")
@@ -115,14 +121,14 @@ def conversation(req: Request, key: str, cursor: int | None = None):
         return page(c, actor(req, c), key, cursor)
 
 
-def append(c, a, key, role, text, cards=None):
+def append(c, a, key, role, text, cards=None, **metadata):
     c.execute(
         messages.insert().values(
             actor=a["id"],
             tenant=a["tenant"],
             thread=key,
             role=role,
-            payload=json.dumps(dict(text=text, data=cards or [])),
+            payload=json.dumps(dict(text=text, data=cards or [], **metadata)),
         )
     )
 
@@ -141,14 +147,6 @@ def turn(req: Request, key: str, b: dict):
     with db.engine.begin() as c:
         a = actor(req, c)
         throttle("chat" + a["id"], 30)
-        options = providers()
-        selected = b.get("provider") or options["default"]
-        require(
-            selected in [x["id"] for x in options["options"]],
-            "Configure the selected model provider.",
-            503,
-        )
-        history = page(c, a, key)["messages"]
         require(
             c.execute(
                 threads.update()
@@ -159,7 +157,27 @@ def turn(req: Request, key: str, b: dict):
             "Another message is processing.",
             409,
         )
-        schema = catalog(Repository(db, c, a))
+        history = page(c, a, key, internal=True)["messages"]
+        repo = Repository(db, c, a)
+        direct = invitation(repo, text, b.get("action"), history[-1] if history else {})
+        if direct:
+            answer, cards, state = direct
+            append(c, a, key, "user", text)
+            append(c, a, key, "assistant", answer, cards, invite_state=state)
+            c.execute(
+                threads.update()
+                .where(threads.c.id == key, threads.c.run == token)
+                .values(lease=0, run=None)
+            )
+            return page(c, a, key)
+        options = providers()
+        selected = b.get("provider") or options["default"]
+        require(
+            selected in [x["id"] for x in options["options"]],
+            "Configure the selected model provider.",
+            503,
+        )
+        schema = catalog(repo)
         context = dict(
             user=public(a),
             role=a["role"],

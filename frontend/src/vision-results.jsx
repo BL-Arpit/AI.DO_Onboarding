@@ -62,13 +62,14 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
       setBusy(false);
     }
   }
+  const savedLabel = data.invite ? "Account created · Invitation queued" : "Changes saved";
   if (data.type === "action_proposal")
     return (
       <section className="result-card vision-runtime-result">
         <div className="card-heading">
           <h3>
             {done === "completed"
-              ? "Changes saved"
+              ? savedLabel
               : done === "cancelled"
                 ? "Cancelled"
                 : "Review before confirming"}
@@ -76,7 +77,9 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
         </div>
         {!done && (
           <>
-            <ol>
+            {data.invite ? (
+              <p><strong>{data.invite.name}</strong> · {data.invite.role}<br/>{data.invite.email}</p>
+            ) : <ol>
               {data.steps.map((step, i) => (
                 <li key={i}>
                   {step.action.replaceAll(".", " ")}
@@ -92,7 +95,7 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
                     ))}
                 </li>
               ))}
-            </ol>
+            </ol>}
             {data.expires && (
               <small>
                 {expired
@@ -184,13 +187,14 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
       <section className="result-card">
         <h3>
           {data.status === "completed"
-            ? "Changes saved"
+            ? savedLabel
             : data.status === "cancelled"
               ? "Cancelled"
               : data.status === "expired"
                 ? "Review expired"
                 : "Earlier result"}
         </h3>
+        {data.invite && <p>{data.invite.name} · {data.invite.role} · {data.invite.email}</p>}
         {data.artifact && <RuntimeResult data={data.artifact} />}
         {data.message && <p>{data.message}</p>}
       </section>
