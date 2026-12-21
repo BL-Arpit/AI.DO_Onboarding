@@ -77,6 +77,9 @@ def reset(conn, *, preview=False):
             if isinstance(match, sa.sql.Select)
             else t.c[column] == match
         )
+        apply_filter(name, t, condition)
+
+    def apply_filter(name, t, condition):
         if preview:
             count = conn.scalar(
                 sa.select(sa.func.count()).select_from(t).where(condition)
@@ -86,17 +89,34 @@ def reset(conn, *, preview=False):
         if count:
             print(name, count)
 
+    # Resolve legacy ownership before recording the run or deleting any data.
+    legacy_filters = {}
+    for name in ("aido_agent_messages", "chat_messages", "pending_actions",
+                 "document_previews", "imports", "chat_conversations"):
+        if name not in names:
+            continue
+        t = table(name)
+        tenant_keys = [k for k in ("tenant_id", "tenant") if k in t.c]
+        if tenant_keys:
+            legacy_filters[name] = sa.and_(*(t.c[k] == tenant for k in tenant_keys))
+        elif "user_id" in t.c:
+            legacy_filters[name] = t.c.user_id.in_(ids)
+        else:
+            # Use only a declared, unambiguous relationship to users.id.
+            keys = [fk["constrained_columns"][0] for fk in sa.inspect(conn).get_foreign_keys(name)
+                    if fk["referred_table"] == "users" and fk["referred_columns"] == ["id"]
+                    and fk.get("referred_schema") in (None, sa.inspect(conn).default_schema_name)
+                    and fk["constrained_columns"] == ["owner_id"]]
+            if len(keys) == 1:
+                legacy_filters[name] = t.c[keys[0]].in_(ids)
+            elif conn.scalar(sa.select(sa.literal(1)).select_from(t).limit(1)):
+                raise RuntimeError(f"Reset stopped: cannot identify workspace for {name}. "
+                                   f"Column names: {', '.join(t.c.keys())}")
+
     if not preview:
         conn.execute(ledger.insert().values(id=run, tenant=tenant, created=now()))
-    remove("aido_agent_messages", "tenant", tenant)
-    for old in (
-        "chat_messages",
-        "pending_actions",
-        "document_previews",
-        "imports",
-        "chat_conversations",
-    ):
-        remove(old, "user_id", ids)
+    for name, condition in legacy_filters.items():
+        apply_filter(name, table(name), condition)
     for key in (
         "messages",
         "threads",
