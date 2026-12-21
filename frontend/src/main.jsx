@@ -1,5 +1,6 @@
 // Coordinate the chat workspace, session and conversation controls.
 import FirstRun from "./FirstRun";
+import DocumentPanel from "./DocumentPanel";
 import SheetPanel from "./SheetPanel";
 import { useAttachment } from "./useAttachment";
 import React from "react";
@@ -31,9 +32,11 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import "./stitch.css";
 export function App() {
+  const [documentsOpen, showDocuments] = useState(false);
   const [sheet, setSheet] = useState(null);
   const [revision, refresh] = useState(0);
   function openSheet(id) {
+    showDocuments(false);
     if (id && id === sheet) refresh((n) => n + 1);
     setSheet(id);
     if (location.search.includes("sheet="))
@@ -45,6 +48,7 @@ export function App() {
     [thread, setThread] = useState(null);
   useEffect(() => {
     if (!session) {
+      showDocuments(false);
       setEditor(null);
       setSheet(null);
     }
@@ -330,13 +334,15 @@ export function App() {
                   () => send("Show accounts", { action: "accounts" }),
                 ],
                 ...oversight,
-                [
-                  "Review documents",
-                  ShieldCheck,
-                  () => send("Review documents", { action: "review" }),
-                ],
               ];
+  const canReview = ["hr_admin", "hr_approver"].includes(role);
+  function toggleDocuments() {
+    openSheet(null);
+    showDocuments(!documentsOpen);
+    setMenu(false);
+  }
   const actions = [
+    ...(canReview ? [["Review documents", FileText, toggleDocuments]] : []),
     ["Upload document", Paperclip, () => input.current.click()],
     ...(["owner", "super_admin"].includes(role) ? [["Company setup", Settings2, () =>
       perform(async () => {
@@ -411,6 +417,9 @@ export function App() {
             >
               <Table2 size={18} /> <span>Employees</span>
             </button>
+            {canReview && <button className="employee-toggle" title="Review documents"
+              aria-label="Review submitted documents" aria-expanded={documentsOpen}
+              onClick={toggleDocuments}><ShieldCheck size={18}/></button>}
             {workbook && (
               <button
                 className="employee-toggle"
@@ -726,6 +735,7 @@ export function App() {
           />
         </footer>
       </section>
+      {canReview && documentsOpen && thread && <DocumentPanel api={api} close={() => showDocuments(false)}/>}
       {sheet && thread && (
         <SheetPanel
           key={sheet + revision}

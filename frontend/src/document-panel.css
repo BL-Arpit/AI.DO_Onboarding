@@ -1,0 +1,9 @@
+/* Use the spreadsheet drawer's responsive width and slide transition. */
+.doc-panel .doc-list,.doc-panel .doc-page {flex:1; min-height:0; overflow:auto; padding:16px}
+.doc-list input {box-sizing:border-box; width:100%; padding:12px; border-radius:10px; background:white; color:inherit; border:1px solid var(--rule); margin-bottom:12px}
+.doc-panel .doc-list button {display:flex; align-items:center; gap:12px; width:100%; padding:14px 10px; text-align:left; border-bottom:1px solid var(--rule)}
+.doc-list button span {flex:1; overflow-wrap:anywhere}
+.doc-panel .doc-list button:hover,.doc-page {background:#f4f3f8}
+.doc-page canvas {width:100%; height:auto; box-shadow:0 3px 12px #17142915}
+.doc-panel footer {justify-content:center; gap:16px}
+.doc-panel button:disabled {opacity:.35; cursor:default}

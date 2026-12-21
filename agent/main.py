@@ -28,6 +28,7 @@ from database import (
     uid,
 )
 import auth, chat, sheets
+import document_preview
 from auth import actor
 from accounts import deliver
 from documents import stage, prepare
@@ -87,6 +88,7 @@ app = FastAPI(lifespan=startup, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.router)
 app.include_router(chat.router)
 app.include_router(sheets.router)
+app.include_router(document_preview.router)
 
 
 @app.middleware("http")
