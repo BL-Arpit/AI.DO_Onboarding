@@ -62,7 +62,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
     fields = {}
     if cmd == "invite":
         bootstrap_hr = (initial_setup and a["role"] == "super_admin"
-                        and step["role"] == "hr_admin" and "tenant" not in step)
+                        and step["role"] in {"hr_admin","hr_approver"} and "tenant" not in step)
         require(bootstrap_hr or step["role"] in rules["invites"].get(a["role"], []))
         key = uid()
         fields = {

@@ -13,7 +13,7 @@ def client(tmp_path, monkeypatch):
     path = tmp_path / "test.db"
     with sqlite3.connect(path) as c:
         c.executescript(open("tests/existing-sqlite.sql").read())
-        for i, role in enumerate(["hr_admin", "employee", "owner"]):
+        for i, role in enumerate(["hr_admin", "employee", "owner", "hr_approver"]):
             c.execute(
                 "INSERT INTO users(id,name,email,password,role,tenant_id) VALUES(?,?,?,?,?,?)",
                 (
@@ -41,10 +41,13 @@ def client(tmp_path, monkeypatch):
     upgrade("sqlite:///" + str(path))
     with TestClient(app) as cl:
         login(cl, "owner")
-        setup = cl.post("/api/setup", json={"confirm": True, "markdown": (
-            "Company name: Test Company\nAddress: Test Road\nSignatory: Test Owner\n"
-            "Owner: owner | owner@example.org\nHR admin: hr_admin | hr_admin@example.org"
-        )})
+        from first_run import TEMPLATE
+        import re
+        values = iter(["Test Company","Test Road","Test Owner","Remote","HR","Lead","Lead to HR",
+                       "owner","owner@example.org","hr_admin","hr_admin@example.org",
+                       "hr_approver","hr_approver@example.org"])
+        md = re.sub(r"\[[^\]]+\]", lambda _: next(values), TEMPLATE)
+        setup = cl.post("/api/setup", json={"confirm": True, "markdown": md})
         assert setup.is_success, setup.text
         login(cl, "hr_admin")
         yield cl

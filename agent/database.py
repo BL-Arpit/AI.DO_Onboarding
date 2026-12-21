@@ -187,7 +187,7 @@ class Database:
         self.engine = connect(url)
         obs.instrument_sql(self.engine)
         names = set(sa.inspect(self.engine).get_table_names())
-        if existing and not {"users", "employees"} <= names:
+        if existing and "users" not in names:
             raise RuntimeError("Existing AI.DO database required. Check DATABASE_URL.")
         native = sa.MetaData()
         if not existing and "users" not in names:

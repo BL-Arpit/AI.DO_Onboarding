@@ -448,6 +448,10 @@ class Plan(Repository):
                 "Incomplete configuration.",
                 422,
             )
+            for key in ("employee_columns", "service_tables"):
+                require(cfg.get(key) == self.cfg.get(key), "Use Company setup for schema changes.", 409)
+            if "employee_columns" in self.cfg:
+                require(cfg["fields"] == self.cfg["fields"], "Edit employee columns in Company setup.", 409)
             log(c, self.a, "config.snapshot", self.cfg)
             row = one(c, select(settings).where(settings.c.id == self.tenant))
             if row:

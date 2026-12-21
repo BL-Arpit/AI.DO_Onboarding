@@ -1,6 +1,7 @@
 """Exercise setup, replay and tenant cleanup on disposable SQLite. No mail is sent."""
 
 import sqlite3
+import pytest
 from fastapi.testclient import TestClient
 from auth import ph, buckets
 from database import jobs, settings, select
@@ -10,11 +11,14 @@ from reset_db import reset
 from first_run import complete
 
 
-def test_first_run(tmp_path, monkeypatch):
+@pytest.mark.parametrize("legacy", [True, False])
+def test_first_run(tmp_path, monkeypatch, legacy):
     buckets.clear()
     url = "sqlite:///" + str(tmp_path / "workspace.db")
     with sqlite3.connect(tmp_path / "workspace.db") as conn:
         conn.executescript(open("tests/existing-sqlite.sql").read())
+        if not legacy:
+            conn.execute("DROP TABLE employees")
         for tenant in ("one", "two"):
             conn.execute(
                 "INSERT INTO users(id,name,email,password,role,tenant_id) VALUES(?,?,?,?,?,?)",
@@ -54,10 +58,16 @@ def test_first_run(tmp_path, monkeypatch):
             "Acme",
             "12 Main Road",
             "Sam",
+            "Mumbai",
+            "HR",
+            "Lead",
+            "Lead to HR",
             "Sam",
             "sam@example.org",
             "Kim",
             "kim@example.org",
+            "Chris",
+            "chris@example.org",
         ]:
             import re
 
@@ -67,16 +77,59 @@ def test_first_run(tmp_path, monkeypatch):
             assert not complete(c, "one")
             assert not c.scalar(select(settings.c.id))
             assert len(c.execute(select(db.users)).all()) == 2
+        md = md.replace("Table: None", "Table: equipment | asset text, issued date")
         r = send(md)
-        assert r.json() == {"queued": 2}, r.text
+        assert r.json() == {"queued": 3}, r.text
         assert send(md).status_code == 409
         assert cl.get("/api/schema").json()["company"]["name"] == "Acme"
         assert "setup" not in cl.get("/api/auth/session").json()
+        from company_tables import prefix
+        from sqlalchemy import inspect
+
+        tables = inspect(db.engine).get_table_names()
+        assert prefix("one") + "equipment" in tables
+        assert prefix("one") + "employees" in tables
+        from repository import Repository
+
+        with db.engine.begin() as c:
+            repo = Repository(db, c, dict(tenant="one", id="one", role="super_admin"))
+            record = dict(
+                id="e1",
+                owner="one",
+                version=0,
+                entity="employees",
+                name="Sam",
+                email="sam@example.org",
+                phone="123",
+                department="HR",
+                status="draft",
+            )
+            repo.save(record)
+            assert repo.get("employees", "e1")["department"] == "HR"
+        editor = cl.get("/api/setup").json()
+        change = dict(
+            markdown=editor["template"].replace(
+                "asset text", "asset text, cost number"
+            ),
+            revision=editor["revision"],
+            confirm=True,
+        )
+        response = cl.post("/api/setup", json=change)
+        assert response.json() == {"queued": 0}, response.text
+        assert cl.post("/api/setup", json=change).status_code == 409
+        assert "cost" in [
+            col["name"]
+            for col in inspect(db.engine).get_columns(prefix("one") + "equipment")
+        ]
+        with db.engine.connect() as c:
+            repo = Repository(db, c, dict(tenant="one", id="one", role="super_admin"))
+            assert repo.get("employees", "e1")["department"] == "HR"
         monkeypatch.setenv("AIDO_RESET_ID", "reset-" + "a" * 32)
         monkeypatch.setenv("AIDO_RESET_CONFIRM", "PURGE_KEEP_SUPER_ADMIN")
         with db.engine.begin() as c:
-            assert len(c.execute(select(jobs)).all()) == 2
+            assert len(c.execute(select(jobs)).all()) == 3
             reset(c)
             assert not complete(c, "one")
             assert not c.scalar(select(settings.c.id))
+            assert not inspect(c).has_table(prefix("one") + "equipment")
             assert set(c.scalars(select(db.users.c.id))) == {"one", "two"}

@@ -18,7 +18,6 @@ import {
   Check,
   ArrowRight,
   Upload,
-  Building2,
   ShieldCheck,
   CheckCheck,
   Settings2,
@@ -46,6 +45,7 @@ export function App() {
     [thread, setThread] = useState(null);
   useEffect(() => {
     if (!session) {
+      setEditor(null);
       setSheet(null);
     }
   }, [session]);
@@ -57,7 +57,7 @@ export function App() {
   const [pending, setPending] = useState(null),
     [fresh, setFresh] = useState(-1);
   const [drag, setDrag] = useState(false),
-    [orgs, setOrgs] = useState(null);
+    [editor, setEditor] = useState(null);
   const [requestForm, setRequestForm] = useState(false);
   const [documentPolicy, setDocumentPolicy] = useState(null);
   const [provider, setProvider] = useState("");
@@ -80,7 +80,6 @@ export function App() {
       if (e.key === "Escape") {
         setMenu(false);
         setAgent(false);
-        setOrgs(null);
       }
     };
     document.addEventListener("pointerdown", close);
@@ -260,17 +259,6 @@ export function App() {
       ? [
           ["Invite owner", UserPlus, () => send("Invite owner")],
           [
-            "Configure company",
-            Settings2,
-            () =>
-              perform(async () => {
-                setOrgs([
-                  { id: session.user.tenant, name: documentPolicy.name },
-                ]);
-                setMenu(false);
-              }),
-          ],
-          [
             "Company accounts",
             Users,
             () => send("Show accounts", { action: "accounts" }),
@@ -350,6 +338,11 @@ export function App() {
               ];
   const actions = [
     ["Upload document", Paperclip, () => input.current.click()],
+    ...(["owner", "super_admin"].includes(role) ? [["Company setup", Settings2, () =>
+      perform(async () => {
+        setMenu(false);
+        setEditor(await api("/api/setup"));
+      })]] : []),
     ...roleActions,
   ];
   if (loading)
@@ -385,15 +378,16 @@ export function App() {
         }
       />
     );
-  if (session.setup)
-    return <FirstRun template={session.setup.template} busy={busy} error={error}
+  if (session.setup || editor)
+    return <FirstRun template={(session.setup || editor).template}
+      close={editor ? () => {setEditor(null); setError("");} : null} busy={busy} error={error}
       signOut={() => perform(async () => {
         await api("/api/auth/logout", { method: "POST" });
         setSession(null);
         setThread(null);
       })}
       send={(markdown) => perform(async () => {
-        await api("/api/setup", { method: "POST", body: { markdown, confirm: true } });
+        await api("/api/setup", { method: "POST", body: { markdown, confirm: true, revision: editor?.revision } });
         window.location.replace("/");
       })} />;
   const messages = thread?.messages || [];
@@ -483,8 +477,7 @@ export function App() {
                   setSession(null);
                   setThread(null);
                   setFile(null);
-                  setOrgs(null);
-                  setPrompt("");
+                            setPrompt("");
                   setMenu(false);
                   setAgent(false);
                 })
@@ -601,33 +594,6 @@ export function App() {
             </section>
           )}
 
-          {orgs && (
-            <section className="organization-picker">
-              <div className="card-heading">
-                <h3>Select organization</h3>
-                <button
-                  className="icon-button"
-                  aria-label="Close organization list"
-                  onClick={() => setOrgs(null)}
-                >
-                  <X size={16} />
-                </button>
-              </div>
-              {orgs.map((o) => (
-                <button
-                  key={o.id}
-                  onClick={() => {
-                    setOrgs(null);
-                    send("Configure " + o.name, { action: "configure_company" });
-                  }}
-                >
-                  <Building2 size={15} />
-                  {o.name}
-                  <ArrowRight size={15} />
-                </button>
-              ))}
-            </section>
-          )}
           <ErrorLine text={error} />
           {file && (
             <div className="file-chip">

@@ -26,7 +26,9 @@ def reset(conn, *, preview=False):
             )
         # The host may already own a reset table with different required columns.
         if sa.inspect(conn).has_table("aido_reset_runs"):
-            legacy = sa.Table("aido_reset_runs", sa.MetaData(), autoload_with=conn, resolve_fks=False)
+            legacy = sa.Table(
+                "aido_reset_runs", sa.MetaData(), autoload_with=conn, resolve_fks=False
+            )
             if "id" not in legacy.c:
                 raise RuntimeError("Cannot verify previous reset IDs. Reset stopped.")
             if conn.scalar(sa.select(legacy.c.id).where(legacy.c.id == run)):
@@ -87,7 +89,13 @@ def reset(conn, *, preview=False):
     if not preview:
         conn.execute(ledger.insert().values(id=run, tenant=tenant, created=now()))
     remove("aido_agent_messages", "tenant", tenant)
-    for old in ("chat_messages", "pending_actions", "document_previews", "imports", "chat_conversations"):
+    for old in (
+        "chat_messages",
+        "pending_actions",
+        "document_previews",
+        "imports",
+        "chat_conversations",
+    ):
         remove(old, "user_id", ids)
     for key in (
         "messages",
@@ -100,6 +108,26 @@ def reset(conn, *, preview=False):
         "audit",
     ):
         remove("aido_py_" + key, "tenant", tenant)
+    # Drop only the generated tables registered by this company's approved setup.
+    if "aido_py_settings" in names:
+        from company_tables import prefix, identifier
+        from database import decode
+
+        saved = table("aido_py_settings")
+        cfg = decode(
+            conn.scalar(sa.select(saved.c.payload).where(saved.c.id == tenant))
+        )
+        if "employee_columns" in cfg:
+            for key in ["employees", *cfg.get("service_tables", {})]:
+                name = prefix(tenant) + identifier(key)
+                if name not in names:
+                    continue
+                generated = table(name)
+                if "record_id" not in generated.primary_key.columns:
+                    raise RuntimeError("Unexpected company table. Reset stopped.")
+                print("Company table", name)
+                if not preview:
+                    generated.drop(conn)
     remove("aido_py_settings", "id", tenant)
     # Clear the previous profile the repository would otherwise read as fallback.
     remove("aido_agent_company_settings", "id", tenant)
@@ -139,17 +167,18 @@ def reset(conn, *, preview=False):
         "personal_views",
     ):
         remove(name, "tenant_id", tenant)
-    people = table("employees")
-    person_ids = sa.select(people.c.id).where(people.c.tenant_id == tenant)
-    if "documents" in names:
-        docs = table("documents")
-        remove(
-            "document_uploads",
-            "doc_id",
-            sa.select(docs.c.id).where(docs.c.employee_id.in_(person_ids)),
-        )
-        remove("documents", "employee_id", person_ids)
-    remove("audit", "employee_id", person_ids)
+    if "employees" in names:
+        people = table("employees")
+        person_ids = sa.select(people.c.id).where(people.c.tenant_id == tenant)
+        if "documents" in names:
+            docs = table("documents")
+            remove(
+                "document_uploads",
+                "doc_id",
+                sa.select(docs.c.id).where(docs.c.employee_id.in_(person_ids)),
+            )
+            remove("documents", "employee_id", person_ids)
+        remove("audit", "employee_id", person_ids)
     remove("audit", "actor", ids)
     remove("employees", "tenant_id", tenant)
     remove("auth_sessions", "user_id", ids)

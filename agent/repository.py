@@ -1,6 +1,7 @@
 """Read and write scoped records with optimistic versions and existing employee column mappings."""
 
 import telemetry as obs
+from company_tables import employee_table, save_fields
 
 
 import json
@@ -38,6 +39,11 @@ class Repository:
             if native
             else select(t).where(t.c.tenant == self.tenant, t.c.entity == entity)
         )
+        extension = employee_table(self) if entity == "employees" else None
+        if extension is not None:
+            q = q.outerjoin(extension, extension.c.record_id == t.c.id).add_columns(
+                *(col.label("custom_" + col.name) for col in extension.c if col.name != "record_id")
+            )
         if not archived:
             q = q.where(t.c.deleted_at.is_(None) if native else t.c.archived == 0)
         if scope == "self":
@@ -105,6 +111,10 @@ class Repository:
                     "version": r.version,
                     "archived": bool(r.archived),
                 }
+            if extension is not None:
+                for key in self.cfg["employee_columns"]:
+                    if r["custom_" + key] is not None:
+                        item[key] = r["custom_" + key]
             if not grant(self.db, self.c, self.a, resource, action, item["owner"]):
                 continue
             if all(item.get(k) == v for k, v in (where or {}).items()):
@@ -156,6 +166,9 @@ class Repository:
             for k, v in r.items()
             if k not in ("entity", "owner", "id", "version", "archived")
         }
+        extension = employee_table(self) if r["entity"] == "employees" else None
+        if extension is not None:
+            save_fields(self.c, extension, r["id"], data)
         if native:
             direct = {
                 k: data.pop(k)

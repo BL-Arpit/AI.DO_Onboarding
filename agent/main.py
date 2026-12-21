@@ -125,6 +125,16 @@ async def conflict(req, err):
     return JSONResponse({"detail": "A conflicting record already exists."}, 409)
 
 
+@app.get("/api/setup")
+def read_setup(req: Request):
+    from company_setup import contents
+    db = req.app.state.db
+    with db.engine.connect() as c:
+        a = actor(req,c)
+        require(a["role"] in ("super_admin","owner"))
+        return contents(db,c,a)
+
+
 @app.post("/api/setup")
 @obs.traced("workspace.setup")
 def setup(req: Request, b: dict, background: BackgroundTasks):
@@ -134,7 +144,7 @@ def setup(req: Request, b: dict, background: BackgroundTasks):
         a = actor(req, c, True)
         require(not a["must_change"], "Change your temporary password first.")
         require(b.get("confirm") is True, "Confirm company setup.", 422)
-        batch = first_run.create(db, c, a, b.get("markdown"))
+        batch = first_run.create(db, c, a, b.get("markdown"), b.get("revision"))
     if batch:
         background.add_task(deliver, db, batch)
     return {"queued": len(batch)}

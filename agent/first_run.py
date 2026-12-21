@@ -3,11 +3,10 @@
 import json
 import re
 from sqlalchemy import select, func, inspect, table, column
-from database import ROOT, jobs, log, now, one, require, reviews, settings, sha, uid
+from database import jobs, log, now, one, require, reviews, settings, sha, uid
 
-TEMPLATE = (ROOT / "config/first-run.md").read_text(encoding="utf8")
-FIELDS = {"Company name": "name", "Address": "address", "Signatory": "signatory"}
-ROLES = {"Owner": "owner", "HR admin": "hr_admin"}
+from company_setup import TEMPLATE, LABELS, ROLES, configure
+from company_tables import build
 
 
 def marker(tenant):
@@ -46,22 +45,25 @@ def parse(text):
             continue
         label, _, value = line.partition(":")
         value = value.strip()
+        require(label in LABELS, f"Check the label on line {number}.", 422)
         require(
-            label in FIELDS or label in ROLES, f"Check the label on line {number}.", 422
-        )
-        require(
-            value and not re.search(r"[\[\]\x00-\x1f]", value),
+            value
+            and not re.search(r"[\x00-\x1f]", value)
+            and not value.startswith("["),
             f"Fill in {label} on line {number}.",
             422,
         )
-        if label in FIELDS:
-            key = FIELDS[label]
+        if label == "Table":
+            profile.setdefault(label, []).append(value)
+            continue
+        if label not in ROLES:
             require(
-                key not in profile and len(value) <= (500 if key == "address" else 120),
+                label not in profile
+                and len(value) <= (6000 if label.endswith("letter text") else 500),
                 f"Check {label} for duplicates or excessive length.",
                 422,
             )
-            profile[key] = value
+            profile[label] = value
             continue
         name, _, email = value.partition("|")
         name, email = name.strip(), email.strip().lower()
@@ -79,26 +81,33 @@ def parse(text):
         seen.add(email)
         people.append(dict(name=name, email=email, role=ROLES[label]))
     require(
-        len(profile) == 3 and {p["role"] for p in people} == set(ROLES.values()),
-        "Complete the company, at least one owner and at least one HR admin.",
+        set(profile) == LABELS - set(ROLES)
+        and {p["role"] for p in people} == set(ROLES.values()),
+        "Keep all settings and list an owner, HR admin and HR verifier.",
         422,
     )
     require(len(people) <= 30, "Invite up to 30 people during setup.", 422)
     return profile, people
 
 
-def create(db, c, a, text):
+def create(db, c, a, text, expected=None):
     from accounts import account
     from repository import Repository
 
     tenant = a["tenant"]
-    require(can_setup(c, db, a), "Only the setup administrator can send this.", 403)
-    require(not complete(c, tenant), "Setup already completed. Refresh the page.", 409)
+    editing = complete(c, tenant)
+    require(a["role"] in ("owner", "super_admin") if editing else can_setup(c, db, a))
     profile, people = parse(text)
-    cfg, revision = db.company_config(c, tenant)
-    cfg = {**cfg, "company": {**cfg["company"], **profile}}
-    # Unique review ID prevents concurrent submissions from creating duplicate accounts.
-    key = marker(tenant)
+    previous, revision = db.company_config(c, tenant)
+    require(
+        (expected == revision if editing else expected is None),
+        "Setup changed. Refresh before approving.",
+        409,
+    )
+    cfg = configure(previous, profile)
+    if editing:
+        log(c, a, "config.snapshot", previous)
+    key = uid() if editing else marker(tenant)
     c.execute(
         reviews.insert().values(
             id=key,
@@ -127,17 +136,24 @@ def create(db, c, a, text):
             )
             continue
         require(
-            a["role"] == "super_admin" or person["role"] == "hr_admin",
-            "An owner can only list existing owners and invite HR admins.",
+            a["role"] == "super_admin" or person["role"] in {"hr_admin", "hr_approver"},
+            "Only the super admin can add an owner.",
             403,
         )
         account(
             repo,
             dict(command="account.invite", **person),
             deliveries,
-            initial_setup=True,
+            initial_setup=not editing or "employee_columns" not in previous,
         )
         steps.append(dict(operation="invite." + person["role"], input=person))
+    # Serialize schema changes with the version check before adding any columns.
+    if editing:
+        current = c.scalar(
+            select(settings.c.version).where(settings.c.id == tenant).with_for_update()
+        )
+        require(current == revision, "Settings changed. Reload and review again.", 409)
+    build(c, tenant, cfg, db.employees is not None, previous)
     values = dict(version=revision + 1, payload=json.dumps(cfg))
     if c.scalar(select(settings.c.id).where(settings.c.id == tenant)):
         require(
@@ -156,7 +172,9 @@ def create(db, c, a, text):
     if inspect(c).has_table("tenants"):
         tenants = table("tenants", column("id"), column("name"))
         c.execute(
-            tenants.update().where(tenants.c.id == tenant).values(name=profile["name"])
+            tenants.update()
+            .where(tenants.c.id == tenant)
+            .values(name=cfg["company"]["name"])
         )
     for delivery in deliveries:
         job = uid()
