@@ -1,0 +1,14 @@
+/* First chat fits the viewport. Only the message scrolls on wide screens. */
+.first-run { height:100dvh; overflow:auto; padding:clamp(14px,4vw,44px); box-sizing:border-box; }
+.first-run section { max-width:780px; margin:auto; }
+.first-run header,.first-run footer { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
+.first-run header button,.first-run footer button { margin-left:auto; }
+.first-run h1 { margin:26px 0 8px; font:500 clamp(26px,4vw,36px)/1.15 Georgia,serif; }
+.first-run p { margin:0 0 16px; line-height:1.5; }
+.first-run form { border:1px solid #8886; border-radius:18px; overflow:hidden; box-shadow:0 8px 28px #0001; }
+.first-run textarea { display:block; width:100%; box-sizing:border-box; height:clamp(300px,55dvh,750px); padding:20px; font:16px/1.55 system-ui; background:transparent; color:inherit; border:0; resize:vertical; }
+.first-run textarea:focus-visible { outline:2px solid #8171cc; outline-offset:-3px; }
+.first-run footer { border-top:1px solid #8884; padding:14px; font-size:13px; }
+.first-run button { padding:10px 15px; border-radius:12px; color:inherit; border:1px solid #8886; background:transparent; cursor:pointer; }
+.first-run footer button { background:#292239; color:white; }
+.first-run [role=alert] { margin-top:12px; color:#d54a42; }

@@ -40,6 +40,12 @@ def client(tmp_path, monkeypatch):
 
     upgrade("sqlite:///" + str(path))
     with TestClient(app) as cl:
+        login(cl, "owner")
+        setup = cl.post("/api/setup", json={"confirm": True, "markdown": (
+            "Company name: Test Company\nAddress: Test Road\nSignatory: Test Owner\n"
+            "Owner: owner | owner@example.org\nHR admin: hr_admin | hr_admin@example.org"
+        )})
+        assert setup.is_success, setup.text
         login(cl, "hr_admin")
         yield cl
 

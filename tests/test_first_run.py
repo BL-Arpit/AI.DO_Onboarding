@@ -1,0 +1,82 @@
+"""Exercise setup, replay and tenant cleanup on disposable SQLite. No mail is sent."""
+
+import sqlite3
+from fastapi.testclient import TestClient
+from auth import ph, buckets
+from database import jobs, settings, select
+from main import app
+from migrate import upgrade
+from reset_db import reset
+from first_run import complete
+
+
+def test_first_run(tmp_path, monkeypatch):
+    buckets.clear()
+    url = "sqlite:///" + str(tmp_path / "workspace.db")
+    with sqlite3.connect(tmp_path / "workspace.db") as conn:
+        conn.executescript(open("tests/existing-sqlite.sql").read())
+        for tenant in ("one", "two"):
+            conn.execute(
+                "INSERT INTO users(id,name,email,password,role,tenant_id) VALUES(?,?,?,?,?,?)",
+                (
+                    tenant,
+                    "Admin",
+                    tenant + "@example.org",
+                    ph.hash("SyntheticPass123"),
+                    "super_admin",
+                    tenant,
+                ),
+            )
+    monkeypatch.delenv("AIDO_RESET_CONFIRM", raising=False)
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("DATABASE_LAYOUT", "existing")
+    monkeypatch.setenv("SMTP_HOST", "localhost")
+    monkeypatch.setenv("SMTP_FROM", "test@example.org")
+    monkeypatch.setenv("SUPER_ADMIN_EMAIL", "one@example.org")
+    monkeypatch.setattr("main.deliver", lambda db, batch: None)
+    upgrade(url)
+    with TestClient(app) as cl:
+        r = cl.post(
+            "/api/auth/login",
+            json={"email": "one@example.org", "password": "SyntheticPass123"},
+        )
+        cl.headers["x-csrf-token"] = r.json()["csrf_token"]
+        db = app.state.db
+        md = cl.get("/api/auth/session").json()["setup"]["template"]
+        assert cl.get("/api/schema").status_code == 409
+        assert cl.get("/api/conversation-home").status_code == 409
+
+        def send(text):
+            return cl.post("/api/setup", json={"markdown": text, "confirm": True})
+
+        assert send(md).status_code == 422
+        for value in [
+            "Acme",
+            "12 Main Road",
+            "Sam",
+            "Sam",
+            "sam@example.org",
+            "Kim",
+            "kim@example.org",
+        ]:
+            import re
+
+            md = re.sub(r"\[[^\]]+\]", value, md, count=1)
+        assert send(md.replace("kim@example.org", "two@example.org")).status_code == 409
+        with db.engine.connect() as c:
+            assert not complete(c, "one")
+            assert not c.scalar(select(settings.c.id))
+            assert len(c.execute(select(db.users)).all()) == 2
+        r = send(md)
+        assert r.json() == {"queued": 2}, r.text
+        assert send(md).status_code == 409
+        assert cl.get("/api/schema").json()["company"]["name"] == "Acme"
+        assert "setup" not in cl.get("/api/auth/session").json()
+        monkeypatch.setenv("AIDO_RESET_ID", "reset-" + "a" * 32)
+        monkeypatch.setenv("AIDO_RESET_CONFIRM", "PURGE_KEEP_SUPER_ADMIN")
+        with db.engine.begin() as c:
+            assert len(c.execute(select(jobs)).all()) == 2
+            reset(c)
+            assert not complete(c, "one")
+            assert not c.scalar(select(settings.c.id))
+            assert set(c.scalars(select(db.users.c.id))) == {"one", "two"}

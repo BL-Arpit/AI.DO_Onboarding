@@ -47,7 +47,7 @@ def test_owner_invite(client, owner_chat):
     db = app.state.db
     with db.engine.connect() as c:
         assert not c.scalar(select(jobs.c.id))
-        assert len(c.execute(select(reviews.c.id)).all()) == 1
+        assert len(c.execute(select(reviews.c.id).where(reviews.c.status == "pending")).all()) == 1
     assert client.post("/api/actions/" + card["token"] + "/confirm", json={}).is_success
     assert "already confirmed" in send("yes")["text"]
 

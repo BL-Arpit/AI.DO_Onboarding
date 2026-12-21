@@ -87,7 +87,8 @@ def reset(conn, *, preview=False):
     if not preview:
         conn.execute(ledger.insert().values(id=run, tenant=tenant, created=now()))
     remove("aido_agent_messages", "tenant", tenant)
-    remove("chat_messages", "user_id", ids)
+    for old in ("chat_messages", "pending_actions", "document_previews", "imports", "chat_conversations"):
+        remove(old, "user_id", ids)
     for key in (
         "messages",
         "threads",
@@ -100,6 +101,9 @@ def reset(conn, *, preview=False):
     ):
         remove("aido_py_" + key, "tenant", tenant)
     remove("aido_py_settings", "id", tenant)
+    # Clear the previous profile the repository would otherwise read as fallback.
+    remove("aido_agent_company_settings", "id", tenant)
+    remove("company_config_md_versions", "tenant_id", tenant)
     if "offer_letters" in names:
         offers = table("offer_letters")
         remove(

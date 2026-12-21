@@ -1,6 +1,7 @@
 """Password and Google login, server-side sessions and CSRF protection."""
 
 import telemetry as obs
+import first_run
 
 
 import base64, hashlib, secrets, threading, urllib.parse
@@ -133,7 +134,10 @@ def actor(req, c, allow_change=False):
     require(
         allow_change or not row.must_change, "Change your temporary password first."
     )
-    return dict(db.identity(row), csrf=s._csrf)
+    a = dict(db.identity(row), csrf=s._csrf)
+    if not allow_change:
+        require(first_run.complete(c, a["tenant"]), "Complete company setup first.", 409)
+    return a
 
 
 @router.get("/api/features")
@@ -188,7 +192,11 @@ def login(req: Request, res: Response, b: dict):
 def session(req: Request):
     with req.app.state.db.engine.connect() as c:
         a = actor(req, c, True)
-        return dict(user=public(a), csrf_token=a["csrf"])
+        result = dict(user=public(a), csrf_token=a["csrf"])
+        if not a["must_change"] and not first_run.complete(c, a["tenant"]):
+            admin = first_run.can_setup(c, req.app.state.db, a)
+            result["setup"] = {"template": first_run.TEMPLATE if admin else None}
+        return result
 
 
 @router.post("/api/auth/logout")

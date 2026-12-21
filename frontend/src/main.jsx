@@ -1,4 +1,5 @@
 // Coordinate the chat workspace, session and conversation controls.
+import FirstRun from "./FirstRun";
 import SheetPanel from "./SheetPanel";
 import { useAttachment } from "./useAttachment";
 import React from "react";
@@ -92,7 +93,7 @@ export function App() {
   async function start(details) {
     setSession(details);
 
-    if (details.user.must_change) return;
+    if (details.user.must_change || details.setup) return;
     const opt = { csrf: details.csrf_token };
     const [home, config] = await Promise.all([
       request("/api/conversation-home", opt),
@@ -384,6 +385,17 @@ export function App() {
         }
       />
     );
+  if (session.setup)
+    return <FirstRun template={session.setup.template} busy={busy} error={error}
+      signOut={() => perform(async () => {
+        await api("/api/auth/logout", { method: "POST" });
+        setSession(null);
+        setThread(null);
+      })}
+      send={(markdown) => perform(async () => {
+        await api("/api/setup", { method: "POST", body: { markdown, confirm: true } });
+        window.location.replace("/");
+      })} />;
   const messages = thread?.messages || [];
   const workbook = messages
     .flatMap((m) => (Array.isArray(m.data) ? m.data : []))
