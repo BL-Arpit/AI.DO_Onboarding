@@ -24,6 +24,7 @@ from history import recent
 from tools import call, catalog, providers, Repository
 from invitations import invitation
 from company_tables import direct_read
+from context_builder import EMPLOYEE_LIST
 from pipeline import Turn, run
 from fastapi import APIRouter, Request
 from sqlalchemy.exc import IntegrityError
@@ -160,7 +161,13 @@ def turn(req: Request, key: str, b: dict):
         )
         history = page(c, a, key, internal=True)["messages"]
         repo = Repository(db, c, a)
-        direct = None if b.get("action") or b.get("sheet_id") else direct_read(repo, text)
+        direct = None
+        if not b.get("action") and not b.get("sheet_id"):
+            if EMPLOYEE_LIST.fullmatch(" ".join(text.lower().split()).rstrip("?.!")):
+                repo.query("employees", limit=1)
+                direct = ("Employee directory", [{"type": "employee_panel"}], {})
+            else:
+                direct = direct_read(repo, text)
         if direct is None:
             direct = invitation(repo, text, b.get("action"), history[-1] if history else {})
         if direct:
@@ -172,7 +179,10 @@ def turn(req: Request, key: str, b: dict):
                 .where(threads.c.id == key, threads.c.run == token)
                 .values(lease=0, run=None)
             )
-            return page(c, a, key)
+            response = page(c, a, key)
+            if any(card.get("type") == "employee_panel" for card in cards):
+                response["open_sheet"] = "employees"
+            return response
         options = providers()
         selected = b.get("provider") or options["default"]
         require(

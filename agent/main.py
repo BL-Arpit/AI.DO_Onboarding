@@ -57,8 +57,10 @@ async def startup(app):
         Draft202012Validator.check_schema(operation["schema"])
     if os.getenv("POLICY_MODE", "shadow") not in {"shadow", "enforce"}:
         raise RuntimeError("Invalid POLICY_MODE")
+    from hr_profiles import backfill
     app.state.db = db
     with db.engine.begin() as c:
+        backfill(db, c)
         c.execute(
             jobs.update()
             .where(jobs.c.status == "pending", jobs.c.created < now() - 900)

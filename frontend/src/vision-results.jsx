@@ -1,6 +1,10 @@
 // Render runtime cards and submit explicit review decisions.
 import React, { useState } from "react";
 import { runtimeRequest } from "./api";
+const internal = (key, value) =>
+  ["id", "owner", "entity", "version", "archived"].includes(key) ||
+  (/(?:_id|_by|_maker)$/.test(key) && /^(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(value));
+
 const text = (v) =>
   typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
 export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
@@ -128,9 +132,8 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
   if (data.type === "runtime_table" && !(data.rows || []).length) return null;
   if (data.type === "runtime_table") {
     const columns =
-      data.columns ||
-      [...new Set((data.rows || []).flatMap((r) => Object.keys(r)))].filter(
-        (k) => !["owner", "entity", "archived"].includes(k),
+      (data.columns || [...new Set(data.rows.flatMap(Object.keys))]).filter(
+        (k) => !data.rows.some((row) => internal(k, row[k])),
       );
     return (
       <section className="result-card vision-runtime-result">
@@ -164,7 +167,7 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
         <h3>{data.record?.name || "Record"}</h3>
         <dl>
           {Object.entries(data.record || {})
-            .filter(([k]) => !["owner", "entity"].includes(k))
+            .filter(([k, v]) => !internal(k, v))
             .map(([k, v]) => (
               <div key={k}>
                 <dt>{k.replaceAll("_", " ")}</dt>
@@ -205,7 +208,7 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
       {data.message && <p>{data.message}</p>}
       {data.fields && (
         <dl>
-          {Object.entries(data.fields).map(([k, v]) => (
+          {Object.entries(data.fields).filter(([k, v]) => !internal(k, v)).map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
               <dd>{text(v)}</dd>

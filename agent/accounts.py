@@ -151,6 +151,9 @@ def account(repo, step, deliveries, *, initial_setup=False):
         )
     if cmd == "invite":
         c.execute(t.insert().values(**fields))
+        from hr_profiles import HR, ensure_profile
+        if fields["role"] in HR:
+            ensure_profile(db, c, fields, a["id"])
     else:
         require(
             c.execute(

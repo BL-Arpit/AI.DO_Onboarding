@@ -37,7 +37,8 @@ def preview(req: Request, key: str):
         a = actor(req, c)
         if key == "employees":
             repo = Repository(db, c, a)
-            fields = [f["key"] for f in repo.cfg["fields"] if not f.get("archived")]
+            fields = [f["key"] for f in repo.cfg["fields"] if not f.get("archived")
+                      and f["key"] not in {"id", "user_id", "tenant_id", "record_id", "version"}]
             columns = list(dict.fromkeys([*fields, "status"]))
             return dict(
                 filename="Employees",

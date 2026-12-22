@@ -3,6 +3,12 @@
 import json, re
 
 
+EMPLOYEE_LIST = re.compile(
+    r"(?:(?:please|can you|could you) )?(?:(?:show|open|reopen|list|view|display|give)(?: me)? )?"
+    r"(?:all )?(?:the |our |my )?(?:list of )?(?:all )?employees?"
+    r"(?: (?:master sheet|table|sheet|list|directory|records))?(?: again)?"
+)
+
 GREETING = re.compile(r"hi|hello|hey|good morning|good afternoon|good evening")
 
 
@@ -12,7 +18,7 @@ def select_tools(request, tools):
         return []
     patterns = {
         "reopen_panel": r"(?:(?:please|can you) )?(?:show|open|bring up|reopen)(?: me)? (?:it|that|(?:the |that |my )?(?:drawer|preview|table|sheet|spreadsheet|panel))(?: again)?",
-        "open_employee_table": r"(?:show|open|reopen|list|view)(?: me)? (?:the |all )?employees?(?: (?:table|sheet|list|directory|records))?(?: again)?",
+        "open_employee_table": EMPLOYEE_LIST.pattern,
         "get_current_user": r"who am i|my account details",
         "list_accounts": r"(?:show|list) (?:all )?(?:accounts|admins|approvers)",
         "list_deliveries": r"(?:show|list) (?:all )?deliveries",
@@ -65,7 +71,8 @@ def build_messages(turn, settings, root, functions=None):
     if excerpts:
         context["earlier_request_excerpts"] = excerpts
     return [
-        {"role": "system", "content": (root / "config/agent.md").read_text()},
+        {"role": "system", "content": (root / "config/agent.md").read_text() +
+         "\nUse names in replies. Omit internal IDs and versions unless explicitly requested."},
         *[
             {
                 "role": m["role"],
