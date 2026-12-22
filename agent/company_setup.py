@@ -150,6 +150,8 @@ def configure(original, data):
     for label in ("Required", "Optional"):
         for title in items(label + " extra columns"):
             key = re.sub(r" +", "_", title.lower())
+            if label == "Optional" and key in extra and fields[key].get("required"):
+                continue
             require(
                 re.fullmatch("[a-z][a-z0-9_]{0,28}", key)
                 and key not in extra | blocked

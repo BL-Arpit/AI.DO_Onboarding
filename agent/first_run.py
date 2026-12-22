@@ -38,13 +38,17 @@ def can_setup(c, db, a):
 def parse(text):
     require(isinstance(text, str) and len(text) <= 16000, "Invalid setup message.", 422)
     profile, people, seen = {}, [], set()
-    instructions = set(TEMPLATE.splitlines())
+    instructions = {s.lstrip("# ") for s in TEMPLATE.splitlines() if ":" not in s}
+    prose = " ".join(TEMPLATE.split())
     for number, line in enumerate(text.splitlines(), 1):
         line = line.strip()
-        if not line or (line in instructions and ":" not in line):
+        if (not line or line.lstrip("# ") in instructions or line.startswith("Testing note:")
+                or (":" not in line and len(line)>30 and " ".join(line.split()) in prose)):
             continue
         label, _, value = line.partition(":")
         value = value.strip()
+        if label in ROLES and "|" not in value:
+            value = " | ".join(value.rsplit(None, 1))
         require(label in LABELS, f"Check the label on line {number}.", 422)
         require(
             value
