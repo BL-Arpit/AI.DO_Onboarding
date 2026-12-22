@@ -8,6 +8,7 @@ from email.utils import parseaddr
 import httpx
 import smtplib, ssl
 import os
+import base64
 import secrets
 import sqlalchemy as sa
 from sqlalchemy import select
@@ -18,25 +19,21 @@ import auth
 from auth import ph, origin
 
 
+def gmail_api():
+    return os.getenv("MAIL_TRANSPORT", "smtp").strip().lower() == "gmail_api"
+
+
 def sender():
+    if gmail_api() and os.getenv("GMAIL_USER"):
+        return os.environ["GMAIL_USER"]
     return os.getenv("SMTP_FROM") or os.getenv("INVITE_FROM")
 
 
 def mail_ready():
-    return bool(
-        sender()
-        and (
-            os.getenv("SMTP_HOST")
-            or all(
-                os.getenv(k)
-                for k in (
-                    "GMAIL_CLIENT_ID",
-                    "GMAIL_CLIENT_SECRET",
-                    "GMAIL_REFRESH_TOKEN",
-                )
-            )
-        )
-    )
+    oauth = all(os.getenv(k) for k in (
+        "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"
+    ))
+    return bool(sender() and (oauth or (not gmail_api() and os.getenv("SMTP_HOST"))))
 
 
 def gmail_token():
@@ -130,7 +127,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
     elif cmd in ("invite", "reset", "resend"):
         require(
             mail_ready(),
-            "Configure SMTP_HOST and SMTP_FROM for invitations.",
+            "Configure the email sender and SMTP or Gmail API credentials.",
             503,
         )
         if cmd == "resend":
@@ -167,6 +164,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
 def deliver(db, batch):
     gmail = not os.getenv("SMTP_HOST")
     token = None
+    failed = 0
     for key, (email, subject, text, attachment) in batch:
         with obs.span("mail.send") as delivery_span:
             failure = {}
@@ -184,29 +182,48 @@ def deliver(db, batch):
                         subtype="vnd.openxmlformats-officedocument.wordprocessingml.document",
                         filename="offer.docx",
                     )
-                port = int(os.getenv("SMTP_PORT", "587"))
-                factory = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
-                with factory(
-                    os.getenv("SMTP_HOST") or "smtp.gmail.com", port, timeout=20
-                ) as smtp:
-                    if port != 465:
-                        smtp.starttls(context=ssl.create_default_context())
-                    if gmail:
-                        token = token or gmail_token()
-                        address = os.getenv("GMAIL_USER") or parseaddr(sender())[1]
-                        auth_string = f"user={address}\x01auth=Bearer {token}\x01\x01"
-                        smtp.auth(
-                            "XOAUTH2",
-                            lambda challenge=None: (
-                                auth_string if challenge is None else ""
-                            ),
-                        )
-                    elif os.getenv("SMTP_USER"):
-                        smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
-                    smtp.send_message(msg)
+                if gmail_api():
+                    token = token or gmail_token()
+                    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
+                    result = httpx.post(
+                        "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+                        headers={"Authorization": "Bearer " + token},
+                        json={"raw": raw}, timeout=20,
+                    )
+                    result.raise_for_status()
+                    if not result.json().get("id"):
+                        raise ValueError("No Gmail message ID")
+                else:
+                    port = int(os.getenv("SMTP_PORT", "587"))
+                    factory = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
+                    with factory(
+                        os.getenv("SMTP_HOST") or "smtp.gmail.com", port, timeout=20
+                    ) as smtp:
+                        if port != 465:
+                            smtp.starttls(context=ssl.create_default_context())
+                        if gmail:
+                            token = token or gmail_token()
+                            address = os.getenv("GMAIL_USER") or parseaddr(sender())[1]
+                            auth_string = f"user={address}\x01auth=Bearer {token}\x01\x01"
+                            smtp.auth(
+                                "XOAUTH2",
+                                lambda challenge=None: (
+                                    auth_string if challenge is None else ""
+                                ),
+                            )
+                        elif os.getenv("SMTP_USER"):
+                            smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
+                        smtp.send_message(msg)
                 status = "sent"
             except Exception as exc:
                 failure = {"error_type": type(exc).__name__}
+                failed += 1
+                if isinstance(exc, httpx.HTTPStatusError):
+                    failure["provider_http_status"] = exc.response.status_code
+                    failure["reason"] = ("gmail_token" if exc.request.url.host == "oauth2.googleapis.com"
+                                         else "gmail_send")
+                elif isinstance(exc, OSError):
+                    failure["reason"] = "mail_os_error_" + str(exc.errno)
                 delivery_span.update(failure)
             with db.engine.begin() as c:
                 c.execute(
@@ -217,3 +234,5 @@ def deliver(db, batch):
             delivery_span.update(
                 delivery=status, outcome="ok" if status == "sent" else "error"
             )
+    if failed:
+        obs.annotate(outcome="error", reason="mail_delivery_unknown", failed=failed)
