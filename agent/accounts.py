@@ -36,6 +36,22 @@ def mail_ready():
     return bool(sender() and (oauth or (not gmail_api() and os.getenv("SMTP_HOST"))))
 
 
+def mail_failure(exc):
+    # Keep provider bodies, addresses, credentials and OAuth tokens out of logs.
+    if isinstance(exc, httpx.HTTPStatusError):
+        try:
+            error = exc.response.json()["error"]
+            if isinstance(error, str) and error in ("invalid_grant", "invalid_client", "unauthorized_client"):
+                return error
+            for detail in error.get("details", []):
+                if detail.get("reason") in ("ACCESS_TOKEN_SCOPE_INSUFFICIENT", "SERVICE_DISABLED"):
+                    return detail["reason"]
+        except (ValueError, AttributeError, KeyError, TypeError):
+            pass
+        return f"gmail_http_{exc.response.status_code}"
+    return type(exc).__name__
+
+
 def gmail_token():
     reply = httpx.post(
         "https://oauth2.googleapis.com/token",
@@ -235,6 +251,7 @@ def deliver(db, batch):
                 failure = {"error_type": type(exc).__name__}
                 failed += 1
                 if isinstance(exc, httpx.HTTPStatusError):
+                    failure["provider_code"] = mail_failure(exc)
                     failure["provider_http_status"] = exc.response.status_code
                     failure["reason"] = ("gmail_token" if exc.request.url.host == "oauth2.googleapis.com"
                                          else "gmail_send")

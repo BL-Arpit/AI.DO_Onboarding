@@ -1,6 +1,6 @@
 # AI.DO update for rbac/workflow
 
-From the repository root with the virtual environment active, run the extracted Install-AIDO.ps1. It backs up replaced files outside the repository, removes four unused modules, installs dependencies and builds the React client. Keep the backup private. No secrets or environment settings are included.
+Extract the complete source tree into a clean directory. Follow README.md for dependencies and verification. Compare local changes before replacing an existing checkout. Keep deployment secrets external.
 
 ## Preview
 

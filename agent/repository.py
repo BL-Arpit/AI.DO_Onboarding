@@ -11,9 +11,11 @@ from policy import grant
 
 
 class Repository:
-    def __init__(self, db, c, a):
+    def __init__(self, db, c, a, *, preload=None):
         self.db, self.c, self.a = db, c, a
         self.tenant = a["tenant"]
+        if preload and self.tenant in preload:
+            self._cfg, self._revision = preload[self.tenant]
 
     @property
     def cfg(self):

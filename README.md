@@ -4,11 +4,11 @@ One FastAPI service handles browser requests, sessions, file processing, databas
 
 ## Deploy to Render
 
-See docs/UPDATE.md for the Windows installer, database migration and policy rollout.
+See docs/UPDATE.md for database migration and policy rollout.
 
 Use the root Dockerfile. Clear any Docker command override. Set health check path to /health. Use a staging copy of the existing PostgreSQL database for the first deployment. Keep DATABASE_LAYOUT=existing and DATABASE_URL. Existing mode requires populated AI.DO users and employees tables. It adds aido_py_* support tables and updates native users and employees when reviewed operations are committed. The database role needs table-creation permissions. Sessions are new. Sign in again.
 
-Set APP_URL to the HTTPS service origin or rely on RENDER_EXTERNAL_URL. In Google OAuth allow the exact callback https://YOUR-SERVICE.onrender.com/api/auth/google/callback and provide GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. Only previously activated accounts can use Google login. SMTP invitations use a temporary password followed by a mandatory password change. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM before inviting users. Use a TLS-capable mail server. A failed delivery must be checked manually.
+Set APP_URL to the HTTPS service origin or rely on RENDER_EXTERNAL_URL. In Google OAuth allow the exact callback https://YOUR-SERVICE.onrender.com/api/auth/google/callback and provide GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. See agent/auth.py for account and invitation eligibility. SMTP invitations use a temporary password followed by a mandatory password change. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM before inviting users. Use a TLS-capable mail server. A failed delivery must be checked manually.
 
 For Ollama supply LLM_PROVIDER=ollama, OLLAMA_MODEL=qwen2.5:7b and OLLAMA_BASE_URL ending in /v1. Set the verified current endpoint directly on Render. Leave OLLAMA_API_KEY unset for a keyless deployment. Never reuse an expired tunnel address. Model requests contain workspace context and may include document content. For Groq set LLM_PROVIDER=groq, GROQ_API_KEY and GROQ_MODEL. No service secret or agent URL is required. TELEMETRY_ENABLED=false disables workflow and request counters.
 
@@ -27,7 +27,7 @@ For Ollama supply LLM_PROVIDER=ollama, OLLAMA_MODEL=qwen2.5:7b and OLLAMA_BASE_U
 | documents.py | PDF, images, Word and Excel processing |
 | telemetry.py | Workflow timing, token estimates and retry counts |
 
-config/tools.json contains the tool schemas. config/blueprint.json contains role and operation definitions. config/company.json holds the default organization settings. config/runtime.json defines model budgets. frontend/ contains the React client.
+config/PROMPTS.md contains system prompts and tool instructions. config/tools.json contains the tool schemas. config/blueprint.json contains role and operation definitions. config/company.json holds the default organization settings. config/runtime.json defines model budgets. frontend/ contains the React client.
 
 ## Compatibility boundaries
 

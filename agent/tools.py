@@ -7,6 +7,7 @@ import os
 import company_tables
 from sqlalchemy import select
 from fastapi import HTTPException
+from prompts import model_tools
 from database import log, config, jobs, require, rows, rules, scoped
 from operations import permitted, propose
 from repository import Repository
@@ -186,4 +187,4 @@ def call(db, c, a, name, b):
     raise HTTPException(422, "Unknown tool.")
 
 
-TOOL_NAMES = {"query_company_table"} | frozenset(t["function"]["name"] for t in config("tools"))
+TOOL_NAMES = {"query_company_table"} | frozenset(t["function"]["name"] for t in model_tools())

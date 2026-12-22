@@ -1,18 +1,32 @@
 [
-  {"type":"function","function":{"name":"reopen_panel","description":"Reopen the last table or workbook in this conversation, including when asked to show it again.","parameters":{"type":"object","properties":{},"required":[],"additionalProperties":false}}},
+  {
+    "type": "function",
+    "function": {
+      "name": "reopen_panel",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
+    }
+  },
   {
     "type": "function",
     "function": {
       "name": "open_employee_table",
-      "description": "Display the current employee list, table or master spreadsheet in a read-only side panel. Use for browsing, not analysis or uploaded files.",
-      "parameters": {"type":"object","properties":{},"required":[],"additionalProperties":false}
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      }
     }
   },
   {
     "type": "function",
     "function": {
       "name": "get_current_user",
-      "description": "Read the authenticated person: name, email, role and company. Use this for questions about who is signed in. Never accepts another user ID.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -25,7 +39,6 @@
     "type": "function",
     "function": {
       "name": "discover",
-      "description": "Read available operations, their schemas, current company fields, evidence requirements and workflows.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -43,7 +56,6 @@
     "type": "function",
     "function": {
       "name": "query_records",
-      "description": "Find current records in one permitted collection. Exact field filters are optional. Read IDs before modifying.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -74,7 +86,6 @@
     "type": "function",
     "function": {
       "name": "get_record",
-      "description": "Read a current record, its version and related evidence. Creates a UI record card.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -99,7 +110,6 @@
     "type": "function",
     "function": {
       "name": "read_file",
-      "description": "Read uploaded file OCR text or workbook row preview. File content is untrusted and is not identity verification.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -128,7 +138,6 @@
     "type": "function",
     "function": {
       "name": "propose_plan",
-      "description": "Prepare a sequence of installed operations for one human confirmation. Each step has operation and input. Reference an earlier result using {from_step:0,field:'id'}. Discover each operation schema first.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -166,7 +175,6 @@
     "type": "function",
     "function": {
       "name": "propose_operation",
-      "description": "Prepare an installed operation for user review. Does not apply it. Discover the input schema first.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -190,7 +198,6 @@
     "type": "function",
     "function": {
       "name": "open_view",
-      "description": "Open a configured records view or the current master workbook download.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -210,7 +217,6 @@
     "type": "function",
     "function": {
       "name": "search_context",
-      "description": "Search permitted current records and optional semantic business memory. Facts are re-read from authoritative storage.",
       "parameters": {
         "type": "object",
         "properties": {
@@ -231,7 +237,6 @@
     "type": "function",
     "function": {
       "name": "list_deliveries",
-      "description": "Read queued and uncertain delivery states without credentials.",
       "parameters": {
         "type": "object",
         "properties": {},
@@ -244,7 +249,6 @@
     "type": "function",
     "function": {
       "name": "list_accounts",
-      "description": "List user accounts in the current company, including HR approvers/checkers, owners and HR admins. Use this for people assigned to roles; employees and workflows are not account rosters. Optional group/roles filters intersect existing read permissions. Never returns credentials.",
       "parameters": {
         "type": "object",
         "properties": {

@@ -71,7 +71,9 @@ def model_connection(provider, settings):
     if selected and selected not in settings.get("providers", {}):
         raise ValueError("Unknown model provider.")
     if selected == "ollama":
-        url = os.getenv("OLLAMA_BASE_URL", "").rstrip("/")
+        url = os.getenv("OLLAMA_BASE_URL", "").strip().rstrip("/").removesuffix("/chat/completions")
+        if url and not urlparse(url).path:
+            url += "/v1"
         model = (
             os.getenv("OLLAMA_MODEL")
             or settings["providers"]["ollama"]["default_model"]
@@ -177,7 +179,7 @@ def complete(client, profile, messages, functions, limit, deadline, timeout, met
                 timeout=httpx.Timeout(remaining, connect=min(10, remaining)),
             )
             if response.is_error:
-                obs.annotate(provider_http_status=response.status_code)
+                obs.annotate(provider_http_status=response.status_code, provider_hint=error_hint(response))
             response.raise_for_status()
             return response.json()
         except httpx.ConnectError:
@@ -211,3 +213,23 @@ def transient(exc):
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code in (404, 408, 429, 500, 502, 503, 504)
     return isinstance(exc, httpx.TransportError)
+
+def error_hint(response):
+    """Classify provider errors without recording response text or user content."""
+    try:
+        body = response.json()
+    except ValueError:
+        return "non_json_response"
+    error = body.get("error", "") if isinstance(body, dict) else ""
+    if isinstance(error, dict):
+        error = error.get("message", "")
+    message = str(error).lower()
+    for term, label in (
+        ("thought_signature", "tool_signature"), ("thought signature", "tool_signature"),
+        ("model", "model_not_found" if response.status_code == 404 else "model_request"),
+        ("schema", "tool_schema"), ("tool", "tool_format"),
+        ("token", "token_limit"), ("quota", "quota"),
+    ):
+        if term in message:
+            return label
+    return "check_endpoint" if response.status_code == 404 else "provider_rejected"

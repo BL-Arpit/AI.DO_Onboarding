@@ -202,8 +202,9 @@ def health():
 def schema(req: Request):
     db = req.app.state.db
     with db.engine.connect() as c:
-        result = catalog(Repository(db, c, actor(req, c)))
-        return result
+        preload = {}
+        user = actor(req, c, preload=preload)
+        return catalog(Repository(db, c, user, preload=preload))
 
 
 @app.post("/api/uploads")

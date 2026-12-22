@@ -25,6 +25,7 @@ class Turn(BaseModel):
 
 from providers import model_connection, timeout_seconds
 from workflow import run_graph
+from prompts import model_tools
 from context_builder import build_messages, select_tools
 from telemetry import measure
 
@@ -62,7 +63,7 @@ def run(turn, dispatch, transport=None, *, metrics):
         timeout=turn_timeout,
         trust_env=os.getenv("LLM_TRUST_ENV", "1") != "0",
     ) as client:
-        tools = json.loads((ROOT / "config/tools.json").read_text())
+        tools = model_tools()
         functions = select_tools(turn.request, tools)
         catalog = turn.context.get("service_tables")
         if catalog and functions == tools:
@@ -80,7 +81,7 @@ def run(turn, dispatch, transport=None, *, metrics):
             ]
         if "sheet_review" in turn.context:
             functions = []
-        messages = build_messages(turn, settings, ROOT, functions)
+        messages = build_messages(turn, settings, functions)
         panel = None
         if len(functions) == 1:
             name = functions[0]["function"]["name"]

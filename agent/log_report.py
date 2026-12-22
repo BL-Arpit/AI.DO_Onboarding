@@ -23,6 +23,7 @@ _links = (
     "delivery",
     "decision",
     "provider_http_status",
+    "provider_hint",
 )
 
 

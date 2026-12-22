@@ -13,16 +13,21 @@ def marker(tenant):
     return sha("workspace-setup:" + tenant)[:32]
 
 
-def complete(c, tenant):
-    return bool(
-        c.scalar(
-            select(reviews.c.id).where(
-                reviews.c.id == marker(tenant),
-                reviews.c.tenant == tenant,
-                reviews.c.status == "completed",
-            )
-        )
+def complete(c, tenant, *, preload=None):
+    query = select(reviews.c.id).where(
+        reviews.c.id == marker(tenant),
+        reviews.c.tenant == tenant,
+        reviews.c.status == "completed",
     )
+    if preload is None:
+        return bool(c.scalar(query))
+    # Fetch optional local configuration alongside the same tenant setup check.
+    row = one(c, query.outerjoin(settings, settings.c.id == reviews.c.tenant)
+              .add_columns(settings.c.version, settings.c.payload))
+    if row and row.version is not None:
+        from database import decode
+        preload[tenant] = (decode(row.payload), row.version)
+    return bool(row)
 
 
 def can_setup(c, db, a):

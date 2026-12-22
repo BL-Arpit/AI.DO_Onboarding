@@ -20,6 +20,7 @@ def test_owner_and_resend(client, monkeypatch):
     for key in ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"):
         monkeypatch.setenv(key, "fake")
     monkeypatch.setenv("INVITE_FROM", "admin@example.org")
+    monkeypatch.setenv("MAIL_TRANSPORT", "gmail_api")
     sent = []
 
     def post(url, **kwargs):

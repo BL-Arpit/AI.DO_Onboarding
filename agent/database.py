@@ -24,7 +24,11 @@ load_dotenv(ROOT / ".env", override=False)
 
 
 def config(name):
-    return json.loads((ROOT / "config" / f"{name}.json").read_text())
+    data = json.loads((ROOT / "config" / f"{name}.json").read_text())
+    if name == "company" and data["company"].get("instructions") == "@prompt:company":
+        from prompts import PROMPTS
+        data["company"]["instructions"] = PROMPTS["company"]
+    return data
 
 
 rules = config("blueprint")

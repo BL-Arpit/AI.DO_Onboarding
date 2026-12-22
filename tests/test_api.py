@@ -75,18 +75,22 @@ def add(client, name="Sample"):
 
 
 def test_review(client):
+    db = app.state.db
+    with db.engine.connect() as c:
+        prior = rows(c, select(db.employees))
     r = add(client)
     assert r.status_code == 200, r.text
     db = app.state.db
     with db.engine.connect() as c:
-        assert not rows(c, select(db.employees)) and not rows(c, select(jobs))
+        assert rows(c, select(db.employees)) == prior and not rows(c, select(jobs))
     url = "/api/actions/" + r.json()["proposal"] + "/confirm"
     assert client.post(url, json={}, headers={"x-csrf-token": "bad"}).status_code == 403
     result = client.post(url, json={})
     assert result.status_code == 200, result.text
     assert client.post(url, json={}).status_code == 409
     with db.engine.connect() as c:
-        assert len(rows(c, select(db.employees))) == len(rows(c, select(jobs))) == 1
+        assert len(rows(c, select(db.employees))) == len(prior) + 1
+        assert len(rows(c, select(jobs))) == 1
 
 
 def test_roles(client):
@@ -185,7 +189,7 @@ def test_onboarding(client):
     )
     db = app.state.db
     with db.engine.connect() as c:
-        key = rows(c, select(db.employees))[0]["id"]
+        key = c.execute(select(db.employees.c.id).where(db.employees.c.email == "person@example.org")).scalar_one()
     blocked = client.post(
         "/api/proposals",
         json={"operation": "onboarding.submit", "input": dict(id=key, version=1)},
@@ -218,7 +222,7 @@ def test_onboarding(client):
         )
     execute("onboarding.submit", dict(id=key, version=4))
     with db.engine.connect() as c:
-        assert rows(c, select(db.employees))[0]["status"] == "submitted"
+        assert c.execute(select(db.employees.c.status).where(db.employees.c.id == key)).scalar_one() == "submitted"
 
 
 def test_approval_from_chat(client, monkeypatch):
@@ -328,28 +332,11 @@ def test_employee_panel(client, monkeypatch):
     token = add(client).json()["proposal"]
     assert client.post(f"/api/actions/{token}/confirm", json={}).is_success
     path = "/api/sheets/employees"
-    assert client.get(path).json()["rows"][0]["name"] == "Sample"
+    assert [r["name"] for r in client.get(path).json()["rows"]].count("Sample") == 1
     assert client.post(path, json={}).status_code == 405
 
     def model(req):
-        last = json.loads(req.content)["messages"][-1]
-        if last["role"] == "tool":
-            assert json.loads(last["content"]) == {
-                "panel": "employees",
-                "read_only": True,
-            }
-            reply = {"content": "Your directory is open."}
-        else:
-            reply = {
-                "tool_calls": [
-                    {
-                        "id": "a",
-                        "type": "function",
-                        "function": {"name": "open_employee_table", "arguments": "{}"},
-                    }
-                ]
-            }
-        return httpx.Response(200, json={"choices": [{"message": reply}]})
+        pytest.fail("Direct directory reads should not invoke a model")
 
     monkeypatch.setattr(
         app.state, "transport", httpx.MockTransport(model), raising=False
@@ -360,7 +347,7 @@ def test_employee_panel(client, monkeypatch):
     ).json()
     assert turn["open_sheet"] == "employees"
     last = turn["messages"][-1]
-    assert last["text"] == "Your directory is open." and last["data"] == [
+    assert last["text"] == "Employee directory" and last["data"] == [
         {"type": "employee_panel"}
     ]
     login(client, "employee")

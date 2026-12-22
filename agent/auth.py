@@ -109,7 +109,7 @@ def issue(c, a, response):
     return dict(user=public(a), csrf_token=csrf)
 
 
-def actor(req, c, allow_change=False):
+def actor(req, c, allow_change=False, *, preload=None):
     db = req.app.state.db
     s = one(
         c,
@@ -137,7 +137,7 @@ def actor(req, c, allow_change=False):
     )
     a = dict(db.identity(row), csrf=s._csrf)
     if not allow_change:
-        require(first_run.complete(c, a["tenant"]), "Complete company setup first.", 409)
+        require(first_run.complete(c, a["tenant"], preload=preload), "Complete company setup first.", 409)
     return a
 
 
@@ -338,7 +338,7 @@ def pending_invite(c, db, user):
             if action == "account.update" and values.get("id") == user.id:
                 version += 1
                 changed = values.get("changes", {}).get("email")
-                if isinstance(changed, str) and changed.strip().lower() == email:
+                if isinstance(changed, str) and changed.strip().lower() == user.email.strip().lower():
                     corrected = True
             if (
                 action == "invite." + user.role

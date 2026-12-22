@@ -3,7 +3,7 @@
     "name": "AI.DO",
     "address": "",
     "signatory": "",
-    "instructions": "Ask for missing information. Never invent evidence or successful changes."
+    "instructions": "@prompt:company"
   },
   "fields": [
     {
