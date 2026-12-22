@@ -392,6 +392,10 @@ export function App() {
         setSession(null);
         setThread(null);
       })}
+      generate={(request, ready) => perform(async () => {
+        const proposal = await api("/api/setup/draft", {method:"POST", body:{request,revision:editor?.revision}});
+        ready(proposal);
+      })}
       send={(markdown) => perform(async () => {
         await api("/api/setup", { method: "POST", body: { markdown, confirm: true, revision: editor?.revision } });
         window.location.replace("/");

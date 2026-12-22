@@ -130,7 +130,7 @@ def reset(conn, *, preview=False):
         remove("aido_py_" + key, "tenant", tenant)
     # Drop only the generated tables registered by this company's approved setup.
     if "aido_py_settings" in names:
-        from company_tables import prefix, identifier
+        from company_tables import prefix, identifier, ordered
         from database import decode
 
         saved = table("aido_py_settings")
@@ -138,7 +138,7 @@ def reset(conn, *, preview=False):
             conn.scalar(sa.select(saved.c.payload).where(saved.c.id == tenant))
         )
         if "employee_columns" in cfg:
-            for key in ["employees", *cfg.get("service_tables", {})]:
+            for key in reversed(ordered(cfg.get("service_tables", {}))):
                 name = prefix(tenant) + identifier(key)
                 if name not in names:
                     continue

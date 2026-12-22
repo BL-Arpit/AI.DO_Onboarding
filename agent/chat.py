@@ -23,6 +23,7 @@ from auth import actor, public, throttle
 from history import recent
 from tools import call, catalog, providers, Repository
 from invitations import invitation
+from company_tables import direct_read
 from pipeline import Turn, run
 from fastapi import APIRouter, Request
 from sqlalchemy.exc import IntegrityError
@@ -159,7 +160,9 @@ def turn(req: Request, key: str, b: dict):
         )
         history = page(c, a, key, internal=True)["messages"]
         repo = Repository(db, c, a)
-        direct = invitation(repo, text, b.get("action"), history[-1] if history else {})
+        direct = None if b.get("action") or b.get("sheet_id") else direct_read(repo, text)
+        if direct is None:
+            direct = invitation(repo, text, b.get("action"), history[-1] if history else {})
         if direct:
             answer, cards, state = direct
             append(c, a, key, "user", text)
@@ -183,6 +186,7 @@ def turn(req: Request, key: str, b: dict):
             role=a["role"],
             company=schema["company"],
             collections=schema["entities"],
+            service_tables=schema.get("service_tables",{}),
             operation_ids=[item["id"] for item in schema["operations"]],
             uploads=rows(
                 c,

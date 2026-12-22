@@ -28,7 +28,7 @@ from database import (
     uid,
 )
 import auth, chat, sheets
-import document_preview
+import document_preview, schema_agent
 from auth import actor
 from accounts import deliver
 from documents import stage, prepare
@@ -89,6 +89,7 @@ app.include_router(auth.router)
 app.include_router(chat.router)
 app.include_router(sheets.router)
 app.include_router(document_preview.router)
+app.include_router(schema_agent.router)
 
 
 @app.middleware("http")

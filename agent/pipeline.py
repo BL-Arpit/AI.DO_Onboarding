@@ -64,6 +64,10 @@ def run(turn, dispatch, transport=None, *, metrics):
     ) as client:
         tools = json.loads((ROOT / "config/tools.json").read_text())
         functions = select_tools(turn.request, tools)
+        catalog = turn.context.get("service_tables")
+        if catalog and functions == tools:
+            from schema_agent import query_tool
+            functions.append(query_tool(catalog))
         routes = {
             "accounts": {"list_accounts"},
             "hr_list": {"list_accounts"},

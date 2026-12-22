@@ -4,6 +4,7 @@ import telemetry as obs
 
 
 import os
+import company_tables
 from sqlalchemy import select
 from fastapi import HTTPException
 from database import log, config, jobs, require, rows, rules, scoped
@@ -38,9 +39,10 @@ def catalog(repo):
         **{
             k: v
             for k, v in repo.cfg.items()
-            if repo.a["role"] != "employee"
-            or k not in {"access", "templates", "workflows"}
+            if k != "service_tables" and (repo.a["role"] != "employee"
+            or k not in {"access", "templates", "workflows"})
         },
+        "service_tables": company_tables.catalog(repo),
         "revision": repo.revision,
         "model_providers": providers(),
         "operations": [
@@ -85,6 +87,14 @@ def call(db, c, a, name, b):
     if name == "get_record":
         r = repo.get(b["entity"], b["id"])
         return dict(record=r, ui=dict(type="runtime_record", record=r))
+    if name == "query_company_table":
+        data = company_tables.query(repo, b)
+        log(c,a,"company.table.read",{"table": b["table"], "rows": len(data)})
+        result = table_result(b["table"],data)
+        # Show data only in the UI. No records are sent back to the model.
+        result.pop("rows")
+        result["displayed"] = len(data)
+        return result
     if name == "query_records":
         entity = b["entity"]
         records = repo.query(
@@ -176,4 +186,4 @@ def call(db, c, a, name, b):
     raise HTTPException(422, "Unknown tool.")
 
 
-TOOL_NAMES = frozenset(t["function"]["name"] for t in config("tools"))
+TOOL_NAMES = {"query_company_table"} | frozenset(t["function"]["name"] for t in config("tools"))
