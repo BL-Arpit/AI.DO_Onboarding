@@ -18,6 +18,7 @@ import sqlalchemy as sa
 from sqlalchemy import select
 from fastapi import HTTPException
 from database import (
+    audit,
     decode,
     reviews,
     log,
@@ -281,16 +282,39 @@ def start(req: Request):
     return res
 
 
-def invited_gmail(c, db, user):
+def first_google_login(c, db, user, claims):
     """Accept an approved invitation, never a password reset or an unregistered address."""
-    if not user.email.lower().endswith("@gmail.com") or user.role == "super_admin":
+    email = user.email.strip().lower()
+    domain = email.rsplit("@", 1)[-1]
+    if (user.role == "super_admin" or user.get("google_link_blocked")
+            or claims.get("email_verified") is not True
+            or str(claims.get("email", "")).lower() != email
+            or (domain != "gmail.com" and str(claims.get("hd", "")).lower() != domain)):
         return False
+    return pending_invite(c, db, user)
+
+
+def invite_key(db, user):
+    # Bind the approval to this exact temporary credential and address.
+    return sha(",".join((str(user[db.tenant]), str(user.id), user.email.strip().lower(),
+                         user.role, user.password)))[:32]
+
+
+def pending_invite(c, db, user):
+    if not user.must_change:
+        return False
+    if c.scalar(select(audit.c.id).where(
+        audit.c.id == invite_key(db, user), audit.c.tenant == user[db.tenant],
+        audit.c.event == "account.invited",
+    )):
+        return True
+    # Compatibility with invitations issued before explicit tracking.
     query = (
         select(reviews.c.payload)
         .where(reviews.c.tenant == user[db.tenant], reviews.c.status == "completed")
         .order_by(reviews.c.expires.desc())
     )
-    invited = False
+    invited = corrected = resent = False
     version = 1
     for payload in c.scalars(query):
         review = decode(payload)
@@ -302,17 +326,27 @@ def invited_gmail(c, db, user):
         for step in reversed(steps):
             action = step["operation"]
             values = step["input"]
+            if action == "employee.create" and user.role == "employee":
+                invited |= str(values.get("values", {}).get("email", "")).lower() == user.email.lower()
+            if action == "company.setup" and user.role == "owner":
+                invited |= str(values.get("owner_email", "")).lower() == user.email.lower()
             if action == "account.reset" and values.get("id") == user.id:
                 return False
             if action == "account.resend" and values.get("id") == user.id:
+                resent = True
                 version += 1
+            if action == "account.update" and values.get("id") == user.id:
+                version += 1
+                changed = values.get("changes", {}).get("email")
+                if isinstance(changed, str) and changed.strip().lower() == email:
+                    corrected = True
             if (
                 action == "invite." + user.role
                 and isinstance(values.get("email"), str)
                 and values["email"].strip().lower() == user.email.lower()
             ):
                 invited = True
-    return invited and user[db.version] == version
+    return (invited or (corrected and resent)) and user[db.version] == version
 
 
 @router.get("/api/auth/google/callback")
@@ -396,8 +430,8 @@ def finish(req: Request, state: str, code: str = "", error: str = ""):
                 "Invitation expired. Ask for a resend.",
             )
             require(
-                invited_gmail(c, db, u),
-                "Complete the password change before using Google.",
+                first_google_login(c, db, u, g),
+                "No eligible invitation for this Google account. Ask your administrator to check the invitation.",
             )
             changes = {
                 "password": "!google-only!",

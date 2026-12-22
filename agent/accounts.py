@@ -14,7 +14,7 @@ import sqlalchemy as sa
 from sqlalchemy import select
 from fastapi import HTTPException
 import json
-from database import jobs, now, one, require, rules, uid
+from database import audit, jobs, now, one, require, rules, uid
 import auth
 from auth import ph, origin
 
@@ -107,6 +107,9 @@ def account(repo, step, deliveries, *, initial_setup=False):
             fields["disabled"] = int(step.get("disabled", cmd == "disable"))
         elif cmd not in ("reset", "resend"):
             raise HTTPException(422, "Unknown account command.")
+    invited = (cmd == "invite" and not step.get("google_only")) or (
+        cmd in ("resend", "update") and auth.pending_invite(c, db, u)
+    )
     if cmd == "invite" and step.get("google_only"):
         require(
             auth.google and auth.secure,
@@ -140,7 +143,9 @@ def account(repo, step, deliveries, *, initial_setup=False):
             (
                 fields.get("email") or u.email,
                 "Workspace invitation",
-                f"Sign in at {origin} with temporary password {temp}. Change it on first login.",
+                (f"Sign in directly with your invited Google account: {origin}/api/auth/google/start"
+                 "\nNo password change is needed with Google.\n\n" if invited and auth.google else "")
+                + f"For password sign-in at {origin}, use {temp} and change it on first login.",
                 None,
             )
         )
@@ -157,6 +162,14 @@ def account(repo, step, deliveries, *, initial_setup=False):
             "Account changed.",
             409,
         )
+    if invited:
+        current = one(c, select(t).where(t.c.id == key))
+        ref = auth.invite_key(db, current)
+        if not c.scalar(select(audit.c.id).where(audit.c.id == ref)):
+            c.execute(audit.insert().values(
+                id=ref, tenant=current[db.tenant], actor=a["id"],
+                event="account.invited", created=now(), payload="{}",
+            ))
     return {"id": key}
 
 
