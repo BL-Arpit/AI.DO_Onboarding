@@ -12,3 +12,20 @@
 .first-run button { padding:10px 15px; border-radius:12px; color:inherit; border:1px solid #8886; background:transparent; cursor:pointer; }
 .first-run footer button { background:#292239; color:white; }
 .first-run [role=alert] { margin-top:12px; color:#d54a42; }
+.first-run nav {display:flex;flex-wrap:wrap;gap:6px;margin:22px 0}
+.first-run nav button,.first-run article button,.first-run .setup-field button {font-size:13px;padding:7px 10px}
+.first-run nav [aria-current],.first-run footer button:last-child {background:#423674;color:white}
+.first-run fieldset {min-width:0;border:1px solid #8885;border-radius:18px;padding:clamp(14px,3vw,26px);margin:0}
+.first-run h2,.first-run h3 {margin:0 0 12px}
+.first-run label {display:block;flex:1;min-width:0;font-size:14px;font-weight:500}
+.first-run .setup-field {margin:16px 0}
+.first-run .setup-field>div {display:flex;align-items:center;gap:8px}
+.first-run input[type=text],.first-run fieldset textarea {width:100%;box-sizing:border-box;padding:10px 12px;font:16px system-ui;color:inherit;background:transparent;border:1px solid #8887;border-radius:9px;margin:6px 0}
+.first-run fieldset textarea {height:105px}
+.first-run input[type=checkbox] {accent-color:#6356a3;margin-left:12px}
+.first-run article {border-bottom:1px solid #8884;padding:14px 0;margin-bottom:16px;line-height:1.65;overflow-wrap:anywhere}
+.first-run article button {float:right}
+.first-run footer {padding:16px 0 0;margin-top:20px}
+.first-run footer button:first-child {background:transparent;color:inherit;margin-left:0}
+.first-run button:disabled {opacity:.5;cursor:default}
+.first-run fieldset p {overflow-wrap:anywhere;margin:12px 0}

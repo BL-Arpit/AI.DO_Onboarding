@@ -335,7 +335,7 @@ export function App() {
                 ],
                 ...oversight,
               ];
-  const canReview = ["hr_admin", "hr_approver"].includes(role);
+  const canReview = ["hr_admin", "hr_approver"].includes(role) || (role === "owner" && documentPolicy?.owner_hr);
   function toggleDocuments() {
     openSheet(null);
     showDocuments(!documentsOpen);
@@ -392,12 +392,20 @@ export function App() {
         setSession(null);
         setThread(null);
       })}
-      generate={(request, ready) => perform(async () => {
-        const proposal = await api("/api/setup/draft", {method:"POST", body:{request,revision:editor?.revision}});
-        ready(proposal);
+      draftKey={JSON.stringify(["aido.setup.v2", session.user.tenant, session.user.id, editor?.revision])}
+      check={(markdown, request, ready) => perform(async () => {
+        const revision = editor?.revision;
+        const proposal = request ? await api("/api/setup/draft", {
+          method:"POST", body:{request, markdown, revision}
+        }) : {markdown};
+        const preview = await api("/api/setup/preview", {
+          method:"POST", body:{markdown:proposal.markdown, revision}
+        });
+        ready({...proposal, ...preview});
       })}
-      send={(markdown) => perform(async () => {
+      send={(markdown, clear) => perform(async () => {
         await api("/api/setup", { method: "POST", body: { markdown, confirm: true, revision: editor?.revision } });
+        clear();
         window.location.replace("/");
       })} />;
   const messages = thread?.messages || [];

@@ -140,6 +140,17 @@ def read_setup(req: Request):
         return contents(db,c,a)
 
 
+@app.post("/api/setup/preview")
+def preview_setup(req: Request, b: dict):
+    from first_run import prepare
+    db = req.app.state.db
+    with db.engine.connect() as c:
+        a = actor(req, c, True)
+        require(not a["must_change"])
+        *_, invites, people = prepare(db, c, a, b.get("markdown"), b.get("revision"))
+        return {"invites": [p["email"] for p in invites], "accounts": len(people)}
+
+
 @app.post("/api/setup")
 @obs.traced("workspace.setup")
 def setup(req: Request, b: dict, background: BackgroundTasks):

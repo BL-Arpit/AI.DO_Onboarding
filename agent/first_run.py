@@ -42,7 +42,7 @@ def can_setup(c, db, a):
 
 def parse(text):
     require(isinstance(text, str) and len(text) <= 16000, "Invalid setup message.", 422)
-    profile, people, seen = {}, [], set()
+    profile, people, seen = {}, [], {}
     instructions = {s.lstrip("# ") for s in TEMPLATE.splitlines() if ":" not in s}
     prose = " ".join(TEMPLATE.split())
     for number, line in enumerate(text.splitlines(), 1):
@@ -52,6 +52,8 @@ def parse(text):
             continue
         label, _, value = line.partition(":")
         value = value.strip()
+        if label in ("HR admin", "HR verifier") and value.lower() == "none":
+            continue
         if label in ROLES and "|" not in value:
             value = " | ".join(value.rsplit(None, 1))
         require(label in LABELS, f"Check the label on line {number}.", 422)
@@ -86,22 +88,28 @@ def parse(text):
             f"Use Full name | Email address on line {number}.",
             422,
         )
-        require(email not in seen, f"Repeated email on line {number}.", 422)
-        seen.add(email)
-        people.append(dict(name=name, email=email, role=ROLES[label]))
-    require(
-        set(profile) == LABELS - set(ROLES)
-        and {p["role"] for p in people} == set(ROLES.values()),
-        "Keep all settings and list an owner, HR admin and HR verifier.",
-        422,
-    )
+        if email in seen:
+            other = seen[email]
+            require(other["name"].casefold() == name.casefold() and
+                    {other["role"], ROLES[label]} == {"hr_admin", "hr_approver"},
+                    f"Conflicting or repeated account on line {number}.", 422)
+            other["role"] = "hr_admin"
+            continue
+        seen[email] = dict(name=name, email=email, role=ROLES[label])
+        people.append(seen[email])
+    require(set(profile) == LABELS - set(ROLES) and any(p["role"] == "owner" for p in people),
+            "Keep all settings and at least one owner.", 422)
+    owner_hr = profile["Owners also manage HR"].lower() == "yes"
+    require(owner_hr or any(p["role"] == "hr_admin" for p in people),
+            "Step 2 needs an HR admin or owner-managed HR.", 422)
+    if profile["Require a different person to approve"].lower() == "yes":
+        require(sum(owner_hr or p["role"] != "owner" for p in people) >= 2,
+                "Add a second reviewer in step 2 or turn off independent approval in step 5.", 422)
     require(len(people) <= 30, "Invite up to 30 people during setup.", 422)
     return profile, people
 
 
-def create(db, c, a, text, expected=None):
-    from accounts import account
-    from repository import Repository
+def prepare(db, c, a, text, expected=None):
 
     tenant = a["tenant"]
     editing = complete(c, tenant)
@@ -114,6 +122,39 @@ def create(db, c, a, text, expected=None):
         409,
     )
     cfg = configure(previous, profile)
+    from database import rules
+    initial_hr = a["role"] == "super_admin" and (not editing or "employee_columns" not in previous)
+    invites = []
+    for person in people:
+        existing = one(
+            c, select(db.users).where(func.lower(db.users.c.email) == person["email"])
+        )
+        if existing:
+            require(
+                existing[db.tenant] == tenant
+                and existing.role == person["role"]
+                and not existing.disabled
+                and existing.name.strip().casefold() == person["name"].casefold(),
+                "An email conflicts with an existing account. Check the name and role.",
+                409,
+            )
+            continue
+        require(
+            person["role"] in rules["invites"].get(a["role"], [])
+            or (initial_hr and person["role"] in {"hr_admin", "hr_approver"}),
+            "Use a super admin for new owners and an owner for later HR invitations.",
+            403,
+        )
+        invites.append(person)
+    return cfg, previous, revision, editing, invites, people
+
+
+def create(db, c, a, text, expected=None):
+    from accounts import account
+    from repository import Repository
+
+    tenant = a["tenant"]
+    cfg, previous, revision, editing, invites, people = prepare(db, c, a, text, expected)
     if editing:
         log(c, a, "config.snapshot", previous)
     key = uid() if editing else marker(tenant)
@@ -130,25 +171,7 @@ def create(db, c, a, text, expected=None):
     )
     repo = Repository(db, c, a)
     deliveries, steps, batch = [], [], []
-    for person in people:
-        existing = one(
-            c, select(db.users).where(func.lower(db.users.c.email) == person["email"])
-        )
-        if existing:
-            require(
-                existing[db.tenant] == tenant
-                and existing.role == person["role"]
-                and not existing.disabled
-                and existing.name.strip().casefold() == person["name"].casefold(),
-                "An email conflicts with an existing account. Check the name and role.",
-                409,
-            )
-            continue
-        require(
-            a["role"] == "super_admin" or person["role"] in {"hr_admin", "hr_approver"},
-            "Only the super admin can add an owner.",
-            403,
-        )
+    for person in invites:
         account(
             repo,
             dict(command="account.invite", **person),

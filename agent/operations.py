@@ -33,7 +33,11 @@ from documents import offer_file
 
 def permitted(repo, name):
     spec = rules["operations"].get(name)
-    if not spec or repo.a["role"] not in spec["roles"]:
+    if not spec:
+        return False
+    owner_hr = (repo.a["role"] == "owner" and name.startswith(("employee.", "onboarding.", "document."))
+                and "hr_admin" in spec["roles"] and repo.cfg["access"].get("owner_hr"))
+    if repo.a["role"] not in spec["roles"] and not owner_hr:
         return False
     if name == "configuration.publish_document":
         return False
@@ -98,6 +102,11 @@ class Plan(Repository):
                 for f in self.cfg["fields"]:
                     if f.get("required"):
                         require(values.get(f["key"]), f"Missing {f['key']}", 422)
+            if values.get("department"):
+                listed = self.cfg["company"].get("departments", "")
+                if listed and listed.lower() != "none":
+                    require(values["department"] in [d.strip() for d in listed.split(",")],
+                            "Use a department from company setup.", 422)
             if "email" in values:
                 validate({"type": "string", "format": "email"}, values["email"])
         ctx = dict(

@@ -78,6 +78,21 @@ def test_first_run(tmp_path, monkeypatch, legacy):
             assert not c.scalar(select(settings.c.id))
             assert len(c.execute(select(db.users)).all()) == 2
         md = md.replace("Table: None", "Table: equipment | asset text, issued date")
+        def preview(text):
+            return cl.post("/api/setup/preview", json={"markdown": text})
+
+        single = md.replace("Chris | chris@example.org", "None")
+        assert preview(single).json() == {"accounts": 2, "invites": ["sam@example.org", "kim@example.org"]}
+        merged = md.replace("Chris | chris@example.org", "Kim | KIM@example.org")
+        assert preview(merged).json() == preview(single).json()
+        assert preview(single.replace("to approve: No", "to approve: Yes")).status_code == 422
+        assert preview(md.replace("to approve: No", "to approve: Yes")).is_success
+        owner = single.replace("Kim | kim@example.org", "None").replace("manage HR: No", "manage HR: Yes")
+        assert preview(owner).json()["invites"] == ["sam@example.org"]
+        with db.engine.connect() as c:
+            assert not c.scalar(select(jobs))
+            assert not c.scalar(select(settings))
+            assert len(c.execute(select(db.users)).all()) == 2
         r = send(md)
         assert r.json() == {"queued": 3}, r.text
         assert send(md).status_code == 409

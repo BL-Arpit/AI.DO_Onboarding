@@ -1,12 +1,18 @@
 # Company setup
 
-Extract the patch at the repository root. Keep both AIDO_RESET variables unset during deployment. This patch includes the previous first-run update. The database user needs permission to create and alter tables. Production requires the existing users table and a working super admin login. No existing employees table is required. AI.DO uses platform tables for identity, reviews, file storage and workflow state.
+Use the first screen after sign-in or reopen Company setup as an owner or super admin. On initial setup an owner can start if there is no resident super admin. Use a super admin to add owners and an owner for subsequent HR invitations.
 
-## Set up or change a company
+## Five editable steps
 
-Open the first chat after signing in. A workspace that completed the earlier setup can use **+ → Company setup**. Only the super admin or owner can reopen the editor. An owner can run initial setup when there is no resident super admin. Use distinct email addresses. Initial provisioning requires at least one owner, one HR administrator and one HR verifier. The verifier uses the existing hr_approver role. Subsequent invitations follow normal permissions. Use the super admin for new owners and an owner for HR staff. Account removals and role changes use account management.
+1. Enter company details and define departments, locations, job titles and reporting order.
+2. List the owners and HR accounts. Enter a name and email separated by a vertical bar. A single HR admin can review and approve. Leave the verifier blank or repeat the same name and email to invite only once. Enabling owner-managed HR grants all owners HR operations for employee records, onboarding and documents, subject to existing policy. Stakeholder notes confer no access.
+3. Define extra employee fields and optional tables. Departments come from step 1.
+4. Set document types, minimum counts and letter templates.
+5. Choose deadlines and independent approval. Independent approval needs two distinct HR-capable accounts. Employees cannot approve their own onboarding.
 
-Fill in the six sections of config/first-run.md. Copy a person or table line to add more. The reporting order is descriptive and does not grant permissions. Choose Review structure to read your message, then Approve and save. The server validates the message, records the approval and creates the tables and invitations in one transaction. New invitations require outbound email settings. Email delivery starts after commit. It can fail independently. Existing matching accounts receive no duplicate invitation.
+Select any step directly. The browser keeps a draft in session storage scoped to the account, workspace and settings revision. Refreshing the same tab restores it. Closing the tab can discard it. Sign out from the wizard to clear the draft. Existing accounts remain active if omitted. Use account management for removals.
+
+Review shows all five sections. Optional instructions can propose new tables or employee fields. Only this action uses the configured model. Standard preview validates the draft and lists new invitations without provisioning. Editing invalidates the preview. Approve and save validates again, commits the configuration and queues invitations. Delivery occurs after commit and requires a configured mail sender.
 
 ## Tables and rules
 

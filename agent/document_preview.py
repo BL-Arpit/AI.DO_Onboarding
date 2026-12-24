@@ -21,8 +21,10 @@ STATES = ("submitted", "onboarded")
 
 def reviewer(req, c):
     a = actor(req, c)
-    require(a["role"] in ("hr_admin", "hr_approver"))
-    return Repository(req.app.state.db, c, a)
+    repo = Repository(req.app.state.db, c, a)
+    require(a["role"] in ("hr_admin", "hr_approver") or
+            (a["role"] == "owner" and repo.cfg["access"].get("owner_hr")))
+    return repo
 
 
 def linked(doc, person):

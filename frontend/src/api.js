@@ -32,6 +32,7 @@ export async function workspace(options) {
   const types = (id) => c.documents.find((g) => g.id === id)?.types || [];
   return {
     ...c.company,
+    owner_hr: c.access?.owner_hr === true,
     model_providers: c.model_providers,
     government_types: types("government"),
     bank_types: types("bank"),

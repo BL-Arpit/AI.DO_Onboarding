@@ -38,8 +38,10 @@ def contents(db, c, a):
         .order_by(u.c.email)
     ).all()
     values = {label: cfg["company"].get(key) for label, key in FIELDS.items()}
+    values["Owners also manage HR"] = "Yes" if cfg["access"].get("owner_hr") else "No"
+    values["Stakeholders and promoters"] = cfg["access"].get("stakeholders", "None")
     for label, role in ROLES.items():
-        values[label] = [f"{r.name} | {r.email}" for r in people if r.role == role]
+        values[label] = [f"{r.name} | {r.email}" for r in people if r.role == role] or ["None"]
     for required, label in [(True, "Required"), (False, "Optional")]:
         values[label + " extra columns"] = (
             ", ".join(
@@ -127,6 +129,10 @@ def configure(original, data):
         return data[label].lower() == "yes"
 
     cfg["company"].update({key: data[label] for label, key in FIELDS.items()})
+    for label in ("Departments", "Locations", "Job titles"):
+        items(label)
+    cfg["access"].update(owner_hr=yes("Owners also manage HR"),
+                         stakeholders=data["Stakeholders and promoters"])
     fields = {f["key"]: f for f in cfg["fields"]}
     extra = set()
     blocked = (

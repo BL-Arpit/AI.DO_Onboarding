@@ -490,3 +490,18 @@ def test_database_upgrade_preserves_existing_threads(tmp_path):
             "chat",
             0,
         )
+
+
+def test_owner_hr_setup(client):
+    login(client, "owner")
+    assert client.get("/api/hr/documents").status_code == 403
+    assert add(client).status_code == 403
+    editor = client.get("/api/setup").json()
+    text = editor["template"].replace("Owners also manage HR: No", "Owners also manage HR: Yes")
+    # The wizard submits headings and fields without helper sentences.
+    text = "\n".join(line for line in text.splitlines() if line.startswith("## ") or ":" in line)
+    body = {"markdown": text, "revision": editor["revision"]}
+    assert client.post("/api/setup/preview", json=body).json()["invites"] == []
+    assert client.post("/api/setup", json={**body, "confirm": True}).is_success
+    assert client.get("/api/hr/documents").is_success
+    assert add(client).is_success

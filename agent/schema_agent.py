@@ -82,7 +82,12 @@ def propose_schema(req:Request,b:dict):
         cfg,revision=db.company_config(c,a["tenant"])
         require(initial or revision==b.get("revision"),"Settings changed. Reopen company setup.",409)
         base=TEMPLATE if initial else contents(db,c,a)["template"]
-    if initial and "Company name:" in request and "Table:" in request:
+    wizard = "markdown" in b
+    if wizard:
+        base = b["markdown"]
+        cfg = configure(cfg, parse(base)[0])
+        initial = False
+    elif initial and "Company name:" in request and "Table:" in request:
         try:
             parse(request)
         except HTTPException:
@@ -104,6 +109,12 @@ def propose_schema(req:Request,b:dict):
                 time.monotonic()+120,120,dict(attempts=0,retries=0))
         raw=answer["choices"][0]["message"]["content"].strip()
         plan=json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$","",raw))
+        if wizard:
+            require(isinstance(plan,dict) and not set(plan) - {"employee_fields","tables","settings","people"}
+                    and not plan.get("settings") and not plan.get("people")
+                    and isinstance(plan.get("employee_fields", []), list)
+                    and isinstance(plan.get("tables", {}), dict),
+                    "Only table and employee field additions are supported here.",422)
         text,changes=draft(base,request,plan,initial)
         require(len(text)<=16000,"Configuration too long. Split the changes.",422)
         if not initial:
