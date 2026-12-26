@@ -9,6 +9,7 @@ down_revision = None
 
 
 def upgrade():
+    """Adopt existing host tables and add application storage and indexes."""
     c = op.get_bind()
     existing = set(sa.inspect(c).get_table_names())
     if "users" not in existing:
@@ -31,6 +32,7 @@ def upgrade():
     for entity, field in [("workflows", "definition"), ("evidence", "sha")]:
 
         def value(k):
+            """Build the dialect-specific JSON field expression used by the index."""
             return (
                 f"(payload::json ->> '{k}')"
                 if c.dialect.name == "postgresql"

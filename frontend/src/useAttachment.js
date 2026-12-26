@@ -1,6 +1,7 @@
 // Validate file selection and stage attachments in the active thread.
 import { useState } from "react";
 import { uploadFile } from "./api";
+/** Manage file selection and upload state for the composer. */
 export function useAttachment({
   provider,
   thread,
@@ -15,6 +16,7 @@ export function useAttachment({
 }) {
   const [file, setFile] = useState(null),
     [kind, setKind] = useState("");
+  /** Update the pending attachment from the file picker. */
   function chooseFile(selected) {
     if (!selected) return;
     if (!/\.(pdf|png|jpe?g|docx|xlsx?)$/i.test(selected.name)) {
@@ -30,6 +32,7 @@ export function useAttachment({
     setKind("");
     setMenu(false);
   }
+  /** Submit the pending attachment with the selected options. */
   async function upload() {
     if (!file || !thread) return;
     await perform(async () => {

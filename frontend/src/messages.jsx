@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { Mark } from "./ui";
 import { plainAssistantText } from "./message-text";
+/** Render a conversation entry and its associated controls. */
 export function Message({ message: original, fresh, children }) {
   const message = {
     ...original,

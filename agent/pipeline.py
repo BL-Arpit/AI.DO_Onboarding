@@ -33,8 +33,10 @@ slots = threading.BoundedSemaphore(max(1, int(os.getenv("MODEL_CONCURRENCY", "4"
 
 
 def bounded(fn):
+    """Wrap workflow execution with the process-wide concurrency limit."""
     @functools.wraps(fn)
     def handle(*args, **kwargs):
+        """Acquire a model slot and release it even when inference raises."""
         if not slots.acquire(timeout=1):
             raise HTTPException(503, "Model busy. Please retry shortly.")
         try:

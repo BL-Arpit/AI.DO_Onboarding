@@ -56,6 +56,7 @@ class HistoryCache:
     """Process-local LRU of serialized, committed messages. Never cache authorization."""
 
     def __init__(self, capacity=16, ttl=120, max_bytes=32768):
+        """Initialize the per-process page limit, expiry, byte budget and cache lock."""
         self.capacity, self.ttl, self.max_bytes = capacity, ttl, max_bytes
         self.entries = OrderedDict()
         self.lock = Lock()
@@ -138,6 +139,7 @@ class ConversationRepository:
     """Use the caller's transaction. Scope every query to the authenticated thread."""
 
     def __init__(self, connection, user, key, cache):
+        """Bind message access to the current transaction, tenant, actor and thread."""
         self.connection, self.user, self.key = connection, user, key
         self.cache = cache
         self.scope = (user["tenant"], user["id"], key)
@@ -163,6 +165,7 @@ class ConversationRepository:
         """Insert both messages atomically and return newest first."""
 
         def row(role, payload):
+            """Serialize one speaker and payload for the paired message insert."""
             return dict(
                 actor=self.user["id"],
                 tenant=self.user["tenant"],
@@ -264,6 +267,7 @@ class ConversationService:
     """One authenticated turn. Release the database before any network inference."""
 
     def __init__(self, request: Request, key: str, message: MessageRequest):
+        """Capture the request and allocate a unique lease token for this turn."""
         self.request, self.key, self.message = request, key, message
         self.db = request.app.state.db
         self.cache = request.app.state.conversation_cache
@@ -460,6 +464,7 @@ class ConversationService:
                 if active and name in ("propose_operation", "propose_plan"):
 
                     def verify(value):
+                        """Reject nested proposal inputs that reference another workbook revision."""
                         if isinstance(value, dict):
                             if "blob_id" in value:
                                 require(

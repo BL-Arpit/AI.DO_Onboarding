@@ -7,6 +7,7 @@ down_revision = "001"
 
 
 def upgrade():
+    """Expand only a recognized PostgreSQL role constraint and preserve unrelated checks."""
     conn = op.get_bind()
     if conn.dialect.name != "postgresql":
         return

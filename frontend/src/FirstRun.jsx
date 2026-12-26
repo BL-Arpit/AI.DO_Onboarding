@@ -7,6 +7,7 @@ const people = ["Owner", "HR admin", "HR verifier"];
 const repeated = [...people, "Table"];
 const toggle = /^(Owners also|Use a custom|Require a different)/;
 
+/** Parse the Markdown template into ordered steps and editable fields. */
 function sections(template) {
   return template.split(/^## \d+\. /m).slice(1).map(part => {
     const [title, ...lines] = part.trim().split("\n");
@@ -21,8 +22,10 @@ function sections(template) {
   });
 }
 
+/** Build the custom letter option from the template label. */
 const letterSwitch = label => "Use a custom "+label.split(" ")[0].toLowerCase()+" letter";
 
+/** Convert the edited steps back to the setup Markdown accepted by the server. */
 function serialize(steps) {
   return steps.map(({title,fields}, i) => [
     "## " + (i+1) + ". " + title,
@@ -50,6 +53,7 @@ const hints = [
   "Set deadlines in days. Independent approval needs two different reviewers."
 ];
 
+/** Open the setup editor for the current draft. */
 export default function FirstRun(props) {
   const panel = React.useRef(null);
   useEffect(() => {
@@ -68,8 +72,10 @@ export default function FirstRun(props) {
     onCancel={e=>{e.preventDefault(); if (!props.busy) props.close();}}>{form}</dialog> : form;
 }
 
+/** Keep setup edits across steps and request a preview before confirmation. */
 function Wizard({template, draftKey, busy, error, check, send, close}) {
   const content = React.useRef(null);
+  /** Initialize a draft from the supplied company template. */
   const fresh = () => ({steps:sections(template), page:0, request:""});
   const [draft, setDraft] = useState(() => {
     try { return JSON.parse(sessionStorage.getItem(draftKey)) || fresh(); }
@@ -82,12 +88,16 @@ function Wizard({template, draftKey, busy, error, check, send, close}) {
     try { sessionStorage.setItem(draftKey,JSON.stringify(draft)); setSaved(true); }
     catch { setSaved(false); }
   }, [draft,draftKey]);
+  /** Remove this draft from browser session storage when available. */
   function clear() { try { sessionStorage.removeItem(draftKey); } catch {} }
+  /** Invalidate the previous preview whenever the draft changes. */
   function change(values) { show(null); setDraft({...draft,...values}); }
+  /** Switch steps and scroll the editor to the top. */
   function go(page) {
     change({page});
     content.current.scrollTop = 0;
   }
+  /** Replace one field on the active step while preserving other steps. */
   function update(label, rows) {
     change({steps:steps.map((s,i) => i === page ? {...s, fields:{...s.fields,[label]:rows}} : s)});
   }
@@ -95,6 +105,7 @@ function Wizard({template, draftKey, busy, error, check, send, close}) {
   const summary = preview ? sections(preview.markdown) : steps;
   const departments = steps[0].fields.Departments[0];
   const title = page===0 ? "Company details" : step?.title || (preview ? "Confirm setup" : "Review your setup");
+  /** Focus the editor after navigating to another step. */
   const move = (i) => { go(i); content.current.focus(); };
   return <section className="first-run" aria-label="Company setup">
     <header>
@@ -120,6 +131,7 @@ function Wizard({template, draftKey, busy, error, check, send, close}) {
           if (letter && step.fields[letterSwitch(label)][0]!=="Yes") return null;
           return <div className="setup-field" key={label}>
             {rows.map((v,i)=>{
+              /** Replace only the row currently being edited. */
               const edit = value => update(label, rows.map((r,j)=>i===j ? value : r));
               const caption = label+(i ? " "+(i+1) : "");
               if (toggle.test(label)) return <label className="setup-switch" key={i}>{label}
@@ -168,8 +180,10 @@ function Wizard({template, draftKey, busy, error, check, send, close}) {
   </section>;
 }
 
+/** Edit a person's name and email as separate inputs. */
 function Person({caption,value,edit}) {
   const [name,email=""] = value.split(" | ");
+  /** Join both inputs into one template row or clear an empty row. */
   const write = (a,b) => edit(a || b ? a+" | "+b : "");
   return <div className="setup-person"><strong>{caption}</strong>
     <input aria-label={caption+" name"} placeholder="Full name" value={name}

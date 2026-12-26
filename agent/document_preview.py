@@ -20,6 +20,7 @@ STATES = ("submitted", "onboarded")
 
 
 def reviewer(req, c):
+    """Authenticate the reviewer and enforce the workspace's HR access settings."""
     a = actor(req, c)
     repo = Repository(req.app.state.db, c, a)
     require(a["role"] in ("hr_admin", "hr_approver") or
@@ -28,6 +29,7 @@ def reviewer(req, c):
 
 
 def linked(doc, person):
+    """Check that usable evidence belongs to the employee and is in a reviewable state."""
     return (person and person.get("status") in STATES and doc.get("usable")
             and doc.get("owner") == person.get("owner") and doc.get("sha"))
 
@@ -35,6 +37,7 @@ def linked(doc, person):
 @router.get("")
 @obs.traced("hr.documents")
 def submitted(req: Request):
+    """List reviewable evidence whose stored file matches the recorded digest."""
     with req.app.state.db.engine.connect() as c:
         repo = reviewer(req, c)
         people = {p["id"]: p for p in repo.query("employees", limit=float("inf"))
@@ -67,6 +70,7 @@ def raster(raw, mime, page):
                 path = Path(directory) / "source.pdf"
                 path.write_bytes(raw)
                 def run(*args):
+                    """Run a PDF utility with a timeout and capture its output."""
                     return subprocess.run(args, check=True, stdout=subprocess.PIPE,
                                           stderr=subprocess.DEVNULL, timeout=12).stdout
                 info = run("pdfinfo", str(path))
@@ -94,6 +98,7 @@ def raster(raw, mime, page):
 @router.get("/{key}")
 @obs.traced("hr.document.preview")
 def preview(req: Request, key: str, page: int = Query(1, ge=1)):
+    """Authorize a document request and return a rendered preview of the selected page."""
     with req.app.state.db.engine.begin() as c:
         repo = reviewer(req, c)
         doc = repo.get("evidence", key)

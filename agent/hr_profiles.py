@@ -8,6 +8,7 @@ HR = ("hr_admin", "hr_approver")
 
 
 def ensure_profile(db, c, user, actor_id):
+    """Link an unambiguous employee match or create an inactive HR draft."""
     tenant, key = user[db.tenant], user["id"]
     email = user["email"].strip().lower()
     t = db.employees
@@ -40,6 +41,7 @@ def ensure_profile(db, c, user, actor_id):
 
 
 def backfill(db, c):
+    """Reconcile eligible HR accounts with their employee profiles at startup."""
     u = db.users.c
     query = sa.select(db.users).where(u.role.in_(HR), u.disabled == 0,
                                       u[db.tenant].is_not(None))

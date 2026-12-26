@@ -1,6 +1,7 @@
 // Render the Google sign-in link.
 import React from "react";
 import { ArrowUpRight } from "lucide-react";
+/** Start Google sign-in when the login form permits it. */
 export function GoogleButton({ disabled = false }) {
   return (
     <a

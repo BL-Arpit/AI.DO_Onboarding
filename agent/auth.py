@@ -53,6 +53,7 @@ lock = threading.Lock()
 
 
 def throttle(key, limit=15):
+    """Limit attempts per key within this process and reject excess requests."""
     with lock:
         cutoff = now() - 60
         while buckets and next(iter(buckets.values()))[-1] < cutoff:
@@ -67,6 +68,7 @@ def throttle(key, limit=15):
 
 
 def check(p, h):
+    """Verify current or legacy password hashes and treat malformed hashes as failed logins."""
     try:
         if h.startswith("$argon2"):
             return ph.verify(h, p)
@@ -84,6 +86,7 @@ def check(p, h):
 
 
 def public(a):
+    """Select the identity fields that may be returned to the browser."""
     return {
         **{k: a[k] for k in ("id", "tenant", "role", "email", "name", "must_change")},
         "tenant_id": a["tenant"],
@@ -92,6 +95,7 @@ def public(a):
 
 
 def issue(c, a, response):
+    """Create a version-bound session and set its cookie on the response."""
     token, csrf = uid() + uid(), uid() + uid()
     c.execute(sessions.delete().where(sessions.c.expires < now()))
     c.execute(
@@ -111,6 +115,7 @@ def issue(c, a, response):
 
 
 def actor(req, c, allow_change=False, *, preload=None):
+    """Validate the session, tenant and write token before enforcing setup and password requirements."""
     db = req.app.state.db
     s = one(
         c,
@@ -144,6 +149,7 @@ def actor(req, c, allow_change=False, *, preload=None):
 
 @router.get("/api/features")
 def features():
+    """Tell the login screen whether Google sign-in is configured."""
     return {"FEATURE_GOOGLE_LOGIN": google}
 
 
@@ -204,6 +210,7 @@ def login(req: Request, res: Response, credentials: LoginRequest):
 @router.get("/api/auth/session")
 @obs.traced("auth.session")
 def session(req: Request):
+    """Return the signed-in user, CSRF token and setup state visible to this account."""
     with req.app.state.db.engine.connect() as c:
         a = actor(req, c, True)
         result = dict(user=public(a), csrf_token=a["csrf"])
@@ -216,6 +223,7 @@ def session(req: Request):
 @router.post("/api/auth/logout")
 @obs.traced("auth.logout")
 def logout(req: Request, res: Response):
+    """Revoke the session, evict the user's conversation pages and clear the cookie."""
     with req.app.state.db.engine.begin() as c:
         user = actor(req, c, True)
         c.execute(sessions.delete().where(sessions.c.id == sha(req.cookies["session"])))
@@ -263,6 +271,7 @@ def password(req: Request, change: PasswordChange):
 @router.get("/api/auth/google/start")
 @obs.traced("oauth.start")
 def start(req: Request):
+    """Start Google authorization and bind the callback to a fresh state value."""
     require(google, "Google login is disabled.", 503)
     throttle("google" + req.client.host)
     state, nonce, verifier = uid() + uid(), uid(), secrets.token_urlsafe(48)
@@ -311,11 +320,13 @@ def first_google_login(c, db, user, claims):
 
 def invite_key(db, user):
     # Bind the approval to this exact temporary credential and address.
+    """Derive the audit key used to recognize an invitation for this account."""
     return sha(",".join((str(user[db.tenant]), str(user.id), user.email.strip().lower(),
                          user.role, user.password)))[:32]
 
 
 def pending_invite(c, db, user):
+    """Check explicit invitation tracking, falling back to completed reviews for older accounts."""
     if not user.must_change:
         return False
     if c.scalar(select(audit.c.id).where(
@@ -367,6 +378,7 @@ def pending_invite(c, db, user):
 @router.get("/api/auth/google/callback")
 @obs.traced("oauth.callback")
 def finish(req: Request, state: str, code: str = "", error: str = ""):
+    """Validate the OAuth callback, resolve the account and redirect after authentication."""
     require(state and req.cookies.get("oauth") == state)
     db = req.app.state.db
     with db.engine.begin() as c:

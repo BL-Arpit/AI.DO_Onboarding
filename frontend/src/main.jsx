@@ -31,10 +31,12 @@ import { runtimeRequest as request, workspace } from "./api";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 import "./stitch.css";
+/** Coordinate the signed-in workspace, conversation and preview panels. */
 export function App() {
   const [documentsOpen, showDocuments] = useState(false);
   const [sheet, setSheet] = useState(null);
   const [revision, refresh] = useState(0);
+  /** Select a workbook for the spreadsheet panel. */
   function openSheet(id) {
     showDocuments(false);
     if (id && id === sheet) refresh((n) => n + 1);
@@ -71,15 +73,18 @@ export function App() {
     lock = useRef(false),
     nearBottom = useRef(true),
     menuRef = useRef();
+  /** Send a request using the current session context. */
   const api = (path, options = {}) =>
     request(path, { ...options, provider, csrf: session?.csrf_token });
   const role = session?.user.role,
     employee = role === "employee";
   useEffect(() => {
+    /** Dismiss the menu when a click lands outside it. */
     const close = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target))
         setMenu(false);
     };
+    /** Dismiss the menu when Escape is pressed. */
     const key = (e) => {
       if (e.key === "Escape") {
         setMenu(false);
@@ -93,6 +98,7 @@ export function App() {
       document.removeEventListener("keydown", key);
     };
   }, []);
+  /** Initialize the workspace and conversation from session details. */
   async function start(details) {
     setSession(details);
 
@@ -130,6 +136,7 @@ export function App() {
       })
       .finally(() => setLoading(false));
   }, []);
+  /** Run an action with shared busy and error handling. */
   async function perform(fn) {
     if (lock.current) return;
     lock.current = true;
@@ -149,6 +156,7 @@ export function App() {
       setPending(null);
     }
   }
+  /** Refresh the thread while retaining previously loaded history. */
   function reveal(current) {
     const next =
       thread?.id === current.id && thread.messages?.length
@@ -168,6 +176,7 @@ export function App() {
     setFresh(next.messages.length - 1);
   }
 
+  /** Submit a conversation turn and display the updated thread. */
   async function send(
     text,
     extra = {},
@@ -222,6 +231,7 @@ export function App() {
     setMenu,
     setError,
   });
+  /** Load the preceding page of conversation history. */
   async function older() {
     await perform(async () => {
       const page = await api(
@@ -336,6 +346,7 @@ export function App() {
                 ...oversight,
               ];
   const canReview = ["hr_admin", "hr_approver"].includes(role) || (role === "owner" && documentPolicy?.owner_hr);
+  /** Toggle the document preview panel. */
   function toggleDocuments() {
     openSheet(null);
     showDocuments(!documentsOpen);
@@ -780,9 +791,11 @@ export function App() {
 }
 class WorkspaceBoundary extends React.Component {
   state = { failed: false };
+  /** Switch the boundary to its fallback after a rendering error. */
   static getDerivedStateFromError() {
     return { failed: true };
   }
+  /** Show the application or the recovery view after a failure. */
   render() {
     return this.state.failed ? (
       <main role="alert">

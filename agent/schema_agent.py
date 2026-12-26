@@ -24,6 +24,7 @@ class SchemaDraft(BaseModel):
 
 
 def draft(base, request, plan, initial):
+    """Merge validated additive model suggestions into the editable setup message."""
     require(isinstance(plan,dict) and not plan.get("error"), "Describe additive changes only.", 422)
     lines = base.splitlines()
     from company_tables import definitions
@@ -44,6 +45,7 @@ def draft(base, request, plan, initial):
     replacements={"Table":[k+" | "+", ".join(f"{col} {typ}" for col,typ in v.items()) for k,v in tables.items()] or ["None"]}
     current={s.partition(":")[0]:s.partition(":")[2].strip() for s in lines if ":" in s}
     def columns(label):
+        """Normalize existing employee column names before checking proposed additions."""
         return [k.strip().lower().replace(" ","_") for k in current.get(label,"").split(",") if k.strip().lower() not in ("none","")]
     opt=columns("Optional extra columns")
     for field in plan.get("employee_fields",[]):

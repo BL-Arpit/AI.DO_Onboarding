@@ -1,4 +1,5 @@
 // Translate client requests into platform APIs and normalize responses.
+/** Send a backend request and handle the response for the caller. */
 export async function runtimeRequest(
   path,
   { method = "GET", body, csrf, signal } = {},
@@ -27,8 +28,10 @@ export async function runtimeRequest(
   return data;
 }
 
+/** Load the workspace and group document types for the interface. */
 export async function workspace(options) {
   const c = await runtimeRequest("/api/schema", options);
+  /** Look up the available types for a document group. */
   const types = (id) => c.documents.find((g) => g.id === id)?.types || [];
   return {
     ...c.company,
@@ -40,6 +43,7 @@ export async function workspace(options) {
   };
 }
 
+/** Send a selected file and its classification to the upload endpoint. */
 export async function uploadFile(api, id, file, kind, provider) {
   const base64 = await new Promise((resolve, reject) => {
     const reader = new FileReader();

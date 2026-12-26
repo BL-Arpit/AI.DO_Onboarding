@@ -12,6 +12,7 @@ bindings = config("legacy-bindings")
 
 
 def validate(schema, data):
+    """Reject the first input that violates the supplied JSON schema."""
     err = next(
         Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(data),
         None,
@@ -21,12 +22,14 @@ def validate(schema, data):
 
 
 def path(obj, key):
+    """Follow a dotted dictionary path and return None when a component is missing."""
     for part in key.split("."):
         obj = obj.get(part) if isinstance(obj, dict) else None
     return obj
 
 
 def evaluate(x, ctx):
+    """Interpret trusted blueprint expressions against the current operation context."""
     if isinstance(x, list):
         return [evaluate(i, ctx) for i in x]
     if not isinstance(x, dict):
@@ -42,6 +45,7 @@ def evaluate(x, ctx):
         seq = evaluate(x["list"], ctx) or []
 
         def ev(i):
+            """Evaluate the nested expression with the current collection item bound."""
             return evaluate(x["value" if op == "map" else "test"], {**ctx, x["as"]: i})
 
         if op == "every":
@@ -74,11 +78,13 @@ def evaluate(x, ctx):
 
 
 def checks(spec, ctx):
+    """Enforce configured business checks and surface the first failure."""
     for guard in spec.get("checks", []):
         require(evaluate(guard["test"], ctx), guard["message"], 409)
 
 
 def grant(db, c, a, resource, action, owner=None, target_role=None):
+    """Evaluate role, resource and ownership rules using a transaction-scoped policy snapshot."""
     t = db.policy
     # Hold only this transaction's tenant policy, never cache across pooled requests.
     tx = c.get_transaction()

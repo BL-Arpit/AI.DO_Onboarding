@@ -16,6 +16,7 @@ from policy import grant
 
 
 def providers():
+    """Build the selectable model provider list and choose a configured default."""
     profiles = RUNTIME["providers"]
     enabled = {
         "ollama": os.getenv("OLLAMA_BASE_URL"),
@@ -36,6 +37,7 @@ def providers():
 
 
 def catalog(repo, *, options=None):
+    """Return authorized operations, readable entities and role-appropriate company settings."""
     return {
         **{
             k: v
@@ -60,11 +62,13 @@ def catalog(repo, *, options=None):
 
 
 def table_result(name, data):
+    """Pair structured rows with the table card expected by the frontend."""
     return dict(rows=data, ui=dict(type="runtime_table", title=name, rows=data))
 
 
 @obs.traced("tool.dispatch")
 def call(db, c, a, name, b):
+    """Dispatch an authorized read or prepare a proposal for a separate human decision."""
     obs.annotate(tool=name if name in TOOL_NAMES else "unknown")
     repo = Repository(db, c, a)
     if name == "open_employee_table":

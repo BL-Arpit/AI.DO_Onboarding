@@ -5,6 +5,7 @@ import { ArrowRight, Sun, Moon } from "lucide-react";
 import { formValues, Mark, Field, ErrorLine } from "./ui";
 import { GoogleButton } from "./AuthScreen";
 import { runtimeRequest } from "./api";
+/** Show the account form and check whether Google login is enabled. */
 export function Access({ change, error, busy, onSubmit }) {
   const [dark, toggle] = useState(false);
   const [google, setGoogle] = useState(false);

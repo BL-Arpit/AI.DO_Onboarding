@@ -14,6 +14,7 @@ class Repository:
     """Read and persist records within one authorized tenant transaction."""
 
     def __init__(self, db, c, a, *, preload=None):
+        """Bind record access to the actor and reuse preloaded settings for the same tenant."""
         self.db, self.c, self.a = db, c, a
         self.tenant = a["tenant"]
         if preload and self.tenant in preload:
@@ -21,12 +22,14 @@ class Repository:
 
     @property
     def cfg(self):
+        """Load company settings once for this repository and retain their revision."""
         if not hasattr(self, "_cfg"):
             self._cfg, self._revision = self.db.company_config(self.c, self.tenant)
         return self._cfg
 
     @property
     def revision(self):
+        """Return the revision associated with the loaded configuration."""
         _ = self.cfg
         return self._revision
 
@@ -248,6 +251,7 @@ class Repository:
         return r
 
     def offer_for_file(self, key):
+        """Find a visible offer associated with the requested file."""
         for table, column in [(records, "payload"), (self.db.prior_records, "data")]:
             if table is None:
                 continue
@@ -266,12 +270,14 @@ class Repository:
 
     @obs.traced("document.read")
     def blob(self, key):
+        """Load a file after checking tenant and actor ownership."""
         obs.annotate(file_ref=obs.file_ref(key))
         r = one(self.c, select(files).where(files.c.id == key, scoped(files, self.a)))
         require(r, "File unavailable.", 404)
         return r
 
     def related(self, r):
+        """Collect records needed to evaluate business rules for the current entity."""
         if not r:
             return {}
         if r["entity"] == "employees":

@@ -16,6 +16,7 @@ ledger = sa.Table(
 
 
 def reset(conn, *, preview=False):
+    """Preview or execute the explicitly guarded reset while preserving the configured administrator."""
     if not preview and os.getenv("AIDO_RESET_CONFIRM") != CONFIRM:
         return
     run = os.getenv("AIDO_RESET_ID", "")
@@ -45,6 +46,7 @@ def reset(conn, *, preview=False):
     names = set(sa.inspect(conn).get_table_names())
 
     def table(name):
+        """Reflect a reset target without following unrelated foreign keys."""
         return sa.Table(name, meta, autoload_with=conn, resolve_fks=False)
 
     users = table("users")
@@ -69,6 +71,7 @@ def reset(conn, *, preview=False):
     print("Workspace", tenant, "preview" if preview else "one-time reset")
 
     def remove(name, column, match):
+        """Apply the scoped reset predicate to an existing table and column."""
         if name not in names:
             return
         t = table(name)
@@ -80,6 +83,7 @@ def reset(conn, *, preview=False):
         apply_filter(name, t, condition)
 
     def apply_filter(name, t, condition):
+        """Count matching rows in preview mode or delete them during an authorized reset."""
         if preview:
             count = conn.scalar(
                 sa.select(sa.func.count()).select_from(t).where(condition)

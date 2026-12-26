@@ -13,12 +13,14 @@ EXCEL = "application/vnd.ms-excel"
 
 
 def sheet(db, c, a, key):
+    """Verify that the requesting actor owns a supported workbook."""
     f = Repository(db, c, a).blob(key)
     require(f.mime == EXCEL, "Workbook unavailable.", 404)
     return f
 
 
 def attach(c, a, thread, f):
+    """Append a preview reference to the thread without copying workbook rows into chat."""
     chat.append(
         c,
         a,
@@ -32,6 +34,7 @@ def attach(c, a, thread, f):
 @router.get("/api/sheets/{key}")
 @obs.traced("sheet.preview")
 def preview(req: Request, key: str):
+    """Return permitted employee columns or the uploader's extracted workbook rows."""
     db = req.app.state.db
     with db.engine.begin() as c:
         a = actor(req, c)

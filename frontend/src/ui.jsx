@@ -15,7 +15,9 @@ export const ROLES = {
   hr_approver: "HR checker",
   operation: "HR checker",
 };
+/** Collect submitted form fields into a plain object. */
 export const formValues = (form) => Object.fromEntries(new FormData(form));
+/** Render the brand mark at the requested size. */
 export function Mark({ large = false }) {
   return (
     <span className={"mark " + (large ? "large" : "")}>
@@ -38,6 +40,7 @@ export function Mark({ large = false }) {
     </span>
   );
 }
+/** Apply shared button styling and forward native button properties. */
 export function Btn({ children, primary = false, className = "", ...props }) {
   return (
     <button
@@ -49,6 +52,7 @@ export function Btn({ children, primary = false, className = "", ...props }) {
     </button>
   );
 }
+/** Pair a form control with its visible label. */
 export function Field({ label, ...props }) {
   return (
     <label className="field">
@@ -57,6 +61,7 @@ export function Field({ label, ...props }) {
     </label>
   );
 }
+/** Display a form error when one is present. */
 export function ErrorLine({ text }) {
   return text ? (
     <div className="error-line" role="alert">

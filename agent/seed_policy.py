@@ -7,6 +7,7 @@ from policy import bindings
 
 
 def baseline():
+    """Derive baseline grants from the installed operation and read rules."""
     grants = set()
     for op, spec in rules["operations"].items():
         if op in bindings and op != "configuration.publish_document":
@@ -25,6 +26,7 @@ def baseline():
 
 
 def seed(db, tenant):
+    """Insert baseline permissions only for a known tenant that has no policy rows."""
     t = db.policy
     if t is None:
         raise RuntimeError("Missing host policy_rules table.")

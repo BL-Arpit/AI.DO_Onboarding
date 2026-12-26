@@ -44,6 +44,7 @@ CANCEL = {
 
 
 def details(text):
+    """Extract a possible name and one email address, returning a correction when ambiguous."""
     text = text.strip(" ,;:.!?")
     matches = EMAIL.findall(text)
     if len(matches) > 1 or ("@" in text and not matches):

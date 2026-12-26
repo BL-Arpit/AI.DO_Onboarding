@@ -9,6 +9,7 @@ import httpx
 
 
 def provider_failure(exc, cards, stage="model", provider=None):
+    """Convert a provider failure into a user-facing response while preserving existing cards."""
     status = (
         exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
     )
@@ -67,6 +68,7 @@ def provider_failure(exc, cards, stage="model", provider=None):
 
 
 def model_connection(provider, settings):
+    """Resolve the selected model, credentials and endpoint from configuration and environment."""
     selected = provider or os.getenv("LLM_PROVIDER", "").strip()
     if selected and selected not in settings.get("providers", {}):
         raise ValueError("Unknown model provider.")
@@ -143,6 +145,7 @@ def model_connection(provider, settings):
 
 
 def timeout_seconds(profile, key, fallback):
+    """Read a provider timeout and apply the fallback for invalid settings."""
     name = profile.get(key.removesuffix("_seconds") + "_env")
     raw = (os.getenv(name) if name else None) or profile.get(key, fallback)
     value = int(raw)
@@ -153,6 +156,7 @@ def timeout_seconds(profile, key, fallback):
 
 @obs.traced("model.call")
 def complete(client, profile, messages, functions, limit, deadline, timeout, metrics):
+    """Send a non-streaming inference request within the remaining turn budget."""
     selected, model, key, url, effort = profile
     obs.annotate(provider=selected or "default")
     payload = dict(model=model, messages=messages, temperature=0.1, stream=False)
@@ -210,6 +214,7 @@ def fallback_profiles(primary, settings):
 
 
 def transient(exc):
+    """Decide whether an HTTP failure is eligible for another provider attempt."""
     if isinstance(exc, httpx.HTTPStatusError):
         return exc.response.status_code in (404, 408, 429, 500, 502, 503, 504)
     return isinstance(exc, httpx.TransportError)

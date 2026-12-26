@@ -1,5 +1,6 @@
 // Normalize assistant text for presentation.
 // Display assistant prose as plain text. Never interpret generated HTML.
+/** Normalize assistant output for plain text display. */
 export function plainAssistantText(value) {
   return String(value ?? "")
     .replace(/```(?:svg|html)\s*\n[\s\S]*?```/gi, "")

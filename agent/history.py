@@ -11,6 +11,7 @@ from database import rows
 
 @obs.traced("history.import")
 def recent(db, c, a):
+    """Import recent text for a first thread unless a workspace reset excludes legacy history."""
     if db.reset_runs is not None and c.scalar(
         select(db.reset_runs.c.id).where(db.reset_runs.c.tenant == a["tenant"]).limit(1)
     ):

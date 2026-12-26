@@ -3,11 +3,13 @@ import React, {useEffect, useRef, useState} from "react";
 import {ArrowLeft, ChevronLeft, ChevronRight, Maximize2, Minimize2, X, FileText} from "lucide-react";
 import "./document-panel.css";
 
+/** Display one document page on a canvas and report the page count. */
 function Page({id, number, onCount}) {
   const canvas = useRef(null);
   const [status, setStatus] = useState("Loading page…");
   useEffect(() => {
     const ctrl = new AbortController();
+    /** Fetch the page image and paint it only while the request is active. */
     async function load() {
       const res = await fetch("/api/hr/documents/" + encodeURIComponent(id) + "?page=" + number,
         {signal:ctrl.signal, cache:"no-store", credentials:"same-origin"});
@@ -33,6 +35,7 @@ function Page({id, number, onCount}) {
       onContextMenu={e => e.preventDefault()} /></div>;
 }
 
+/** Let HR select and preview uploaded documents. */
 export default function DocumentPanel({api, close}) {
   const [docs, setDocs] = useState([]);
   const [status, setStatus] = useState("Loading documents…");

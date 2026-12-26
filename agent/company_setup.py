@@ -92,6 +92,7 @@ def contents(db, c, a):
 
 
 def configure(original, data):
+    """Validate the edited form and return a new configuration while preserving existing schema."""
     from company_tables import definitions
 
     cfg = deepcopy(original)
@@ -105,6 +106,7 @@ def configure(original, data):
     cfg["service_tables"] = tables
 
     def items(label):
+        """Split a comma-separated list, rejecting repeated or empty entries."""
         values = [s.strip() for s in data[label].split(",")]
         require(
             all(values) and len(set(values)) == len(values),
@@ -114,6 +116,7 @@ def configure(original, data):
         return [] if data[label].lower() == "none" else values
 
     def number(label, limit):
+        """Validate a positive decimal form value against its field-specific maximum."""
         value = data[label]
         require(
             bool(re.fullmatch("[0-9]{1,3}", value)) and 1 <= int(value) <= limit,
@@ -123,6 +126,7 @@ def configure(original, data):
         return int(value)
 
     def yes(label):
+        """Require an explicit yes or no before changing a policy or template."""
         require(
             data[label].lower() in ("yes", "no"), f"Answer Yes or No for {label}.", 422
         )

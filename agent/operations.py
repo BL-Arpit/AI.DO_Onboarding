@@ -32,6 +32,7 @@ from documents import offer_file
 
 
 def permitted(repo, name):
+    """Check the blueprint role and tenant policy before exposing or executing an operation."""
     spec = rules["operations"].get(name)
     if not spec:
         return False
@@ -64,6 +65,7 @@ class Plan(Repository):
     """Execute a validated operation in the caller's preview or commit transaction."""
 
     def __init__(self, *args):
+        """Initialize the per-plan preview, deferred deliveries and generated artifact."""
         super().__init__(*args)
         self.deliveries = []
         self.preview = []
@@ -189,6 +191,7 @@ class Plan(Repository):
         outputs = []
 
         def resolve(v):
+            """Resolve nested references against earlier outputs and reject unavailable steps."""
             if isinstance(v, dict) and set(v) == {"from_step", "field"}:
                 v = {"$ref": str(v["from_step"]) + "." + v["field"]}
             if isinstance(v, dict) and set(v) == {"$ref"}:
@@ -547,6 +550,7 @@ class Plan(Repository):
 
 @obs.traced("review.preview")
 def propose(db, c, a, name, b):
+    """Preview changes inside a savepoint and store a pending review after rollback."""
     plan = Plan(db, c, a)
     # Nothing in a preview may send mail or commit changes.
     savepoint = c.begin_nested()
@@ -583,6 +587,7 @@ def propose(db, c, a, name, b):
 
 @obs.traced("review.decision")
 def decide(db, c, a, key, verb):
+    """Consume a pending decision, checking its revision before committing confirmed operations."""
     require(verb in ("confirm", "cancel"))
     obs.annotate(decision=verb, review_ref=obs.review_ref(key))
     status = "completed" if verb == "confirm" else "cancelled"

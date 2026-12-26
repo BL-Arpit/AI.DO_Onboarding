@@ -29,6 +29,7 @@ def direct_intent(request: str) -> str | None:
 
 
 def select_tools(request, tools):
+    """Narrow available tools for recognized reads and omit tools for simple greetings."""
     if GREETING.fullmatch(request.strip().lower().rstrip("?.!")):
         return []
     intent = direct_intent(request)
@@ -36,6 +37,7 @@ def select_tools(request, tools):
 
 
 def build_messages(turn, settings, functions=None):
+    """Build bounded model messages while keeping prior user input separate from trusted instructions."""
     names = {t["function"]["name"] for t in functions or []}
     if names in ({"open_employee_table"}, {"reopen_panel"}):
         # Only sent after the server has authorized the requested panel.

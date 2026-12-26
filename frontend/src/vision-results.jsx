@@ -1,12 +1,15 @@
 // Render runtime cards and submit explicit review decisions.
 import React, { useState } from "react";
 import { runtimeRequest } from "./api";
+/** Identify fields that should stay out of the user-facing result. */
 const internal = (key, value) =>
   ["id", "owner", "entity", "version", "archived"].includes(key) ||
   (/(?:_id|_by|_maker)$/.test(key) && /^(?:[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(value));
 
+/** Format a result value for display. */
 const text = (v) =>
   typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
+/** Present structured results and available review actions. */
 export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
   const [done, setDone] = useState(data?.status || null),
     [busy, setBusy] = useState(false),
@@ -45,6 +48,7 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
         {data.type === "sheet" ? "Open spreadsheet" : "Open employee table"} ↗
       </button>
     );
+  /** Submit the review decision and handle the server response. */
   async function apply(verb) {
     setBusy(true);
     setError("");

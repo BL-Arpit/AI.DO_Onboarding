@@ -20,16 +20,19 @@ from auth import ph, origin
 
 
 def gmail_api():
+    """Select the Gmail REST transport only when explicitly configured."""
     return os.getenv("MAIL_TRANSPORT", "smtp").strip().lower() == "gmail_api"
 
 
 def sender():
+    """Resolve the outgoing address for the selected mail transport."""
     if gmail_api() and os.getenv("GMAIL_USER"):
         return os.environ["GMAIL_USER"]
     return os.getenv("SMTP_FROM") or os.getenv("INVITE_FROM")
 
 
 def mail_ready():
+    """Check sender and transport settings without contacting the mail server."""
     oauth = all(os.getenv(k) for k in (
         "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"
     ))
@@ -38,6 +41,7 @@ def mail_ready():
 
 def mail_failure(exc):
     # Keep provider bodies, addresses, credentials and OAuth tokens out of logs.
+    """Convert provider errors to log-safe codes without exposing response bodies."""
     if isinstance(exc, httpx.HTTPStatusError):
         try:
             error = exc.response.json()["error"]
@@ -53,6 +57,7 @@ def mail_failure(exc):
 
 
 def gmail_token():
+    """Exchange the configured refresh token for a short-lived Gmail access token."""
     reply = httpx.post(
         "https://oauth2.googleapis.com/token",
         data={
@@ -69,6 +74,7 @@ def gmail_token():
 
 @obs.traced("account.change")
 def account(repo, step, deliveries, *, initial_setup=False):
+    """Apply an authorized account change and collect invitations for delivery after commit."""
     a, c, db = repo.a, repo.c, repo.db
     t = db.users
     cmd = step["command"].split(".")[1]
@@ -196,6 +202,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
 
 @obs.traced("mail.batch")
 def deliver(db, batch):
+    """Send committed mail jobs and record each outcome without blindly retrying uncertain sends."""
     gmail = not os.getenv("SMTP_HOST")
     token = None
     failed = 0

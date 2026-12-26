@@ -28,16 +28,19 @@ _links = (
 
 
 def mode():
+    """Select a supported trace output format from the environment."""
     value = os.getenv("LOG_FORMAT", "pretty").strip().lower()
     return value if value in ("pretty", "json", "compact") else "pretty"
 
 
 def emit(text):
+    """Write a complete report under a lock to avoid interleaved log lines."""
     with _output:
         print(text, flush=True)
 
 
 def report(root, children, style):
+    """Format the collected spans and counters for a single request."""
     events = [root, *children]
     workflow = next((e for e in children if e["name"] == "workflow"), None)
     errors = any(e["outcome"] == "error" for e in events)
@@ -56,6 +59,7 @@ def report(root, children, style):
         return
 
     def total(field):
+        """Sum one metric across the request's events."""
         return sum(e.get(field, 0) for e in events)
 
     route = f"{root.get('method','')} {root.get('route','unmatched')}"
@@ -86,9 +90,11 @@ def report(root, children, style):
     ]
 
     def field(k, v):
+        """Append a labeled value using the report's column alignment."""
         lines.append(f" {k:<16} : {v}")
 
     def section(title):
+        """Start a new section in the human-readable report."""
         lines.extend(["-" * 62, " " + title, "-" * 62])
 
     field("Timestamp", timestamp)
@@ -102,6 +108,7 @@ def report(root, children, style):
             tree.setdefault(e["parent_span_id"], []).append(e)
 
         def walk(parent, depth):
+            """Traverse child spans in execution order and indent them by depth."""
             for e in tree.get(parent, []):
                 name = e["name"]
                 label = _names.get(name, name.replace(".", " ").title())

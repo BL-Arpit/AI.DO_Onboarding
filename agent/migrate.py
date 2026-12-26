@@ -8,6 +8,7 @@ from database import connect
 
 
 def upgrade(url):
+    """Serialize PostgreSQL upgrades, check the guarded reset and advance Alembic to head."""
     engine = connect(url)
     try:
         with engine.begin() as c:

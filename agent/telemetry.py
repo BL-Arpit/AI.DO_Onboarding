@@ -14,25 +14,30 @@ _current = ContextVar("aido_span", default=None)
 
 
 def enabled():
+    """Check whether telemetry collection is enabled."""
     return os.getenv("TELEMETRY_ENABLED", "true").lower() not in ("0", "false")
 
 
 def trace_id():
+    """Return the active trace identifier when a span exists."""
     return (_current.get() or {}).get("trace_id")
 
 
 def annotate(**fields):
+    """Attach diagnostic fields to the active span."""
     current = _current.get()
     if current is not None:
         current.update(fields)
 
 
 def review_ref(key):
+    """Derive a short correlation reference without logging the review token."""
     return hashlib.sha256(("review:" + key).encode()).hexdigest()[:24]
 
 
 @contextmanager
 def span(name):
+    """Record duration, parentage and outcome while restoring the previous span on exit."""
     parent = _current.get()
     if not enabled():
         yield {}
@@ -77,9 +82,12 @@ def span(name):
 
 
 def traced(name):
+    """Create a decorator for a named operation span."""
     def decorate(fn):
+        """Wrap the target while retaining its signature for FastAPI."""
         @wraps(fn)
         def wrapper(*args, **kwargs):
+            """Run the target under the configured trace span."""
             with span(name) as fields:
                 result = fn(*args, **kwargs)
                 if (
@@ -96,8 +104,10 @@ def traced(name):
 
 
 def measure(fn):
+    """Wrap workflow execution with per-turn model and tool counters."""
     @wraps(fn)
     def measured(*args, **kwargs):
+        """Collect attempt, token and tool statistics for this invocation."""
         stats = dict(status="failed", attempts=0, retries=0, tools=0, cache_hits=0)
         with span("workflow") as fields:
             try:
@@ -113,9 +123,11 @@ def measure(fn):
 
 class RequestTrace:
     def __init__(self, app):
+        """Keep the downstream ASGI application for traced requests."""
         self.app = app
 
     async def __call__(self, scope, receive, send):
+        """Collect request-local spans and emit a report when the HTTP request ends."""
         if (
             scope["type"] != "http"
             or not enabled()
@@ -132,6 +144,7 @@ class RequestTrace:
             )
 
             async def response(message):
+                """Capture HTTP status and propagate the trace header to the client."""
                 if message["type"] == "http.response.start":
                     fields.update(http_status=message["status"])
                     if message["status"] >= 400:
@@ -152,10 +165,12 @@ def instrument_sql(engine):
 
     @event.listens_for(engine, "before_cursor_execute")
     def start(conn, cursor, statement, parameters, ctx, many):
+        """Record the start time for this SQL execution."""
         if _current.get() is not None:
             ctx._aido_start = time.perf_counter()
 
     def record(ctx, failed=False):
+        """Attribute elapsed database time and failures to the current span."""
         fields = _current.get()
         began = getattr(ctx, "_aido_start", None)
         if fields is None or began is None:
@@ -170,12 +185,15 @@ def instrument_sql(engine):
 
     @event.listens_for(engine, "after_cursor_execute")
     def finish(conn, cursor, statement, parameters, ctx, many):
+        """Record a completed SQL statement without logging its contents."""
         record(ctx)
 
     @event.listens_for(engine, "handle_error")
     def error(info):
+        """Account for a failed SQL execution when a context is available."""
         record(info.execution_context, True)
 
 
 def file_ref(key):
+    """Derive a log-safe correlation reference for a file identifier."""
     return hashlib.sha256(("file:" + str(key)).encode()).hexdigest()[:24]

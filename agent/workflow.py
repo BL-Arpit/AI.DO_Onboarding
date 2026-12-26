@@ -24,6 +24,7 @@ class State(TypedDict, total=False):
 
 
 def finish(state):
+    """Convert the terminal graph state into a chat response with usage and failure details."""
     result = dict(answer=state["answer"], cards=state["cards"], usage=state["usage"])
     if state.get("error_code"):
         result.update(unavailable=True, error_code=state["error_code"])
@@ -59,9 +60,11 @@ def run_graph(
     alternatives = fallback_profiles(profile, settings)
 
     def stop(reason, answer):
+        """End the graph with a stable error code and a user-facing explanation."""
         return dict(status="failed", error_code=reason, answer=answer)
 
     def limit():
+        """Return the bounded-turn response when time, token or step limits are reached."""
         return stop(
             "turn_limit",
             "The agent reached its limit. Narrow the request and try again.",
@@ -69,6 +72,7 @@ def run_graph(
 
     @obs.traced("graph.infer")
     def model_step(state):
+        """Enforce inference budgets and choose between a final reply and validated tool execution."""
         nonlocal profile
         if not model or (not key and selected != "ollama"):
             return stop(
@@ -148,6 +152,7 @@ def run_graph(
 
     @obs.traced("graph.execute")
     def tools_step(state):
+        """Validate tool arguments, reuse safe reads and stop for human review on proposed writes."""
         cards = list(state["cards"])
         history = list(state["messages"])
         for call in state["calls"]:
@@ -217,9 +222,11 @@ def build_graph():
     """Compile the routing topology once. Runtime context owns all mutable turn data."""
 
     def infer_node(state: State, runtime: Runtime[dict]):
+        """Invoke the model callback bound to this graph run."""
         return runtime.context["infer"](state)
 
     def execute_node(state: State, runtime: Runtime[dict]):
+        """Invoke the tool callback bound to this graph run."""
         return runtime.context["execute"](state)
 
     graph = StateGraph(State, context_schema=dict)

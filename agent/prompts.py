@@ -7,6 +7,7 @@ CONFIG = Path(__file__).resolve().parents[1] / "config"
 
 
 def parse_prompts(text):
+    """Parse named Markdown sections and reject duplicate or empty prompt definitions."""
     parts = re.split(r"^## ([\w.]+)\n", text, flags=re.M)
     prompts = {}
     for key, body in zip(parts[1::2], parts[2::2]):
@@ -21,6 +22,7 @@ TOOL_SCHEMAS = (CONFIG / "tools.json").read_text(encoding="utf8")
 
 
 def model_tools():
+    """Create fresh function schemas with their instructions so turn-specific edits stay isolated."""
     tools = json.loads(TOOL_SCHEMAS)
     for tool in tools:
         fn = tool["function"]

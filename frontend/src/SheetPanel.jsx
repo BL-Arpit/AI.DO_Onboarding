@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 const size = 30;
+/** Show a paginated spreadsheet preview alongside the conversation. */
 export default function SheetPanel({ id, api, busy, close, review }) {
   const [sheet, setSheet] = useState(null),
     [error, setError] = useState("");
@@ -51,6 +52,7 @@ export default function SheetPanel({ id, api, busy, close, review }) {
     [sheet, filter],
   );
   const pages = Math.max(1, Math.ceil(indices.length / size));
+  /** Scroll the grid to the top when switching pages. */
   function changePage(n) {
     move(n);
     grid.current.scrollTop = 0;

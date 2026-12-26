@@ -10,10 +10,12 @@ from company_tables import build
 
 
 def marker(tenant):
+    """Derive the stable review identifier for a tenant's initial setup."""
     return sha("workspace-setup:" + tenant)[:32]
 
 
 def complete(c, tenant, *, preload=None):
+    """Check the completed setup marker and optionally preload settings in the same query."""
     query = select(reviews.c.id).where(
         reviews.c.id == marker(tenant),
         reviews.c.tenant == tenant,
@@ -31,6 +33,7 @@ def complete(c, tenant, *, preload=None):
 
 
 def can_setup(c, db, a):
+    """Allow bootstrap by a super admin or an owner in a tenant without a super admin."""
     if a["role"] == "super_admin":
         return True
     # A separately provisioned owner workspace may have no local super admin.
@@ -41,6 +44,7 @@ def can_setup(c, db, a):
 
 
 def parse(text):
+    """Parse the setup form, merge compatible HR roles and validate approval staffing."""
     require(isinstance(text, str) and len(text) <= 16000, "Invalid setup message.", 422)
     profile, people, seen = {}, [], {}
     instructions = {s.lstrip("# ") for s in TEMPLATE.splitlines() if ":" not in s}
@@ -111,6 +115,7 @@ def parse(text):
 
 def prepare(db, c, a, text, expected=None):
 
+    """Validate access, revision and invitees without writing settings or creating accounts."""
     tenant = a["tenant"]
     editing = complete(c, tenant)
     require(a["role"] in ("owner", "super_admin") if editing else can_setup(c, db, a))
@@ -150,6 +155,7 @@ def prepare(db, c, a, text, expected=None):
 
 
 def create(db, c, a, text, expected=None):
+    """Provision tables, settings and invitation jobs in one transaction and return pending deliveries."""
     from accounts import account
     from repository import Repository
 

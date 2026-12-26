@@ -40,6 +40,7 @@ from tools import Repository, catalog
 
 @asynccontextmanager
 async def startup(app):
+    """Validate runtime settings, initialize workspace resources and dispose the engine on shutdown."""
     url = os.getenv("DATABASE_URL")
     layout = os.getenv("DATABASE_LAYOUT", "existing")
     if layout not in ("existing", "development"):
@@ -99,6 +100,7 @@ app.include_router(schema_agent.router)
 
 @app.middleware("http")
 async def protect(request: Request, call_next):
+    """Check request origin and size before adding response security headers."""
     if request.method == "POST" and request.headers.get("origin") not in (
         None,
         auth.origin,
@@ -130,6 +132,7 @@ app.add_middleware(obs.RequestTrace)
 
 @app.exception_handler(IntegrityError)
 async def conflict(req, err):
+    """Return a conflict response without exposing database internals."""
     return JSONResponse({"detail": "A conflicting record already exists."}, 409)
 
 
@@ -163,6 +166,7 @@ class ProposalRequest(BaseModel):
 
 @app.get("/api/setup", tags=["Company"])
 def read_setup(req: Request):
+    """Reconstruct the editable setup form and revision for an authorized administrator."""
     from company_setup import contents
     db = req.app.state.db
     with db.engine.connect() as c:
@@ -202,6 +206,7 @@ def setup(req: Request, draft: SetupApproval, background: BackgroundTasks):
 @app.get("/api/config/history", tags=["Company"])
 @obs.traced("config.history")
 def revisions(req: Request):
+    """List configuration snapshots for the current workspace."""
     db = req.app.state.db
     with db.engine.connect() as c:
         a = actor(req, c)
@@ -217,6 +222,7 @@ def revisions(req: Request):
 @app.get("/api/proposals/pending", tags=["Approvals"])
 @obs.traced("review.pending")
 def pending(req: Request):
+    """Return pending decisions scoped to the requesting user."""
     with req.app.state.db.engine.connect() as c:
         a = actor(req, c)
         return [
@@ -238,12 +244,14 @@ def pending(req: Request):
 
 @app.get("/health")
 def health():
+    """Report process readiness without contacting an external provider."""
     return {"ready": True}
 
 
 @app.get("/api/schema", tags=["Company"])
 @obs.traced("catalog.read")
 def schema(req: Request):
+    """Build the operation catalog and configuration visible to the signed-in user."""
     db = req.app.state.db
     with db.engine.connect() as c:
         preload = {}
@@ -301,6 +309,7 @@ def upload(req: Request, upload_data: FileUpload):
 @app.get("/api/files/{key}", tags=["Documents"])
 @obs.traced("file.download")
 def download(req: Request, key: str):
+    """Authorize and audit a generated offer download while excluding private uploads."""
     db = req.app.state.db
     with db.engine.begin() as c:
         a = actor(req, c)
@@ -334,6 +343,7 @@ def proposal(req: Request, proposal: ProposalRequest):
 @app.post("/api/actions/{key}/{verb}", tags=["Approvals"])
 @obs.traced("review.transaction")
 def review(req: Request, key: str, verb: str, background: BackgroundTasks):
+    """Confirm or cancel a scoped proposal and schedule delivery after commit."""
     db = req.app.state.db
     with db.engine.begin() as c:
         result, batch = decide(db, c, actor(req, c), key, verb)
@@ -348,6 +358,7 @@ dist = ROOT / "frontend/dist"
 @app.get("/", include_in_schema=False)
 @app.get("/login", include_in_schema=False)
 def index():
+    """Serve the built React entry point for the workspace and login page."""
     return FileResponse(dist / "index.html")
 
 

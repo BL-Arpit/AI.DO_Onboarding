@@ -17,6 +17,7 @@ from database import files, log, now, require, sha, uid
 
 @obs.traced("ocr.command")
 def command(*args):
+    """Run a document extraction utility with bounded execution time."""
     return (
         subprocess.run(
             args,
@@ -34,6 +35,7 @@ MAX_COLUMNS = 256
 
 
 def check_sheet_size(rows, columns):
+    """Reject workbooks outside the supported row and column limits."""
     require(rows <= 2001, "Workbook exceeds 2,000 data rows.", 422)
     require(columns <= MAX_COLUMNS,
             f"Workbook has {columns} columns. Maximum is {MAX_COLUMNS}.", 422)
@@ -43,6 +45,7 @@ def check_sheet_size(rows, columns):
 
 @obs.traced("document.extract")
 def extract(name, raw):
+    """Detect the supported file format and extract text or worksheet rows."""
     ext = Path(name).suffix.lower()
     if ext in (".docx", ".xlsx"):
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
@@ -121,6 +124,7 @@ def extract(name, raw):
 
 @obs.traced("document.stage")
 def prepare(b):
+    """Validate an uploaded name and base64 payload before staging any database writes."""
     name = Path(str(b.get("filename", "")).replace("\\", "/")).name[:150]
     try:
         raw = base64.b64decode(b["base64"], validate=True)
@@ -135,6 +139,7 @@ def prepare(b):
 
 
 def stage(c, a, prepared):
+    """Persist the prepared file and return its upload metadata."""
     name, raw, mime, text = prepared
     key = uid()
     obs.annotate(file_ref=obs.file_ref(key))
@@ -157,6 +162,7 @@ def stage(c, a, prepared):
 
 @obs.traced("offer.generate")
 def offer_file(c, a, r, cfg):
+    """Render the configured offer template and store the generated document."""
     doc = Document()
     amounts = r["terms"].get("compensation", [])
     context = {

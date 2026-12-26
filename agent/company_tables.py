@@ -8,10 +8,12 @@ TYPES = {"text": sa.Text, "number": sa.Numeric, "date": sa.Date, "yes_no": sa.Bo
 
 
 def prefix(tenant):
+    """Derive a stable table prefix for one tenant."""
     return "aido_co_" + sha(tenant)[:24] + "_"
 
 
 def identifier(value):
+    """Reject unsafe or reserved SQL identifiers before constructing table metadata."""
     require(
         re.fullmatch("[a-z][a-z0-9_]{0,28}", value)
         and value
@@ -35,6 +37,7 @@ def identifier(value):
 
 
 def definitions(lines):
+    """Parse service table declarations into validated field and type mappings."""
     result = {}
     for line in lines:
         if line.lower() == "none":
@@ -67,6 +70,7 @@ def definitions(lines):
 
 
 def ordered(tables):
+    """Order tables after their dependencies and reject circular references."""
     from graphlib import TopologicalSorter, CycleError
     deps={name: {kind[4:] for kind in fields.values() if kind.startswith("ref:")}
           for name,fields in tables.items()}
@@ -78,6 +82,7 @@ def ordered(tables):
 
 
 def relation(tenant, name, fields):
+    """Build SQLAlchemy metadata for one tenant's service table."""
     identifier(name)
     return sa.Table(
         prefix(tenant) + name,
@@ -128,6 +133,7 @@ def build(c, tenant, cfg, legacy, previous):
 
 
 def employee_table(repo):
+    """Resolve the optional employee extension table for this repository."""
     keys = repo.cfg.get("employee_columns")
     return (
         relation(repo.tenant, "employees", {k: "text" for k in keys}) if keys is not None else None
@@ -135,6 +141,7 @@ def employee_table(repo):
 
 
 def save_fields(c, t, key, data):
+    """Move custom fields out of the base record and upsert them in the same transaction."""
     from sqlalchemy.dialects import postgresql, sqlite
 
     insert = postgresql.insert if c.dialect.name == "postgresql" else sqlite.insert

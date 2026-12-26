@@ -24,6 +24,7 @@ load_dotenv(ROOT / ".env", override=False)
 
 
 def config(name):
+    """Load a named JSON configuration and resolve the default company prompt when requested."""
     data = json.loads((ROOT / "config" / f"{name}.json").read_text())
     if name == "company" and data["company"].get("instructions") == "@prompt:company":
         from prompts import PROMPTS
@@ -37,57 +38,70 @@ defaults = config("company")
 
 
 def require(test, message="Access denied", code=403):
+    """Raise an HTTP error with the supplied status when a precondition fails."""
     if not test:
         raise HTTPException(code, message)
 
 
 def uid():
+    """Return a random hexadecimal identifier for a new record or token."""
     return secrets.token_hex(16)
 
 
 def sha(value):
+    """Return the SHA-256 hex digest of a byte string or encoded text."""
     return hashlib.sha256(
         value if isinstance(value, bytes) else value.encode()
     ).hexdigest()
 
 
 def now():
+    """Return the current Unix timestamp in whole seconds."""
     return int(time.time())
 
 
 def one(c, q):
+    """Return the first result mapping or None."""
     return c.execute(q).mappings().first()
 
 
 def rows(c, q):
+    """Materialize query results as independent dictionaries."""
     return [dict(r) for r in c.execute(q).mappings()]
 
 
 def decode(v):
+    """Parse serialized JSON or reuse an already decoded value."""
     return json.loads(v) if isinstance(v, str) else v or {}
 
 
 def key():
+    """Declare the shared primary key column for an application table."""
     return C("id", S, primary_key=True)
 
 
 def tenant():
+    """Declare the tenant identifier used for workspace isolation."""
     return C("tenant", S, nullable=False)
 
 
 def actor():
+    """Declare the actor identifier used for private records."""
     return C("actor", S, nullable=False)
 
 
 def payload():
+    """Declare the serialized payload column."""
     return C("payload", T, nullable=False)
 
 
 def expires():
+    """Declare the expiration timestamp column."""
     return C("expires", B, nullable=False)
 
 
 def scoped(t, a):
+    """Restrict a query to the authenticated tenant and actor together."""
     return (t.c.actor == a["id"]) & (t.c.tenant == a["tenant"])
 
 
@@ -95,6 +109,7 @@ meta = sa.MetaData()
 
 
 def table(name, *cols):
+    """Register an application-owned table in the shared metadata."""
     return Table("aido_py_" + name, meta, *cols)
 
 
@@ -182,6 +197,7 @@ for table_, keys in [
 
 
 def connect(url):
+    """Normalize PostgreSQL URLs for psycopg and enable connection checks on checkout."""
     if url.startswith(("postgres://", "postgresql://")):
         url = "postgresql+psycopg://" + url.split("://", 1)[1]
     return sa.create_engine(url, pool_pre_ping=True)
@@ -189,6 +205,7 @@ def connect(url):
 
 class Database:
     def __init__(self, url, existing=True):
+        """Initialize the engine, SQL tracing and table mappings for the requested database layout."""
         self.engine = connect(url)
         obs.instrument_sql(self.engine)
         names = set(sa.inspect(self.engine).get_table_names())
@@ -212,6 +229,7 @@ class Database:
             native.create_all(self.engine)
 
         def reflect(name):
+            """Read an existing host table definition through this engine."""
             return Table(name, native, autoload_with=self.engine)
 
         self.reset_runs = None
@@ -278,9 +296,11 @@ class Database:
             meta.create_all(self.engine)
 
     def identity(self, r):
+        """Expose consistent tenant and version keys across database layouts."""
         return {**dict(r), "tenant": r[self.tenant], "version": r[self.version]}
 
     def company_config(self, c, t):
+        """Prefer local settings, falling back to host configuration and then defaults."""
         row = one(c, select(settings).where(settings.c.id == t))
         if row:
             return decode(row.payload), row.version
@@ -292,6 +312,7 @@ class Database:
 
 
 def log(c, a, event, details):
+    """Append a tenant-scoped audit event within the caller's transaction."""
     c.execute(
         audit.insert().values(
             id=uid(),
