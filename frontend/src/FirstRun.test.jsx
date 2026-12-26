@@ -19,7 +19,7 @@ it("preserves step 4 across step 2, refresh and review without requesting infere
   click(/^4\./);
   edit("Bank document types","CHEQUE");
   click(/^2\./);
-  edit("HR admin","Kim | kim@example.org");
+  edit("HR admin name","Kim"); edit("HR admin email","kim@example.org");
   click(/^4\./);
   expect(screen.getByLabelText("Bank document types").value).toBe("CHEQUE");
   cleanup();
@@ -35,8 +35,8 @@ it("preserves step 4 across step 2, refresh and review without requesting infere
   expect(text).toContain("HR admin: Kim | kim@example.org");
   expect(text).toContain("HR verifier: None");
   expect(text).toContain("Bank document types: CHEQUE");
-  click("Edit step 2");
-  edit("HR admin","New | new@example.org");
+  fireEvent.click(screen.getByText("Owners and stakeholders")); click("Edit step 2");
+  edit("HR admin name","New"); edit("HR admin email","new@example.org");
   click("Review");
   expect(screen.queryByText("Approve and save")).toBeNull();
   expect(send).not.toHaveBeenCalled();

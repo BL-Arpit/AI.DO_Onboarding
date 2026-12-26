@@ -384,15 +384,12 @@ export function App() {
         }
       />
     );
-  if (session.setup || editor)
-    return <FirstRun template={(session.setup || editor).template}
+  const draftKey = JSON.stringify(["aido.setup.v2", session.user.tenant, session.user.id, editor?.revision]);
+  const setup = (session.setup || editor) &&
+    <FirstRun template={(session.setup || editor).template}
       close={editor ? () => {setEditor(null); setError("");} : null} busy={busy} error={error}
-      signOut={() => perform(async () => {
-        await api("/api/auth/logout", { method: "POST" });
-        setSession(null);
-        setThread(null);
-      })}
-      draftKey={JSON.stringify(["aido.setup.v2", session.user.tenant, session.user.id, editor?.revision])}
+      refresh={() => perform(async () => start(await request("/api/auth/session")))}
+      draftKey={draftKey}
       check={(markdown, request, ready) => perform(async () => {
         const revision = editor?.revision;
         const proposal = request ? await api("/api/setup/draft", {
@@ -406,7 +403,12 @@ export function App() {
       send={(markdown, clear) => perform(async () => {
         await api("/api/setup", { method: "POST", body: { markdown, confirm: true, revision: editor?.revision } });
         clear();
-        window.location.replace("/");
+        if (editor) {
+          setEditor(null);
+          setDocumentPolicy(await workspace({csrf:session.csrf_token}));
+        } else {
+          await start(await request("/api/auth/session"));
+        }
       })} />;
   const messages = thread?.messages || [];
   const workbook = messages
@@ -418,6 +420,7 @@ export function App() {
       <section className="chat-shell">
         <header className="topbar">
           <div className="brand-group">
+            {!session.setup && <>
             <button
               className="employee-toggle"
               title="Employee table"
@@ -445,12 +448,13 @@ export function App() {
                 <FileText size={18} />
               </button>
             )}
+            </>}
             <span className="brand-logo">
               <Mark />
               <span className="wordmark">AI.DO</span>
             </span>
             <span className="brand-divider" />
-            <div className="agent-control">
+            {session.setup ? <strong>Company setup</strong> : <div className="agent-control">
               <button className="agent-button" onClick={() => setAgent(!agent)}>
                 Onboarding <ChevronDown size={14} />
               </button>
@@ -464,7 +468,7 @@ export function App() {
                   <Check size={15} />
                 </div>
               )}
-            </div>
+            </div>}
           </div>
           <div className="header-account">
             {!!documentPolicy?.model_providers?.options?.length && (
@@ -495,6 +499,8 @@ export function App() {
               onClick={() =>
                 perform(async () => {
                   await api("/api/auth/logout", { method: "POST" });
+                  try { sessionStorage.removeItem(draftKey); } catch {}
+                  setDocumentPolicy(null);
                   setSession(null);
                   setThread(null);
                   setFile(null);
@@ -509,6 +515,7 @@ export function App() {
             </button>
           </div>
         </header>
+        {session.setup ? setup : <>
         <div
           ref={scroll}
           className="chat-scroll"
@@ -746,7 +753,9 @@ export function App() {
             }}
           />
         </footer>
+        </>}
       </section>
+      {editor && setup}
       {canReview && documentsOpen && thread && <DocumentPanel api={api} close={() => showDocuments(false)}/>}
       {sheet && thread && (
         <SheetPanel
