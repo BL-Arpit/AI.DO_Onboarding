@@ -104,19 +104,18 @@ export function App() {
 
     if (details.user.must_change || details.setup) return;
     const opt = { csrf: details.csrf_token };
-    const [home, config] = await Promise.all([
-      request("/api/conversation-home", opt),
+    let [current, config] = await Promise.all([
+      request("/api/chat", opt),
       workspace(opt),
     ]);
     setDocumentPolicy(config);
     setProvider(config.model_providers?.default || "");
-    let current = await request("/api/conversations/" + home.id, opt);
     if (
       !location.search.includes("sheet=") &&
       details.user.role === "employee" &&
       !current.messages?.length
     ) {
-      current = await request("/api/conversations/" + current.id + "/turn", {
+      current = await request("/api/chat?conversation_id=" + current.id, {
         ...opt,
         method: "POST",
         body: { text: "Get started", action: "profile" },
@@ -192,7 +191,7 @@ export function App() {
       textarea.current?.focus({ preventScroll: true });
       if (textarea.current) textarea.current.style.height = "auto";
       setRequestForm(false);
-      const result = await api("/api/conversations/" + thread.id + "/turn", {
+      const result = await api("/api/chat?conversation_id=" + thread.id, {
         method: "POST",
         body: {
           ...(provider ? { provider } : {}),
@@ -235,9 +234,9 @@ export function App() {
   async function older() {
     await perform(async () => {
       const page = await api(
-        "/api/conversations/" +
+        "/api/chat?conversation_id=" +
           encodeURIComponent(thread.id) +
-          "?cursor=" +
+          "&cursor=" +
           encodeURIComponent(thread.next_cursor),
       );
       nearBottom.current = false;
@@ -403,13 +402,10 @@ export function App() {
       draftKey={draftKey}
       check={(markdown, request, ready) => perform(async () => {
         const revision = editor?.revision;
-        const proposal = request ? await api("/api/setup/draft", {
-          method:"POST", body:{request, markdown, revision}
-        }) : {markdown};
-        const preview = await api("/api/setup/preview", {
-          method:"POST", body:{markdown:proposal.markdown, revision}
+        const preview = await api("/api/setup", {
+          method: "POST", body: { markdown, revision, request: request || undefined }
         });
-        ready({...proposal, ...preview});
+        ready({ markdown, ...preview });
       })}
       send={(markdown, clear) => perform(async () => {
         await api("/api/setup", { method: "POST", body: { markdown, confirm: true, revision: editor?.revision } });
@@ -567,7 +563,7 @@ export function App() {
                       setThread(null);
                     }}
                     onSaved={async (changed) => {
-                      reveal(await api("/api/conversations/" + thread.id));
+                      reveal(await api("/api/chat?conversation_id=" + thread.id));
                       if (changed)
                         setDocumentPolicy(
                           await workspace({ csrf: session.csrf_token }),

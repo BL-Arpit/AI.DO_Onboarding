@@ -40,11 +40,7 @@ function mock() {
     if (path === "/api/uploads") return ok({ id: "doc" });
     if (path === "/api/auth/session") return ok(session);
     if (path === "/api/schema") return ok(schema);
-    if (path === "/api/conversation-home")
-      return ok({ id: "chat", title: "Onboarding conversation" });
-    if (path === "/api/conversations")
-      return ok({ conversations: [{ id: "chat", title: "Saved chat" }] });
-    if (path === "/api/conversations/chat")
+    if (path === "/api/chat" || (path === "/api/chat?conversation_id=chat" && options.method !== "POST"))
       return ok({
         id: "chat",
         has_more: false,
@@ -67,7 +63,7 @@ function mock() {
             : []),
         ],
       });
-    if (path === "/api/conversations/chat/turn")
+    if (path === "/api/chat?conversation_id=chat")
       return ok({
         id: "chat",
         messages: [
@@ -132,7 +128,7 @@ it("keeps the original actions menu while sending tasks through the model and co
   );
   fireEvent.click(screen.getByRole("button", { name: "Appoint HR admin" }));
   await screen.findByText("Review before confirming");
-  const turn = fetch.mock.calls.find(([p]) => p.endsWith("/turn"));
+  const turn = fetch.mock.calls.find(([p, opts]) => p.startsWith("/api/chat?") && opts.method === "POST");
   expect(JSON.parse(turn[1].body)).toEqual({
     text: "Appoint HR",
     action: "appoint",
@@ -143,7 +139,7 @@ it("keeps the original actions menu while sending tasks through the model and co
     ([p]) => p === "/api/actions/opaque/confirm",
   );
   expect(call[1].headers["X-CSRF-Token"]).toBe("csrf");
-  expect(fetch.mock.calls.filter(([p]) => p.endsWith("/turn")).length).toBe(1);
+  expect(fetch.mock.calls.filter(([p, opts]) => p.startsWith("/api/chat?") && opts.method === "POST").length).toBe(1);
 });
 it("signs out through the existing authenticated endpoint", async () => {
   const fetch = mock();
@@ -178,9 +174,9 @@ it("selects configured remote Ollama without sending endpoints or secrets from t
     );
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     await waitFor(() =>
-      expect(fetch.mock.calls.some(([p]) => p.endsWith("/turn"))).toBe(true),
+      expect(fetch.mock.calls.some(([p, opts]) => p.startsWith("/api/chat?") && opts.method === "POST")).toBe(true),
     );
-    const call = fetch.mock.calls.find(([p]) => p.endsWith("/turn"));
+    const call = fetch.mock.calls.find(([p, opts]) => p.startsWith("/api/chat?") && opts.method === "POST");
     expect(JSON.parse(call[1].body)).toEqual({
       text: "Who am I?",
       provider: "ollama",
@@ -260,7 +256,7 @@ it("reopens a closed employee drawer from its saved reply", async () => {
   fetch.mockImplementation((url, options) => {
     if (url === "/api/sheets/employees")
       return ok({ filename: "Employees", rows: [{ name: "Ada" }] });
-    if (url === "/api/conversations/chat")
+    if (url === "/api/chat")
       return ok({
         id: "chat",
         messages: [

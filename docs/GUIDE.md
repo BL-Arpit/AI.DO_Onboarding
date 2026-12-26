@@ -27,11 +27,8 @@ Use the session cookie and X-CSRF-Token for authenticated POST requests. Login a
 | POST | `/api/auth/password` | Change old_password to new_password |
 | GET | `/api/auth/google/start` | Start Google sign-in |
 | GET | `/api/auth/google/callback` | Verify state and code, then redirect |
-| POST | `/api/conversations` | Create a new private conversation |
-| GET | `/api/conversation-home` | Find or create a private conversation |
-| GET | `/api/conversations/{key}` | Read messages with optional cursor |
-| POST | `/api/conversations/{key}/turn` | Send text and optional provider |
-| GET | `/api/config/history` | Configuration snapshot IDs |
+| GET | `/api/chat` | Open latest history or supply conversation_id and cursor |
+| POST | `/api/chat` | Send text with conversation_id in the query or start a new thread with {"action":"new"} |
 | GET | `/api/proposals/pending` | Pending reviews for current actor |
 | GET | `/health` | Process readiness |
 | GET | `/api/schema` | Permitted operations and model profiles |
@@ -39,10 +36,8 @@ Use the session cookie and X-CSRF-Token for authenticated POST requests. Login a
 | GET | `/api/files/{key}` | Download an authorized generated offer |
 | POST | `/api/proposals` | Preview operation and input |
 | POST | `/api/actions/{key}/{verb}` | Confirm or cancel a proposal |
-| GET | `/api/setup` | Read configured company and revision |
-| POST | `/api/setup/draft` | Request a model-assisted schema suggestion |
-| POST | `/api/setup/preview` | Check settings and invitations without writes |
-| POST | `/api/setup` | Revalidate and commit an approved draft |
+| GET | `/api/setup` | Read settings or use history=true for snapshot IDs |
+| POST | `/api/setup` | Preview markdown with optional request. Send reviewed markdown with confirm=true and no request to commit |
 | GET | `/api/hr/documents` | List authorized documents |
 | GET | `/api/hr/documents/{key}` | Render a permitted page |
 | GET | `/api/sheets/{key}` | Read authorized workbook or employee rows |

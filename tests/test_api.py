@@ -104,8 +104,8 @@ def test_identity_is_local(client, monkeypatch):
     def forbidden(request):
         pytest.fail("Authenticated identity should not require inference")
     monkeypatch.setattr(app.state, "transport", httpx.MockTransport(forbidden), raising=False)
-    key = client.get("/api/conversation-home").json()["id"]
-    result = client.post(f"/api/conversations/{key}/turn", json={"text": "Who am I?"})
+    key = client.get("/api/chat").json()["id"]
+    result = client.post(f"/api/chat?conversation_id={key}", json={"text": "Who am I?"})
     assert result.json()["messages"][-1]["text"] == "Signed in as hr_admin (hr admin)."
 
 
@@ -136,9 +136,9 @@ def test_chat(client, monkeypatch):
     monkeypatch.setattr(
         app.state, "transport", httpx.MockTransport(model), raising=False
     )
-    key = client.get("/api/conversation-home").json()["id"]
-    url = "/api/conversations/" + key
-    r = client.post(url + "/turn", json={"text": "Please retrieve my current profile"})
+    key = client.get("/api/chat").json()["id"]
+    url = "/api/chat?conversation_id=" + key
+    r = client.post(url, json={"text": "Please retrieve my current profile"})
     assert r.status_code == 200, r.text
     assert r.json()["messages"][-1]["text"] == "Signed in." and len(count) == 2
     login(client, "employee")
@@ -273,9 +273,9 @@ def test_approval_from_chat(client, monkeypatch):
     monkeypatch.setattr(
         app.state, "transport", httpx.MockTransport(model), raising=False
     )
-    key = client.get("/api/conversation-home").json()["id"]
-    path = "/api/conversations/" + key
-    msg = client.post(path + "/turn", json={"text": "Add a person"}).json()["messages"][
+    key = client.get("/api/chat").json()["id"]
+    path = "/api/chat?conversation_id=" + key
+    msg = client.post(path, json={"text": "Add a person"}).json()["messages"][
         -1
     ]
     card = msg["data"][0]
@@ -298,7 +298,7 @@ def test_sheet(client, monkeypatch):
     ws.append(["Second", "sample@example.org", None])
     f = io.BytesIO()
     book.save(f)
-    thread = client.get("/api/conversation-home").json()["id"]
+    thread = client.get("/api/chat").json()["id"]
     payload = dict(
         thread_id=thread,
         filename="new.xlsx",
@@ -329,7 +329,7 @@ def test_sheet(client, monkeypatch):
         app.state, "transport", httpx.MockTransport(model), raising=False
     )
     r = client.post(
-        "/api/conversations/" + thread + "/turn",
+        "/api/chat?conversation_id=" + thread,
         json=dict(provider="groq", sheet_id=source, review_sheet=True, text="Review"),
     )
     assert r.json()["messages"][-1]["text"] == "Duplicate found"
@@ -350,9 +350,9 @@ def test_employee_panel(client, monkeypatch):
     monkeypatch.setattr(
         app.state, "transport", httpx.MockTransport(model), raising=False
     )
-    key = client.get("/api/conversation-home").json()["id"]
+    key = client.get("/api/chat").json()["id"]
     turn = client.post(
-        f"/api/conversations/{key}/turn", json={"text": "Show employee table"}
+        f"/api/chat?conversation_id={key}", json={"text": "Show employee table"}
     ).json()
     assert turn["open_sheet"] == "employees"
     last = turn["messages"][-1]
@@ -432,10 +432,10 @@ def test_reopen_without_tool_call(client, monkeypatch):
     monkeypatch.setattr(
         app.state, "transport", httpx.MockTransport(model), raising=False
     )
-    key = client.get("/api/conversation-home").json()["id"]
-    path = f"/api/conversations/{key}"
+    key = client.get("/api/chat").json()["id"]
+    path = f"/api/chat?conversation_id={key}"
     for prompt in ["Open employee table", "Show it again", "Reopen the drawer"]:
-        result = client.post(path + "/turn", json={"text": prompt}).json()
+        result = client.post(path, json={"text": prompt}).json()
         assert result.get("open_sheet") == "employees", result
         assert client.get(path).json()["messages"][-1]["data"] == [
             {"type": "employee_panel"}
@@ -508,7 +508,7 @@ def test_owner_hr_setup(client):
     # The wizard submits headings and fields without helper sentences.
     text = "\n".join(line for line in text.splitlines() if line.startswith("## ") or ":" in line)
     body = {"markdown": text, "revision": editor["revision"]}
-    assert client.post("/api/setup/preview", json=body).json()["invites"] == []
+    assert client.post("/api/setup", json=body).json()["invites"] == []
     assert client.post("/api/setup", json={**body, "confirm": True}).is_success
     assert client.get("/api/hr/documents").is_success
     assert add(client).is_success
@@ -518,9 +518,9 @@ def test_cache_page_and_logout(client):
     from database import messages
     db = app.state.db
     cache = app.state.conversation_cache
-    key = client.get("/api/conversation-home").json()["id"]
-    url = f"/api/conversations/{key}"
-    result = client.post(url+"/turn", json={"text":"Who am I?"}).json()
+    key = client.get("/api/chat").json()["id"]
+    url = f"/api/chat?conversation_id={key}"
+    result = client.post(url, json={"text":"Who am I?"}).json()
     assert client.get(url).json() == result
     assert cache.get(("t","0",key))
     assert not cache.get(("other","0",key))
@@ -571,8 +571,33 @@ def test_failed_inference_releases_lease(client, monkeypatch):
     def fail(*args):
         raise RuntimeError("unavailable")
     monkeypatch.setattr("chat.run",fail)
-    key = client.get("/api/conversation-home").json()["id"]
+    key = client.get("/api/chat").json()["id"]
     with pytest.raises(RuntimeError,match="unavailable"):
-        client.post(f"/api/conversations/{key}/turn",json={"text":"Hello"})
+        client.post(f"/api/chat?conversation_id={key}",json={"text":"Hello"})
     with app.state.db.engine.connect() as conn:
         assert conn.scalar(select(threads.c.lease).where(threads.c.id == key)) == 0
+
+
+def test_chat_start_and_resume(client):
+    """Load history on first access and preserve access to earlier private chats."""
+    first = client.get("/api/chat").json()
+    assert "messages" in first
+    assert client.get("/api/chat").json()["id"] == first["id"]
+    fresh = client.post("/api/chat", json={"action": "new"}).json()
+    assert fresh["id"] != first["id"] and fresh["messages"] == []
+    assert client.get("/api/chat", params={"conversation_id": first["id"]}).json() == first
+    assert client.post("/api/chat", json={"text": "Missing thread"}).status_code == 422
+
+
+def test_setup_review_boundary(client, monkeypatch):
+    """Reject unreviewed edits and validate generated forms without committing them."""
+    login(client, "owner")
+    editor = client.get("/api/setup").json()
+    history = client.get("/api/setup?history=true").json()
+    assert isinstance(history, list)
+    body = dict(markdown=editor["template"], revision=editor["revision"], request="Add a field")
+    assert client.post("/api/setup", json={**body, "confirm": True}).status_code == 422
+    monkeypatch.setattr("schema_agent.propose_schema", lambda req, draft: {"markdown": draft.markdown})
+    preview = client.post("/api/setup", json=body).json()
+    assert preview["markdown"] == body["markdown"] and "invites" in preview
+    assert client.get("/api/setup?history=true").json() == history

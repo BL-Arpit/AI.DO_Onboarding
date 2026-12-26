@@ -48,7 +48,7 @@ def test_first_run(tmp_path, monkeypatch, legacy):
         db = app.state.db
         md = cl.get("/api/auth/session").json()["setup"]["template"]
         assert cl.get("/api/schema").status_code == 409
-        assert cl.get("/api/conversation-home").status_code == 409
+        assert cl.get("/api/chat").status_code == 409
 
         def send(text):
             return cl.post("/api/setup", json={"markdown": text, "confirm": True})
@@ -79,7 +79,7 @@ def test_first_run(tmp_path, monkeypatch, legacy):
             assert len(c.execute(select(db.users)).all()) == 2
         md = md.replace("Table: None", "Table: equipment | asset text, issued date")
         def preview(text):
-            return cl.post("/api/setup/preview", json={"markdown": text})
+            return cl.post("/api/setup", json={"markdown": text})
 
         single = md.replace("Chris | chris@example.org", "None")
         assert preview(single).json() == {"accounts": 2, "invites": ["sam@example.org", "kim@example.org"]}

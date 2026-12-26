@@ -41,7 +41,7 @@ export function useAttachment({
       const current = await uploadFile(api, thread.id, file, kind, provider);
       if (current.sheet) {
         openSheet(current.sheet.id);
-        reveal(await api("/api/conversations/" + thread.id));
+        reveal(await api("/api/chat?conversation_id=" + thread.id));
       } else reveal(current);
       setFile(null);
     });

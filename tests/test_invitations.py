@@ -20,9 +20,8 @@ def owner_chat(client, monkeypatch):
         "chat.run", lambda *a, **k: pytest.fail("unexpected model call")
     )
     path = (
-        "/api/conversations/"
-        + client.get("/api/conversation-home").json()["id"]
-        + "/turn"
+        "/api/chat?conversation_id="
+        + client.get("/api/chat").json()["id"]
     )
 
     def send(text, **kwargs):
@@ -68,10 +67,10 @@ def test_email_first(client, owner_chat):
 
 
 def test_role_check(client):
-    key = client.get("/api/conversation-home").json()["id"]
+    key = client.get("/api/chat").json()["id"]
     assert (
         client.post(
-            "/api/conversations/" + key + "/turn", json={"text": "Invite owner"}
+            "/api/chat?conversation_id=" + key, json={"text": "Invite owner"}
         ).status_code
         == 403
     )

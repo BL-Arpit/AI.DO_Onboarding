@@ -28,6 +28,7 @@ from context_builder import direct_intent
 from pipeline import MAX_MESSAGE_LENGTH, Turn, run
 from pydantic import BaseModel, Field
 from collections import OrderedDict
+from typing import Literal
 from threading import Lock
 from time import monotonic
 from fastapi import APIRouter, Request
@@ -103,36 +104,31 @@ def scoped_thread(connection, user, key, *, for_update=False):
     return thread
 
 
-@router.post("/api/conversations")
-@router.get("/api/conversation-home")
-@obs.traced("chat.home")
-def home(req: Request) -> dict:
-    """GET finds the latest thread or creates the first. POST starts a new thread."""
-    with req.app.state.db.engine.begin() as connection:
-        user = actor(req, connection)
-        thread = one(
-            connection,
-            select(threads)
-            .where(scoped(threads, user))
-            .order_by(threads.c.created.desc(), threads.c.id)
-            .limit(1),
-        )
-        if thread and req.method == "GET":
-            return {"id": thread.id}
-        throttle("threads" + user["id"], 10)
-        key = uid()
-        connection.execute(threads.insert().values(id=key, actor=user["id"], tenant=user["tenant"]))
-        if not thread:
-            for message in recent(req.app.state.db, connection, user):
-                if message.get("role") in ("user", "assistant"):
-                    append(
-                        connection,
-                        user,
-                        key,
-                        message["role"],
-                        str(message.get("content", ""))[:MAX_MESSAGE_LENGTH],
-                    )
-        return dict(id=key, messages=[])
+def resolve_thread(req, connection, user, *, new=False):
+    """Reuse the latest private thread or create one and import history on first use."""
+    thread = one(
+        connection,
+        select(threads)
+        .where(scoped(threads, user))
+        .order_by(threads.c.created.desc(), threads.c.id)
+        .limit(1),
+    )
+    if thread and not new:
+        return thread.id
+    throttle("threads" + user["id"], 10)
+    key = uid()
+    connection.execute(threads.insert().values(id=key, actor=user["id"], tenant=user["tenant"]))
+    if not thread:
+        for message in recent(req.app.state.db, connection, user):
+            if message.get("role") in ("user", "assistant"):
+                append(
+                    connection,
+                    user,
+                    key,
+                    message["role"],
+                    str(message.get("content", ""))[:MAX_MESSAGE_LENGTH],
+                )
+    return key
 
 
 class ConversationRepository:
@@ -236,14 +232,17 @@ class ConversationRepository:
         )
 
 
-@router.get("/api/conversations/{key}")
+@router.get("/api/chat")
 @obs.traced("chat.history")
-def conversation(req: Request, key: str, cursor: int | None = None) -> dict:
-    """Return an authorized page, newest page first and chronological within a page."""
-    with req.app.state.db.engine.connect() as connection:
+def conversation(req: Request, conversation_id: str | None = None, cursor: int | None = None) -> dict:
+    """Load the current chat or an authorized page of a specific conversation."""
+    with req.app.state.db.engine.begin() as connection:
         user = actor(req, connection)
-        scoped_thread(connection, user, key)
-        repo = ConversationRepository(connection, user, key, req.app.state.conversation_cache)
+        if conversation_id is None:
+            conversation_id = resolve_thread(req, connection, user)
+        else:
+            scoped_thread(connection, user, conversation_id)
+        repo = ConversationRepository(connection, user, conversation_id, req.app.state.conversation_cache)
         records = repo.read(cursor)
         if cursor is None:
             repo.cache.put(repo.scope, records)
@@ -508,9 +507,21 @@ class ConversationService:
             raise
 
 
-@router.post("/api/conversations/{key}/turn")
+class NewChat(BaseModel, extra="forbid"):
+    """Require an explicit command before starting a separate thread."""
+
+    action: Literal["new"]
+
+
+@router.post("/api/chat")
 @obs.traced("chat.turn")
-def turn(req: Request, key: str, message: MessageRequest) -> dict:
-    """Send a message and return the latest authorized conversation page."""
+def turn(req: Request, message: NewChat | MessageRequest, conversation_id: str | None = None) -> dict:
+    """Start a fresh conversation or send a message to the selected private thread."""
+    if isinstance(message, NewChat):
+        require(conversation_id is None, "Omit conversation_id for a new chat.", 422)
+        with req.app.state.db.engine.begin() as connection:
+            user = actor(req, connection)
+            return dict(id=resolve_thread(req, connection, user, new=True), messages=[])
+    require(conversation_id, "Select a conversation.", 422)
     require(message.text.strip(), "Enter a message.", 422)
-    return ConversationService(req, key, message).process()
+    return ConversationService(req, conversation_id, message).process()

@@ -5,7 +5,7 @@ import re
 import time
 import httpx
 from pydantic import BaseModel, Field
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import Request, HTTPException
 from auth import actor, throttle
 from database import RUNTIME, require
 from first_run import can_setup, complete, parse
@@ -14,12 +14,11 @@ from company_tables import identifier
 from providers import model_connection, complete as infer
 import telemetry as obs
 
-router = APIRouter(tags=["Company"])
 
 
 class SchemaDraft(BaseModel):
-    request: str = Field(max_length=12000, examples=["Track issued laptops by serial number."])
-    markdown: str | None = None
+    request: str | None = Field(default=None, max_length=12000, examples=["Track issued laptops by serial number."])
+    markdown: str | None = Field(default=None, max_length=16000)
     revision: int | None = None
 
 
@@ -77,7 +76,6 @@ def draft(base, request, plan, initial):
     return "\n".join(result),changes
 
 
-@router.post("/api/setup/draft")
 @obs.traced("schema.draft")
 def propose_schema(req: Request, body: SchemaDraft):
     """Propose additive schema changes without running generated SQL."""

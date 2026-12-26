@@ -95,7 +95,6 @@ app.include_router(auth.router)
 app.include_router(chat.router)
 app.include_router(sheets.router)
 app.include_router(document_preview.router)
-app.include_router(schema_agent.router)
 
 
 @app.middleware("http")
@@ -144,12 +143,7 @@ async def invalid_request(request, exc):
     return JSONResponse({"detail": f"Check {field}. {error['msg']}"}, 422)
 
 
-class SetupPreview(BaseModel):
-    markdown: str = Field(max_length=16000, description="Completed five-section setup form")
-    revision: int | None = None
-
-
-class SetupApproval(SetupPreview):
+class SetupRequest(schema_agent.SchemaDraft, extra="forbid"):
     confirm: StrictBool = False
 
 
@@ -165,58 +159,45 @@ class ProposalRequest(BaseModel):
 
 
 @app.get("/api/setup", tags=["Company"])
-def read_setup(req: Request):
+def read_setup(req: Request, history: bool = False):
     """Reconstruct the editable setup form and revision for an authorized administrator."""
     from company_setup import contents
     db = req.app.state.db
     with db.engine.connect() as c:
-        a = actor(req,c)
-        require(a["role"] in ("super_admin","owner"))
-        return contents(db,c,a)
-
-
-@app.post("/api/setup/preview", tags=["Company"])
-def preview_setup(req: Request, draft: SetupPreview):
-    """Validate company settings and list new invitees without provisioning."""
-    from first_run import prepare
-    db = req.app.state.db
-    with db.engine.connect() as c:
-        a = actor(req, c, True)
-        require(not a["must_change"])
-        *_, invites, people = prepare(db, c, a, draft.markdown, draft.revision)
-        return {"invites": [p["email"] for p in invites], "accounts": len(people)}
+        a = actor(req, c)
+        require(a["role"] in ("super_admin", "owner"))
+        if history:
+            return rows(
+                c, select(audit.c.id, audit.c.created)
+                .where(audit.c.tenant == a["tenant"], audit.c.event == "config.snapshot")
+                .order_by(audit.c.created.desc()),
+            )
+        return contents(db, c, a)
 
 
 @app.post("/api/setup", tags=["Company"])
 @obs.traced("workspace.setup")
-def setup(req: Request, draft: SetupApproval, background: BackgroundTasks):
-    """Commit the approved configuration and schedule invitations after commit."""
+def setup(req: Request, draft: SetupRequest, background: BackgroundTasks):
+    """Preview optional model edits or commit only the explicitly approved Markdown."""
     import first_run
     db = req.app.state.db
+    proposal = {}
+    if draft.request is not None:
+        require(not draft.confirm, "Preview suggestions before confirming.", 422)
+        proposal = schema_agent.propose_schema(req, draft)
+        if draft.markdown is None:
+            return proposal
+    require(draft.markdown, "Provide the setup form.", 422)
     with db.engine.begin() as c:
         a = actor(req, c, True)
         require(not a["must_change"], "Change your temporary password first.")
-        require(draft.confirm, "Confirm company setup.", 422)
+        if not draft.confirm:
+            *_, invites, people = first_run.prepare(db, c, a, proposal.get("markdown", draft.markdown), draft.revision)
+            return {**proposal, "invites": [p["email"] for p in invites], "accounts": len(people)}
         batch = first_run.create(db, c, a, draft.markdown, draft.revision)
     if batch:
         background.add_task(deliver, db, batch)
     return {"queued": len(batch)}
-
-
-@app.get("/api/config/history", tags=["Company"])
-@obs.traced("config.history")
-def revisions(req: Request):
-    """List configuration snapshots for the current workspace."""
-    db = req.app.state.db
-    with db.engine.connect() as c:
-        a = actor(req, c)
-        require(a["role"] in ("super_admin", "owner"))
-        return rows(
-            c,
-            select(audit.c.id, audit.c.created)
-            .where(audit.c.tenant == a["tenant"], audit.c.event == "config.snapshot")
-            .order_by(audit.c.created.desc()),
-        )
 
 
 @app.get("/api/proposals/pending", tags=["Approvals"])

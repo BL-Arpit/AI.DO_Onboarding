@@ -57,7 +57,7 @@ export async function uploadFile(api, id, file, kind, provider) {
     body: { filename: file.name, base64, thread_id: id },
   });
   if (staged.mime === "application/vnd.ms-excel") return { sheet: staged };
-  return api("/api/conversations/" + encodeURIComponent(id) + "/turn", {
+  return api("/api/chat?conversation_id=" + encodeURIComponent(id), {
     method: "POST",
     body: {
       ...(provider ? { provider } : {}),
