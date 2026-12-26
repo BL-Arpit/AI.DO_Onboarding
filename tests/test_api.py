@@ -100,6 +100,15 @@ def test_roles(client):
     assert client.post("/api/actions/" + key + "/confirm", json={}).status_code == 409
 
 
+def test_identity_is_local(client, monkeypatch):
+    def forbidden(request):
+        pytest.fail("Authenticated identity should not require inference")
+    monkeypatch.setattr(app.state, "transport", httpx.MockTransport(forbidden), raising=False)
+    key = client.get("/api/conversation-home").json()["id"]
+    result = client.post(f"/api/conversations/{key}/turn", json={"text": "Who am I?"})
+    assert result.json()["messages"][-1]["text"] == "Signed in as hr_admin (hr admin)."
+
+
 def test_chat(client, monkeypatch):
     count = []
 
@@ -129,7 +138,7 @@ def test_chat(client, monkeypatch):
     )
     key = client.get("/api/conversation-home").json()["id"]
     url = "/api/conversations/" + key
-    r = client.post(url + "/turn", json={"text": "Who am I?"})
+    r = client.post(url + "/turn", json={"text": "Please retrieve my current profile"})
     assert r.status_code == 200, r.text
     assert r.json()["messages"][-1]["text"] == "Signed in." and len(count) == 2
     login(client, "employee")
@@ -418,9 +427,7 @@ def test_policy_and_queries(client, monkeypatch):
 
 def test_reopen_without_tool_call(client, monkeypatch):
     def model(req):
-        return httpx.Response(
-            200, json={"choices": [{"message": {"content": "Here it is."}}]}
-        )
+        pytest.fail("Reopening an authorized preview should not invoke the model")
 
     monkeypatch.setattr(
         app.state, "transport", httpx.MockTransport(model), raising=False
@@ -505,3 +512,67 @@ def test_owner_hr_setup(client):
     assert client.post("/api/setup", json={**body, "confirm": True}).is_success
     assert client.get("/api/hr/documents").is_success
     assert add(client).is_success
+
+
+def test_cache_page_and_logout(client):
+    from database import messages
+    db = app.state.db
+    cache = app.state.conversation_cache
+    key = client.get("/api/conversation-home").json()["id"]
+    url = f"/api/conversations/{key}"
+    result = client.post(url+"/turn", json={"text":"Who am I?"}).json()
+    assert client.get(url).json() == result
+    assert cache.get(("t","0",key))
+    assert not cache.get(("other","0",key))
+    assert not cache.get(("t","1",key))
+    with db.engine.begin() as conn:
+        conn.execute(messages.insert(), [
+            dict(thread=key, actor="0", tenant="t", role="user",
+                 payload=json.dumps({"text":str(i),"data":[]})) for i in range(44)])
+    latest = client.get(url).json()
+    assert len(latest["messages"]) == 40 and latest["messages"][-1]["text"] == "43"
+    earlier = client.get(url,params={"cursor":latest["next_cursor"]}).json()
+    assert len(earlier["messages"]) == 6
+    assert client.post("/api/auth/logout",json={}).is_success
+    assert not cache.entries
+
+
+def test_cache_bounds():
+    from chat import HistoryCache
+    from types import SimpleNamespace
+    cache = HistoryCache(capacity=1, max_bytes=128)
+    data = [SimpleNamespace(payload='{"text":"hello","data":[]}')]
+    cache.put("a", data)
+    cache.put("b", data)
+    assert not cache.get("a") and cache.get("b")
+    for payload in ({"invite_state":{"email":"private"}}, {"text":"x"*150},
+                    {"data":[{"type":"action_proposal"}]}):
+        cache.put("b", [SimpleNamespace(payload=json.dumps(payload))])
+        assert not cache.get("b")
+    cache.ttl = 0
+    cache.put("b",data)
+    assert not cache.get("b")
+
+
+def test_registered_commands_and_swagger():
+    from operations import Plan
+    from database import rules
+    declared = {step["command"] for spec in rules["operations"].values() for step in spec["steps"]}
+    assert declared == set(Plan.COMMANDS) | {"operation.sequence"}
+    schema = app.openapi()
+    assert "LoginRequest" in schema["components"]["schemas"]
+    assert "MessageRequest" in schema["components"]["schemas"]
+    assert all("tags" in method for path, routes in schema["paths"].items()
+               if path.startswith("/api/") for method in routes.values())
+
+
+def test_failed_inference_releases_lease(client, monkeypatch):
+    from database import threads
+    def fail(*args):
+        raise RuntimeError("unavailable")
+    monkeypatch.setattr("chat.run",fail)
+    key = client.get("/api/conversation-home").json()["id"]
+    with pytest.raises(RuntimeError,match="unavailable"):
+        client.post(f"/api/conversations/{key}/turn",json={"text":"Hello"})
+    with app.state.db.engine.connect() as conn:
+        assert conn.scalar(select(threads.c.lease).where(threads.c.id == key)) == 0

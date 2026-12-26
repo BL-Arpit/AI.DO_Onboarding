@@ -6,6 +6,7 @@ import telemetry as obs
 import json, time, logging
 from typing import TypedDict
 import httpx
+from langgraph.runtime import Runtime
 from langgraph.graph import StateGraph, START, END
 from jsonschema import Draft202012Validator, ValidationError
 from providers import complete, provider_failure, fallback_profiles, transient
@@ -40,6 +41,7 @@ def run_graph(
     request_timeout,
     metrics,
 ):
+    """Run inference with per-request budgets, validators and tool results."""
     selected, model, key, *_ = profile
     if selected == "groq":
         import os
@@ -49,12 +51,9 @@ def run_graph(
             ("max_turn_tokens", "GROQ_TURN_TOKENS"),
             ("output_tokens", "GROQ_OUTPUT_TOKENS"),
         ):
-            settings[field] = min(
-                settings[field], max(1, int(os.getenv(var, settings[field])))
-            )
+            settings[field] = min(settings[field], max(1, int(os.getenv(var, settings[field]))))
     validators = {
-        f["function"]["name"]: Draft202012Validator(f["function"]["parameters"])
-        for f in functions
+        f["function"]["name"]: Draft202012Validator(f["function"]["parameters"]) for f in functions
     }
     cache = {}
     alternatives = fallback_profiles(profile, settings)
@@ -79,9 +78,7 @@ def run_graph(
         if state["steps"] >= settings["max_steps"] or time.monotonic() >= deadline:
             return limit()
         history = state["messages"]
-        estimated = (
-            len(json.dumps(history).encode()) + len(json.dumps(functions).encode()) + 2
-        ) // 3
+        estimated = (len(json.dumps(history).encode()) + len(json.dumps(functions).encode()) + 2) // 3
         available = settings["max_turn_tokens"] - state["usage"] - estimated
         if available <= 0:
             return limit()
@@ -90,13 +87,20 @@ def run_graph(
         while True:
             try:
                 result = complete(
-                    client, profile, history, functions, budget, deadline,
-                    request_timeout, metrics,
+                    client,
+                    profile,
+                    history,
+                    functions,
+                    budget,
+                    deadline,
+                    request_timeout,
+                    metrics,
                 )
                 break
             except httpx.HTTPError as exc:
                 rejected_fallback = (
-                    profile[0] != selected and isinstance(exc, httpx.HTTPStatusError)
+                    profile[0] != selected
+                    and isinstance(exc, httpx.HTTPStatusError)
                     and exc.response.status_code in (400, 422)
                 )
                 if (transient(exc) or rejected_fallback) and time.monotonic() < deadline:
@@ -111,9 +115,7 @@ def run_graph(
         choice = result["choices"][0]
         msg = choice["message"]
         calls = msg.get("tool_calls") or []
-        used = int(
-            (result.get("usage") or {}).get("total_tokens") or estimated + budget
-        )
+        used = int((result.get("usage") or {}).get("total_tokens") or estimated + budget)
         update = dict(usage=state["usage"] + max(1, used), steps=state["steps"] + 1)
         if not calls:
             text = msg.get("content")
@@ -134,18 +136,14 @@ def run_graph(
         if (
             not isinstance(calls, list)
             or len(calls) > settings["max_steps"]
-            or any(
-                not isinstance(c, dict) or not isinstance(c.get("id"), str)
-                for c in calls
-            )
+            or any(not isinstance(c, dict) or not isinstance(c.get("id"), str) for c in calls)
         ):
             return stop("invalid_calls", "The model returned invalid tool calls.")
         return dict(
             **update,
             status="tools",
             calls=calls,
-            messages=history
-            + [dict(role="assistant", content=msg.get("content"), tool_calls=calls)]
+            messages=history + [dict(role="assistant", content=msg.get("content"), tool_calls=calls)],
         )
 
     @obs.traced("graph.execute")
@@ -172,40 +170,33 @@ def run_graph(
                         output = dispatch(name, args)
                     except (KeyError, ValueError, TypeError):
                         logging.exception("Tool execution failed")
-                        output = {
-                            "error": "Tool execution failed. Check the request trace."
-                        }
-                    if (
-                        name in {"read_file", "discover", "get_current_user"}
-                        and "error" not in output
-                    ):
+                        output = {"error": "Tool execution failed. Check the request trace."}
+                    if name in {"read_file", "discover", "get_current_user"} and "error" not in output:
                         cache[signature] = output
             except (KeyError, ValueError, TypeError, ValidationError):
-                output = {
-                    "error": "Unknown tool or invalid arguments. Check the tool schema."
-                }
+                output = {"error": "Unknown tool or invalid arguments. Check the tool schema."}
             except httpx.HTTPError:
                 return dict(
                     **stop(
                         "platform_error",
                         "Tool request interrupted. Review pending changes before retrying.",
                     ),
-                    cards=cards
+                    cards=cards,
                 )
             card = output.get("ui") if isinstance(output, dict) else None
-            if (
-                card
-                and card not in cards
-                and (card.get("kind") != "table" or card.get("rows"))
-            ):
+            if card and card not in cards and (card.get("kind") != "table" or card.get("rows")):
                 cards.append(card)
             if isinstance(output, dict) and output.get("proposal"):
                 return dict(status="review", cards=cards)
             # Keep the display copy out of model context when structured data is present.
             if card and len(output) > 1:
                 output = {k: v for k, v in output.items() if k != "ui"}
-            if (card and len(functions) == 1 and name in {"list_accounts", "list_deliveries"}
-                    and isinstance(output.get("rows"), list)):
+            if (
+                card
+                and len(functions) == 1
+                and name in {"list_accounts", "list_deliveries"}
+                and isinstance(output.get("rows"), list)
+            ):
                 output = {"rows_displayed": len(output["rows"]), "table_supplied": True}
             text = json.dumps(output, ensure_ascii=False, separators=(",", ":"))
             if len(text) > settings["tool_chars"]:
@@ -213,28 +204,40 @@ def run_graph(
             history.append(dict(role="tool", tool_call_id=call["id"], content=text))
         return dict(status="model", cards=cards, messages=history)
 
-    graph = StateGraph(State)
-    graph.add_node("infer", model_step)
-    graph.add_node("execute", tools_step)
+    state = WORKFLOW.invoke(
+        dict(messages=messages, cards=[], usage=0, steps=0),
+        context={"infer": model_step, "execute": tools_step},
+        config={"recursion_limit": settings["max_steps"] * 2 + 5},
+    )
+    metrics.update(status=state["status"], tokens=state["usage"], steps=state["steps"])
+    return finish(state)
+
+
+def build_graph():
+    """Compile the routing topology once. Runtime context owns all mutable turn data."""
+
+    def infer_node(state: State, runtime: Runtime[dict]):
+        return runtime.context["infer"](state)
+
+    def execute_node(state: State, runtime: Runtime[dict]):
+        return runtime.context["execute"](state)
+
+    graph = StateGraph(State, context_schema=dict)
+    graph.add_node("infer", infer_node)
+    graph.add_node("execute", execute_node)
     # The platform owns the persistent proposal, expiry and authenticated resume.
     graph.add_node(
         "review",
-        obs.traced("graph.review")(
-            lambda state: dict(answer="Review the proposed change below.")
-        ),
+        obs.traced("graph.review")(lambda state: dict(answer="Review the proposed change below.")),
     )
     graph.add_edge(START, "infer")
-    graph.add_conditional_edges(
-        "infer", lambda s: "execute" if s["status"] == "tools" else END
-    )
+    graph.add_conditional_edges("infer", lambda s: "execute" if s["status"] == "tools" else END)
     graph.add_conditional_edges(
         "execute",
         lambda s: {"model": "infer", "review": "review"}.get(s["status"], END),
     )
     graph.add_edge("review", END)
-    state = graph.compile().invoke(
-        dict(messages=messages, cards=[], usage=0, steps=0),
-        config={"recursion_limit": settings["max_steps"] * 2 + 5},
-    )
-    metrics.update(status=state["status"], tokens=state["usage"], steps=state["steps"])
-    return finish(state)
+    return graph.compile()
+
+
+WORKFLOW = build_graph()

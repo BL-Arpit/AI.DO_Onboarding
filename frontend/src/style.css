@@ -560,35 +560,6 @@ input[type="checkbox"] {
   border: 1px solid #dedbd6;
   border-radius: 12px;
 }
-.organization-picker {
-  background: #f5f3f0;
-  border: 1px solid #dedbd6;
-  border-radius: 12px;
-  padding: 15px;
-  margin: 0 0 12px;
-  max-height: 240px;
-  overflow: auto;
-}
-.organization-picker .card-heading {
-  justify-content: space-between;
-}
-.organization-picker h3 {
-  font-size: 12px;
-  margin: 0;
-}
-.organization-picker > button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 11px;
-  width: 100%;
-  padding: 12px 0;
-  text-align: left;
-  border-top: 1px solid #dedbd6;
-}
-.organization-picker > button svg:last-child {
-  margin-left: auto;
-}
 .app-loading {
   height: 100dvh;
   display: flex;

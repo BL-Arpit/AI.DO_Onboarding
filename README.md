@@ -4,7 +4,8 @@ One FastAPI service handles browser requests, sessions, file processing, databas
 
 ## Deploy to Render
 
-See docs/UPDATE.md for database migration and policy rollout.
+Read [Operations](docs/OPERATIONS.md) for deployment, database migration and troubleshooting.
+[Application guide](docs/GUIDE.md) covers workspace setup, the API and command dispatch.
 
 Use the root Dockerfile. Clear any Docker command override. Set health check path to /health. Use a staging copy of the existing PostgreSQL database for the first deployment. Keep DATABASE_LAYOUT=existing and DATABASE_URL. Existing mode requires populated AI.DO users and employees tables. It adds aido_py_* support tables and updates native users and employees when reviewed operations are committed. The database role needs table-creation permissions. Sessions are new. Sign in again.
 
@@ -20,14 +21,14 @@ For Ollama supply LLM_PROVIDER=ollama, OLLAMA_MODEL=qwen2.5:7b and OLLAMA_BASE_U
 | auth.py, accounts.py | Session checks, Google OAuth, account changes and SMTP |
 | database.py, repository.py | SQLAlchemy tables, database reflection, record scopes and versions |
 | history.py, chat.py | Private thread history, per-turn lease and chat response |
-| pipeline.py, workflow.py | Construct and execute the LangGraph turn |
+| pipeline.py, workflow.py | Run a shared compiled graph with request-local context |
 | providers.py, context_builder.py | Model connection, bounded history and tool selection |
 | tools.py, policy.py | Tool dispatch, blueprint checks and authorization |
 | operations.py | Preview through rollback, single-use approval and atomic commit |
 | documents.py | PDF, images, Word and Excel processing |
 | telemetry.py | Workflow timing, token estimates and retry counts |
 
-config/PROMPTS.md contains system prompts and tool instructions. config/tools.json contains the tool schemas. config/blueprint.json contains role and operation definitions. config/company.json holds the default organization settings. config/runtime.json defines model budgets. frontend/ contains the React client.
+config/first-run.md defines the five company setup sections. config/PROMPTS.md contains system prompts and tool instructions. config/tools.json contains the tool schemas. config/blueprint.json contains role and operation definitions. config/company.json holds the default organization settings. config/runtime.json defines model budgets. frontend/ contains the React client.
 
 ## Compatibility boundaries
 

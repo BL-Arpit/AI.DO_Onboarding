@@ -1,9 +1,0 @@
-# Excel workspace
-
-Upload Excel with + → Upload document → Upload. The first worksheet opens in the same read-only panel as the employee directory. Search, expand or open the preview in a new tab. Opening another sheet replaces the current preview. No edits or copies are saved. Use unique headers. Limits are 2,000 data rows, 100 columns and 10 MB. Import up to 100 employees at once.
-
-Review with AI checks all rows locally for missing required fields and duplicate emails. Only the counts, row numbers, missing field names and up to twelve issue examples are used as review context. No tools are available to that review. Ordinary chat can request authorized cell data through read_file in bounded batches. Ask for an import explicitly and check the proposed changes before confirming.
-
-GET /api/sheets/{key} returns extracted data to the uploader. Raw uploads are excluded from the download route. Authorized users can still copy visible values. Generated offer artifacts retain separate access.
-
-Groq and Ollama use a shared estimated turn budget of 20,000 tokens and a response cap of 1,200 per model call. GROQ_TURN_TOKENS and GROQ_OUTPUT_TOKENS can lower those defaults. These settings do not enforce account-wide daily or per-minute quotas.

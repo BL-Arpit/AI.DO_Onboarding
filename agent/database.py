@@ -31,6 +31,7 @@ def config(name):
     return data
 
 
+RUNTIME = config("runtime")
 rules = config("blueprint")
 defaults = config("company")
 

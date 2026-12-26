@@ -35,8 +35,12 @@ def permitted(repo, name):
     spec = rules["operations"].get(name)
     if not spec:
         return False
-    owner_hr = (repo.a["role"] == "owner" and name.startswith(("employee.", "onboarding.", "document."))
-                and "hr_admin" in spec["roles"] and repo.cfg["access"].get("owner_hr"))
+    owner_hr = (
+        repo.a["role"] == "owner"
+        and name.startswith(("employee.", "onboarding.", "document."))
+        and "hr_admin" in spec["roles"]
+        and repo.cfg["access"].get("owner_hr")
+    )
     if repo.a["role"] not in spec["roles"] and not owner_hr:
         return False
     if name == "configuration.publish_document":
@@ -51,7 +55,14 @@ def permitted(repo, name):
     )
 
 
+SECONDS_PER_DAY = 86_400
+MAX_IMPORT_ROWS = 100
+MAX_PLAN_DEPTH = 2
+
+
 class Plan(Repository):
+    """Execute a validated operation in the caller's preview or commit transaction."""
+
     def __init__(self, *args):
         super().__init__(*args)
         self.deliveries = []
@@ -59,40 +70,17 @@ class Plan(Repository):
         self.artifact = None
 
     @obs.traced("operation")
-    def apply(self, name, b, depth=0):
-        require(depth <= 2 and permitted(self, name), "Operation unavailable.")
+    def apply(self, name: str, payload: dict, depth: int = 0):
+        """Validate permissions and input before running blueprint steps."""
+        require(depth <= MAX_PLAN_DEPTH and permitted(self, name), "Operation unavailable.")
         obs.annotate(operation=name if name in rules["operations"] else "unknown")
         spec = rules["operations"][name]
-        validate(spec["schema"], b)
+        validate(spec["schema"], payload)
         if name == "plan.execute":
-            require(not depth)
-            outputs = []
-
-            def resolve(v):
-                if isinstance(v, dict) and set(v) == {"from_step", "field"}:
-                    v = {"$ref": str(v["from_step"]) + "." + v["field"]}
-                if isinstance(v, dict) and set(v) == {"$ref"}:
-                    n, _, field = v["$ref"].partition(".")
-                    require(
-                        n.isdigit() and int(n) < len(outputs), "Invalid reference.", 422
-                    )
-                    return path(outputs[int(n)], field)
-                if isinstance(v, dict):
-                    return {k: resolve(value) for k, value in v.items()}
-                if isinstance(v, list):
-                    return [resolve(i) for i in v]
-                return v
-
-            for step in b["steps"]:
-                outputs.append(
-                    self.apply(step["operation"], resolve(step["input"]), depth + 1)
-                )
-            return outputs
+            return self._sequence(payload, depth)
         if name in ("employee.create", "employee.update", "request.create"):
-            values = b.get("values", b.get("changes", {})) or {}
-            allowed = {f["key"] for f in self.cfg["fields"]} - set(
-                rules["protected_fields"]
-            )
+            values = payload.get("values", payload.get("changes", {})) or {}
+            allowed = {f["key"] for f in self.cfg["fields"]} - set(rules["protected_fields"])
             require(
                 isinstance(values, dict) and set(values) <= allowed,
                 "Unknown or protected employee field.",
@@ -105,24 +93,27 @@ class Plan(Repository):
             if values.get("department"):
                 listed = self.cfg["company"].get("departments", "")
                 if listed and listed.lower() != "none":
-                    require(values["department"] in [d.strip() for d in listed.split(",")],
-                            "Use a department from company setup.", 422)
+                    require(
+                        values["department"] in [d.strip() for d in listed.split(",")],
+                        "Use a department from company setup.",
+                        422,
+                    )
             if "email" in values:
                 validate({"type": "string", "format": "email"}, values["email"])
-        ctx = dict(
+        context = dict(
             actor=self.a,
-            input=b,
+            input=payload,
             steps={},
             config=self.cfg,
             now=int(time.time() * 1000),
             today=date.today().isoformat(),
         )
-        target = evaluate(spec.get("target"), ctx)
-        r = None
+        target = evaluate(spec.get("target"), context)
+        record = None
         if target:
-            r = self.get(target["entity"], target["id"], name == "employee.restore")
+            record = self.get(target["entity"], target["id"], name == "employee.restore")
             require(
-                r["version"] == target["version"],
+                record["version"] == target["version"],
                 "Record changed. Refresh and retry.",
                 409,
             )
@@ -133,44 +124,41 @@ class Plan(Repository):
                         self.c,
                         self.a,
                         *bindings[name],
-                        owner=r["owner"],
+                        owner=record["owner"],
                         target_role="employee",
                     )
                 )
-        ctx.update(
-            record=r,
+        context.update(
+            record=record,
             related=(
-                self.related(r)
+                self.related(record)
                 if "related." in json.dumps(spec)
                 or any(step["command"] == "record.transition" for step in spec["steps"])
                 else {}
             ),
         )
-        checks(spec, ctx)
+        checks(spec, context)
         if name == "request.approve":
             require(
-                set(r["changes"])
-                <= {f["key"] for f in self.cfg["fields"]}
-                - set(rules["protected_fields"])
+                set(record["changes"])
+                <= {f["key"] for f in self.cfg["fields"]} - set(rules["protected_fields"])
             )
-        before = copy.deepcopy(r or {})
+        before = copy.deepcopy(record or {})
         review = dict(
             action=spec["label"],
-            input=b,
-            target=before.get("name")
-            or before.get("employee_name")
-            or before.get("id"),
+            input=payload,
+            target=before.get("name") or before.get("employee_name") or before.get("id"),
         )
         self.preview.append(review)
         for raw in spec["steps"]:
-            step = evaluate(raw, ctx)
-            result = self.execute(step, ctx, depth)
+            step = evaluate(raw, context)
+            result = self.execute(step, context, depth)
             if raw.get("as"):
-                ctx["steps"][raw["as"]] = result
-        if r:
+                context["steps"][raw["as"]] = result
+        if record:
             review["changes"] = [
                 {"field": k, "before": before.get(k), "after": v}
-                for k, v in r.items()
+                for k, v in record.items()
                 if k
                 not in {
                     "version",
@@ -184,16 +172,38 @@ class Plan(Repository):
                 and isinstance(v, (str, int, bool, type(None)))
             ]
         if name == "employee.create":
-            review["target"] = b["values"].get("name")
+            review["target"] = payload["values"].get("name")
         return {
             **(
-                ctx["steps"].get("employee")
-                or r
+                context["steps"].get("employee")
+                or record
                 or (result if isinstance(result, dict) else {})
             ),
-            **ctx["steps"],
-            "record": r,
+            **context["steps"],
+            "record": record,
         }
+
+    def _sequence(self, payload, depth):
+        """Resolve references only to completed earlier steps in this plan."""
+        require(not depth)
+        outputs = []
+
+        def resolve(v):
+            if isinstance(v, dict) and set(v) == {"from_step", "field"}:
+                v = {"$ref": str(v["from_step"]) + "." + v["field"]}
+            if isinstance(v, dict) and set(v) == {"$ref"}:
+                n, _, field = v["$ref"].partition(".")
+                require(n.isdigit() and int(n) < len(outputs), "Invalid reference.", 422)
+                return path(outputs[int(n)], field)
+            if isinstance(v, dict):
+                return {k: resolve(value) for k, value in v.items()}
+            if isinstance(v, list):
+                return [resolve(i) for i in v]
+            return v
+
+        for step in payload["steps"]:
+            outputs.append(self.apply(step["operation"], resolve(step["input"]), depth + 1))
+        return outputs
 
     def import_google_staff(self, data):
         """Bind this HR review to the approved nine-person roster without storing emails in code."""
@@ -211,8 +221,7 @@ class Plan(Repository):
         )
         staff = sorted((r["name"], r["email"].strip().lower()) for r in data)
         require(
-            sha(json.dumps(staff))
-            == "edeefbb5f32146d6d528d13b44607e7c9e2d92c8210bd15a8a00c5e5330bd9a8",
+            sha(json.dumps(staff)) == "edeefbb5f32146d6d528d13b44607e7c9e2d92c8210bd15a8a00c5e5330bd9a8",
             "Use the approved nine-person Google workbook without changes.",
             422,
         )
@@ -244,247 +253,296 @@ class Plan(Repository):
                     verification={},
                 )
             )
-            self.preview.append(
-                dict(action="Google Workspace", target=name, input={"email": email})
-            )
+            self.preview.append(dict(action="Google Workspace", target=name, input={"email": email}))
         return len(staff)
 
     @obs.traced("operation.step")
-    def execute(self, s, x, depth):
-        cmd = s["command"]
-        obs.annotate(command=cmd)
-        r = x["record"]
-        c = self.c
-        if cmd.startswith("account."):
-            if cmd == "account.update" and not s.get("changes"):
-                return {}
-            return account(self, s, self.deliveries)
-        if cmd == "record.create":
-            obj = {
-                **s["values"],
-                "entity": s["entity"],
-                "id": uid(),
-                "owner": s.get("owner") or self.a["id"],
-                "version": 0,
-                "archived": False,
-            }
-            if obj["entity"] == "evidence":
-                require(
-                    not self.query("evidence", {"sha": obj["sha"]}),
-                    "Document already attached.",
-                    409,
-                )
-            return self.save(obj)
-        if cmd.startswith("record."):
-            if s.get("target"):
-                r = self.get(s["entity"], s["target"])
-            if cmd == "record.transition":
-                wf = rules["entities"][r["entity"]]["workflow"]
-                event = wf["events"][s["event"]]
-                require(
-                    r[wf["field"]] in event["from"], "Invalid workflow transition.", 409
-                )
-                checks(event, x)
-                r[wf["field"]] = event["to"]
-            elif cmd == "record.patch":
-                require(
-                    not {
-                        "id",
-                        "owner",
-                        "entity",
-                        "version",
-                        "archived",
-                        "tenant",
-                        "role",
-                        "password",
-                    }.intersection(s["values"])
-                )
-                r.update(s["values"])
-            elif cmd in ("record.archive", "record.unarchive"):
-                r["archived"] = cmd == "record.archive"
-            else:
-                raise HTTPException(422, "Unsupported record command.")
-            return self.save(r)
-        if cmd == "blob.link":
-            f = self.blob(s["id"])
-            require(
-                not s.get("require_text") or f.text.strip(),
-                "Document has no readable text.",
-                422,
-            )
-            return {"id": f.id, "sha": f.digest}
-        if cmd == "bulk.import":
-            f = self.blob(s["id"])
-            require(f.mime == "application/vnd.ms-excel")
-            data = json.loads(f.text)
-            require(0 < len(data) <= 100, "Import 1–100 rows at a time.", 422)
-            if any(row.get("access") == "Google Workspace" for row in data):
-                return self.import_google_staff(data)
-            for row in data:
-                self.apply(
-                    s["operation"],
-                    {"values": {k: str(v) for k, v in row.items() if v is not None}},
-                    depth + 1,
-                )
-            return len(data)
-        if cmd == "artifact.render":
-            result = offer_file(c, self.a, x["steps"]["offer"], self.cfg)
-            self.artifact = dict(
-                type="runtime_artifact",
-                href="/api/files/" + result[0],
-                title="Download offer",
-            )
-            return result
-        if cmd == "email.enqueue":
-            require(
-                mail_ready(),
-                "Configure SMTP before sending.",
-                503,
-            )
-            u = self.db.users
-            recipient = one(
-                c,
-                select(u).where(
-                    u.c.id == s["recipient"], u.c[self.db.tenant] == self.tenant
-                ),
-            )
-            require(recipient and recipient.id == r["owner"])
-            file = one(
-                c,
-                select(files).where(
-                    files.c.tenant == self.tenant, files.c.id == r["files"][0]
-                ),
-            )
-            require(file, "Offer document unavailable.", 404)
-            self.deliveries.append(
-                (recipient.email, s["subject"], s["text"], file.content)
-            )
+    def execute(self, step: dict, context: dict, depth: int):
+        """Dispatch only explicitly registered blueprint commands."""
+        command = step["command"]
+        obs.annotate(command=command)
+        handler = self.COMMANDS.get(command)
+        if handler is None:
+            raise HTTPException(422, "Unsupported command.")
+        return handler(self, step, context, depth)
+
+    def _account_change(self, step, context, depth):
+        """Apply a reviewed account change and collect deferred mail."""
+        command = step["command"]
+        if command == "account.update" and not step.get("changes"):
             return {}
-        if cmd == "workflow.start":
+        return account(self, step, self.deliveries)
+
+    def _create_record(self, step, context, depth):
+        """Create a versioned record and reject duplicate evidence."""
+        obj = {
+            **step["values"],
+            "entity": step["entity"],
+            "id": uid(),
+            "owner": step.get("owner") or self.a["id"],
+            "version": 0,
+            "archived": False,
+        }
+        if obj["entity"] == "evidence":
             require(
-                s["definition"] in self.cfg.get("workflows", {}),
-                "Unknown workflow.",
-                422,
-            )
-            definition = s["definition"]
-            require(
-                not self.query(
-                    "workflows",
-                    {"employee_id": r["id"], "definition": definition},
-                    limit=1,
-                ),
-                "Workflow already started.",
+                not self.query("evidence", {"sha": obj["sha"]}),
+                "Document already attached.",
                 409,
             )
-            tasks = copy.deepcopy(self.cfg["workflows"][definition]["steps"])
-            require(tasks, "Workflow has no steps.", 422)
-            tasks[0]["due"] = now() + 86400 * int(tasks[0].get("due_days", 0))
-            return self.save(
-                dict(
-                    entity="workflows",
-                    owner=r["owner"],
-                    id=uid(),
-                    version=0,
-                    employee_id=r["id"],
-                    definition=definition,
-                    state=tasks[0]["id"],
-                    tasks=tasks,
-                )
-            )
-        if cmd == "workflow.advance":
-            require(r["state"] != "completed", "Workflow already completed.", 409)
-            tasks = r["tasks"]
-            i = next((i for i, t in enumerate(tasks) if t["id"] == r["state"]), None)
-            require(i is not None and tasks[i]["owner"] == self.a["role"])
-            tasks[i].update(advanced_by=self.a["id"], advanced_at=now())
-            if i + 1 < len(tasks):
-                tasks[i + 1]["due"] = now() + 86400 * int(
-                    tasks[i + 1].get("due_days", 0)
-                )
-            r["state"] = tasks[i + 1]["id"] if i + 1 < len(tasks) else "completed"
-            return self.save(r)
-        if cmd == "tenant.create":
-            key = uid()
-            cfg = {**defaults, "company": {**defaults["company"], "name": s["name"]}}
-            c.execute(
-                settings.insert().values(id=key, version=1, payload=json.dumps(cfg))
-            )
-            return {"id": key}
-        if cmd == "job.resolve":
+        return self.save(obj)
+
+    def _change_record(self, step, context, depth):
+        """Apply allowed changes or validate a workflow transition."""
+        command = step["command"]
+        record = context["record"]
+        if step.get("target"):
+            record = self.get(step["entity"], step["target"])
+        if command == "record.transition":
+            workflow = rules["entities"][record["entity"]]["workflow"]
+            event = workflow["events"][step["event"]]
+            require(record[workflow["field"]] in event["from"], "Invalid workflow transition.", 409)
+            checks(event, context)
+            record[workflow["field"]] = event["to"]
+        elif command == "record.patch":
             require(
-                s["status"] in ("completed", "cancelled")
-                and s["expected"] == "delivery_unknown",
-                "Check the mailbox and explicitly complete or cancel an uncertain delivery.",
-                422,
+                not {
+                    "id",
+                    "owner",
+                    "entity",
+                    "version",
+                    "archived",
+                    "tenant",
+                    "role",
+                    "password",
+                }.intersection(step["values"])
             )
+            record.update(step["values"])
+        elif command in ("record.archive", "record.unarchive"):
+            record["archived"] = command == "record.archive"
+        else:
+            raise HTTPException(422, "Unsupported record command.")
+        return self.save(record)
+
+    def _link_blob(self, step, context, depth):
+        """Resolve an authorized attachment and verify its text if required."""
+        attachment = self.blob(step["id"])
+        require(
+            not step.get("require_text") or attachment.text.strip(),
+            "Document has no readable text.",
+            422,
+        )
+        return {"id": attachment.id, "sha": attachment.digest}
+
+    def _import_rows(self, step, context, depth):
+        """Apply the reviewed roster or validate each row as an operation."""
+        attachment = self.blob(step["id"])
+        require(attachment.mime == "application/vnd.ms-excel")
+        data = json.loads(attachment.text)
+        require(0 < len(data) <= MAX_IMPORT_ROWS, "Import 1–100 rows at a time.", 422)
+        if any(row.get("access") == "Google Workspace" for row in data):
+            return self.import_google_staff(data)
+        for row in data:
+            self.apply(
+                step["operation"],
+                {"values": {k: str(v) for k, v in row.items() if v is not None}},
+                depth + 1,
+            )
+        return len(data)
+
+    def _render_offer(self, step, context, depth):
+        """Render the offer and register its download card."""
+        connection = self.c
+        result = offer_file(connection, self.a, context["steps"]["offer"], self.cfg)
+        self.artifact = dict(
+            type="runtime_artifact",
+            href="/api/files/" + result[0],
+            title="Download offer",
+        )
+        return result
+
+    def _enqueue_offer(self, step, context, depth):
+        """Verify recipient and file ownership before deferring delivery."""
+        record = context["record"]
+        connection = self.c
+        require(
+            mail_ready(),
+            "Configure SMTP before sending.",
+            503,
+        )
+        users = self.db.users
+        recipient = one(
+            connection,
+            select(users).where(users.c.id == step["recipient"], users.c[self.db.tenant] == self.tenant),
+        )
+        require(recipient and recipient.id == record["owner"])
+        file = one(
+            connection,
+            select(files).where(files.c.tenant == self.tenant, files.c.id == record["files"][0]),
+        )
+        require(file, "Offer document unavailable.", 404)
+        self.deliveries.append((recipient.email, step["subject"], step["text"], file.content))
+        return {}
+
+    def _start_workflow(self, step, context, depth):
+        """Create the first task once per employee and workflow."""
+        record = context["record"]
+        require(
+            step["definition"] in self.cfg.get("workflows", {}),
+            "Unknown workflow.",
+            422,
+        )
+        definition = step["definition"]
+        require(
+            not self.query(
+                "workflows",
+                {"employee_id": record["id"], "definition": definition},
+                limit=1,
+            ),
+            "Workflow already started.",
+            409,
+        )
+        tasks = copy.deepcopy(self.cfg["workflows"][definition]["steps"])
+        require(tasks, "Workflow has no steps.", 422)
+        tasks[0]["due"] = now() + SECONDS_PER_DAY * int(tasks[0].get("due_days", 0))
+        return self.save(
+            dict(
+                entity="workflows",
+                owner=record["owner"],
+                id=uid(),
+                version=0,
+                employee_id=record["id"],
+                definition=definition,
+                state=tasks[0]["id"],
+                tasks=tasks,
+            )
+        )
+
+    def _advance_workflow(self, step, context, depth):
+        """Check task ownership before advancing and scheduling the next task."""
+        record = context["record"]
+        require(record["state"] != "completed", "Workflow already completed.", 409)
+        tasks = record["tasks"]
+        index = next((index for index, task in enumerate(tasks) if task["id"] == record["state"]), None)
+        require(index is not None and tasks[index]["owner"] == self.a["role"])
+        tasks[index].update(advanced_by=self.a["id"], advanced_at=now())
+        if index + 1 < len(tasks):
+            tasks[index + 1]["due"] = now() + SECONDS_PER_DAY * int(tasks[index + 1].get("due_days", 0))
+        record["state"] = tasks[index + 1]["id"] if index + 1 < len(tasks) else "completed"
+        return self.save(record)
+
+    def _create_tenant(self, step, context, depth):
+        """Initialize a tenant with independent company settings."""
+        connection = self.c
+        key = uid()
+        cfg = {**defaults, "company": {**defaults["company"], "name": step["name"]}}
+        connection.execute(settings.insert().values(id=key, version=1, payload=json.dumps(cfg)))
+        return {"id": key}
+
+    def _resolve_delivery(self, step, context, depth):
+        """Record a manual decision for a delivery with unknown outcome."""
+        connection = self.c
+        require(
+            step["status"] in ("completed", "cancelled") and step["expected"] == "delivery_unknown",
+            "Check the mailbox and explicitly complete or cancel an uncertain delivery.",
+            422,
+        )
+        require(
+            connection.execute(
+                jobs.update()
+                .where(
+                    scoped(jobs, self.a),
+                    jobs.c.id == step["id"],
+                    jobs.c.status == "delivery_unknown",
+                )
+                .values(status=step["status"])
+            ).rowcount
+            == 1,
+            "Delivery status changed.",
+            409,
+        )
+        return {}
+
+    def _publish_configuration(self, step, context, depth):
+        """Validate the revision and retain a snapshot before replacing settings."""
+        command = step["command"]
+        connection = self.c
+        require(
+            self.revision == context["input"]["expected_revision"],
+            "Configuration changed.",
+            409,
+        )
+        cfg = step.get("value")
+        if command == "config.restore":
+            entry = one(
+                connection,
+                select(audit).where(
+                    audit.c.id == step["id"],
+                    audit.c.event == "config.snapshot",
+                    audit.c.tenant == self.tenant,
+                ),
+            )
+            require(entry)
+            cfg = decode(entry.payload)
+        require(
+            isinstance(cfg, dict)
+            and set(defaults) <= set(cfg)
+            and {"name", "email", "phone"} <= {attachment["key"] for attachment in cfg["fields"]},
+            "Incomplete configuration.",
+            422,
+        )
+        for key in ("employee_columns", "service_tables"):
+            require(cfg.get(key) == self.cfg.get(key), "Use Company setup for schema changes.", 409)
+        if "employee_columns" in self.cfg:
+            require(cfg["fields"] == self.cfg["fields"], "Edit employee columns in Company setup.", 409)
+        log(connection, self.a, "config.snapshot", self.cfg)
+        row = one(connection, select(settings).where(settings.c.id == self.tenant))
+        if row:
             require(
-                c.execute(
-                    jobs.update()
+                connection.execute(
+                    settings.update()
                     .where(
-                        scoped(jobs, self.a),
-                        jobs.c.id == s["id"],
-                        jobs.c.status == "delivery_unknown",
+                        settings.c.id == self.tenant,
+                        settings.c.version == self.revision,
                     )
-                    .values(status=s["status"])
+                    .values(version=self.revision + 1, payload=json.dumps(cfg))
                 ).rowcount
-                == 1,
-                "Delivery status changed.",
-                409,
+                == 1
             )
-            return {}
-        if cmd in ("config.publish", "config.restore"):
-            require(
-                self.revision == x["input"]["expected_revision"],
-                "Configuration changed.",
-                409,
+        else:
+            connection.execute(
+                settings.insert().values(
+                    id=self.tenant,
+                    version=self.revision + 1,
+                    payload=json.dumps(cfg),
+                )
             )
-            cfg = s.get("value")
-            if cmd == "config.restore":
-                entry = one(
-                    c,
-                    select(audit).where(
-                        audit.c.id == s["id"],
-                        audit.c.event == "config.snapshot",
-                        audit.c.tenant == self.tenant,
-                    ),
-                )
-                require(entry)
-                cfg = decode(entry.payload)
-            require(
-                isinstance(cfg, dict)
-                and set(defaults) <= set(cfg)
-                and {"name", "email", "phone"} <= {f["key"] for f in cfg["fields"]},
-                "Incomplete configuration.",
-                422,
-            )
-            for key in ("employee_columns", "service_tables"):
-                require(cfg.get(key) == self.cfg.get(key), "Use Company setup for schema changes.", 409)
-            if "employee_columns" in self.cfg:
-                require(cfg["fields"] == self.cfg["fields"], "Edit employee columns in Company setup.", 409)
-            log(c, self.a, "config.snapshot", self.cfg)
-            row = one(c, select(settings).where(settings.c.id == self.tenant))
-            if row:
-                require(
-                    c.execute(
-                        settings.update()
-                        .where(
-                            settings.c.id == self.tenant,
-                            settings.c.version == self.revision,
-                        )
-                        .values(version=self.revision + 1, payload=json.dumps(cfg))
-                    ).rowcount
-                    == 1
-                )
-            else:
-                c.execute(
-                    settings.insert().values(
-                        id=self.tenant,
-                        version=self.revision + 1,
-                        payload=json.dumps(cfg),
-                    )
-                )
-            return {}
-        raise HTTPException(422, "Unsupported command.")
+        return {}
+
+    COMMANDS = {
+        "account.assign_tenant": _account_change,
+        "account.disable": _account_change,
+        "account.enable": _account_change,
+        "account.invite": _account_change,
+        "account.resend": _account_change,
+        "account.reset": _account_change,
+        "account.status": _account_change,
+        "account.update": _account_change,
+        "record.create": _create_record,
+        "record.archive": _change_record,
+        "record.patch": _change_record,
+        "record.transition": _change_record,
+        "record.unarchive": _change_record,
+        "blob.link": _link_blob,
+        "bulk.import": _import_rows,
+        "artifact.render": _render_offer,
+        "email.enqueue": _enqueue_offer,
+        "workflow.start": _start_workflow,
+        "workflow.advance": _advance_workflow,
+        "tenant.create": _create_tenant,
+        "job.resolve": _resolve_delivery,
+        "config.publish": _publish_configuration,
+        "config.restore": _publish_configuration,
+    }
 
 
 @obs.traced("review.preview")
@@ -517,8 +575,7 @@ def propose(db, c, a, name, b):
         expires=expires,
         steps=[{k: v for k, v in i.items() if k != "input"} for i in plan.preview],
         dry_run=[
-            {"sample": [{"name": json.dumps(i["input"], ensure_ascii=False)}]}
-            for i in plan.preview
+            {"sample": [{"name": json.dumps(i["input"], ensure_ascii=False)}]} for i in plan.preview
         ],
     )
     return {"proposal": key, "ui": card}
@@ -545,9 +602,7 @@ def decide(db, c, a, key, verb):
     source = decode(row.payload)
     obs.annotate(
         origin_trace=source.get("origin_trace"),
-        operation=(
-            source["name"] if source["name"] in rules["operations"] else "unknown"
-        ),
+        operation=(source["name"] if source["name"] in rules["operations"] else "unknown"),
     )
     batch = []
     if verb == "confirm":
@@ -557,11 +612,7 @@ def decide(db, c, a, key, verb):
         plan.apply(data["name"], data["input"])
         if plan.artifact:
             source["artifact"] = plan.artifact
-            c.execute(
-                reviews.update()
-                .where(reviews.c.id == key)
-                .values(payload=json.dumps(source))
-            )
+            c.execute(reviews.update().where(reviews.c.id == key).values(payload=json.dumps(source)))
         for delivery in plan.deliveries:
             job = uid()
             batch.append((job, delivery))

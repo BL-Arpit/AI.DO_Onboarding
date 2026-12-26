@@ -4,6 +4,8 @@ import telemetry as obs
 
 
 from contextlib import asynccontextmanager
+from pydantic import BaseModel, Field, StrictBool
+from fastapi.exceptions import RequestValidationError
 from fastapi import FastAPI, Request, BackgroundTasks, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse, FileResponse
@@ -59,6 +61,7 @@ async def startup(app):
         raise RuntimeError("Invalid POLICY_MODE")
     from hr_profiles import backfill
     app.state.db = db
+    app.state.conversation_cache = chat.HistoryCache()
     with db.engine.begin() as c:
         backfill(db, c)
         c.execute(
@@ -86,7 +89,7 @@ async def startup(app):
     db.engine.dispose()
 
 
-app = FastAPI(lifespan=startup, docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="AIDO", lifespan=startup, docs_url=None, redoc_url=None, openapi_url=None)
 app.include_router(auth.router)
 app.include_router(chat.router)
 app.include_router(sheets.router)
@@ -130,7 +133,35 @@ async def conflict(req, err):
     return JSONResponse({"detail": "A conflicting record already exists."}, 409)
 
 
-@app.get("/api/setup")
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    """Never echo passwords, base64 files or other raw request data in errors."""
+    error = exc.errors()[0]
+    field = ".".join(str(part) for part in error["loc"])
+    return JSONResponse({"detail": f"Check {field}. {error['msg']}"}, 422)
+
+
+class SetupPreview(BaseModel):
+    markdown: str = Field(max_length=16000, description="Completed five-section setup form")
+    revision: int | None = None
+
+
+class SetupApproval(SetupPreview):
+    confirm: StrictBool = False
+
+
+class FileUpload(BaseModel):
+    filename: str
+    base64: str = Field(repr=False, description="Base64 content without a data URL prefix")
+    thread_id: str | None = None
+
+
+class ProposalRequest(BaseModel):
+    operation: str = Field(examples=["employee.create"])
+    input: dict = Field(examples=[{"values": {"name": "Example", "email": "example@example.org", "phone": "9876543210"}}])
+
+
+@app.get("/api/setup", tags=["Company"])
 def read_setup(req: Request):
     from company_setup import contents
     db = req.app.state.db
@@ -140,33 +171,35 @@ def read_setup(req: Request):
         return contents(db,c,a)
 
 
-@app.post("/api/setup/preview")
-def preview_setup(req: Request, b: dict):
+@app.post("/api/setup/preview", tags=["Company"])
+def preview_setup(req: Request, draft: SetupPreview):
+    """Validate company settings and list new invitees without provisioning."""
     from first_run import prepare
     db = req.app.state.db
     with db.engine.connect() as c:
         a = actor(req, c, True)
         require(not a["must_change"])
-        *_, invites, people = prepare(db, c, a, b.get("markdown"), b.get("revision"))
+        *_, invites, people = prepare(db, c, a, draft.markdown, draft.revision)
         return {"invites": [p["email"] for p in invites], "accounts": len(people)}
 
 
-@app.post("/api/setup")
+@app.post("/api/setup", tags=["Company"])
 @obs.traced("workspace.setup")
-def setup(req: Request, b: dict, background: BackgroundTasks):
+def setup(req: Request, draft: SetupApproval, background: BackgroundTasks):
+    """Commit the approved configuration and schedule invitations after commit."""
     import first_run
     db = req.app.state.db
     with db.engine.begin() as c:
         a = actor(req, c, True)
         require(not a["must_change"], "Change your temporary password first.")
-        require(b.get("confirm") is True, "Confirm company setup.", 422)
-        batch = first_run.create(db, c, a, b.get("markdown"), b.get("revision"))
+        require(draft.confirm, "Confirm company setup.", 422)
+        batch = first_run.create(db, c, a, draft.markdown, draft.revision)
     if batch:
         background.add_task(deliver, db, batch)
     return {"queued": len(batch)}
 
 
-@app.get("/api/config/history")
+@app.get("/api/config/history", tags=["Company"])
 @obs.traced("config.history")
 def revisions(req: Request):
     db = req.app.state.db
@@ -181,7 +214,7 @@ def revisions(req: Request):
         )
 
 
-@app.get("/api/proposals/pending")
+@app.get("/api/proposals/pending", tags=["Approvals"])
 @obs.traced("review.pending")
 def pending(req: Request):
     with req.app.state.db.engine.connect() as c:
@@ -208,7 +241,7 @@ def health():
     return {"ready": True}
 
 
-@app.get("/api/schema")
+@app.get("/api/schema", tags=["Company"])
 @obs.traced("catalog.read")
 def schema(req: Request):
     db = req.app.state.db
@@ -218,9 +251,11 @@ def schema(req: Request):
         return catalog(Repository(db, c, user, preload=preload))
 
 
-@app.post("/api/uploads")
+@app.post("/api/uploads", tags=["Documents"])
 @obs.traced("upload.receive")
-def upload(req: Request, b: dict):
+def upload(req: Request, upload_data: FileUpload):
+    """Stage a private file and optionally attach it to a conversation."""
+    b = upload_data.model_dump()
     db = req.app.state.db
     with db.engine.connect() as c:
         a = actor(req, c)
@@ -232,7 +267,7 @@ def upload(req: Request, b: dict):
         current = actor(req, c)
         require((current["id"], current["tenant"]) == (a["id"], a["tenant"]))
         if b.get("thread_id"):
-            chat.scoped_thread(c, current, b["thread_id"])
+            chat.scoped_thread(c, current, b["thread_id"], for_update=True)
         result = stage(c, current, prepared)
         if b.get("thread_id"):
             if result["mime"] == sheets.EXCEL:
@@ -263,7 +298,7 @@ def upload(req: Request, b: dict):
         return result
 
 
-@app.get("/api/files/{key}")
+@app.get("/api/files/{key}", tags=["Documents"])
 @obs.traced("file.download")
 def download(req: Request, key: str):
     db = req.app.state.db
@@ -286,21 +321,17 @@ def download(req: Request, key: str):
         )
 
 
-@app.post("/api/proposals")
+@app.post("/api/proposals", tags=["Approvals"])
 @obs.traced("review.request")
-def proposal(req: Request, b: dict):
+def proposal(req: Request, proposal: ProposalRequest):
+    """Prepare a reversible preview for a later decision."""
     db = req.app.state.db
     with db.engine.begin() as c:
         a = actor(req, c)
-        require(
-            isinstance(b.get("operation"), str) and isinstance(b.get("input"), dict),
-            "Expected operation and input.",
-            422,
-        )
-        return propose(db, c, a, b["operation"], b["input"])
+        return propose(db, c, a, proposal.operation, proposal.input)
 
 
-@app.post("/api/actions/{key}/{verb}")
+@app.post("/api/actions/{key}/{verb}", tags=["Approvals"])
 @obs.traced("review.transaction")
 def review(req: Request, key: str, verb: str, background: BackgroundTasks):
     db = req.app.state.db
@@ -314,8 +345,8 @@ def review(req: Request, key: str, verb: str, background: BackgroundTasks):
 dist = ROOT / "frontend/dist"
 
 
-@app.get("/")
-@app.get("/login")
+@app.get("/", include_in_schema=False)
+@app.get("/login", include_in_schema=False)
 def index():
     return FileResponse(dist / "index.html")
 

@@ -4,16 +4,23 @@ import json
 import re
 import time
 import httpx
+from pydantic import BaseModel, Field
 from fastapi import APIRouter, Request, HTTPException
 from auth import actor, throttle
-from database import config, require
+from database import RUNTIME, require
 from first_run import can_setup, complete, parse
 from company_setup import configure, contents, TEMPLATE, ROLES, LABELS
 from company_tables import identifier
 from providers import model_connection, complete as infer
 import telemetry as obs
 
-router = APIRouter()
+router = APIRouter(tags=["Company"])
+
+
+class SchemaDraft(BaseModel):
+    request: str = Field(max_length=12000, examples=["Track issued laptops by serial number."])
+    markdown: str | None = None
+    revision: int | None = None
 
 
 def draft(base, request, plan, initial):
@@ -70,7 +77,9 @@ def draft(base, request, plan, initial):
 
 @router.post("/api/setup/draft")
 @obs.traced("schema.draft")
-def propose_schema(req:Request,b:dict):
+def propose_schema(req: Request, body: SchemaDraft):
+    """Propose additive schema changes without running generated SQL."""
+    b = body.model_dump(exclude_none=True)
     db=req.app.state.db
     request=b.get("request")
     require(isinstance(request,str) and 0<len(request.strip())<=12000,"Describe your business first.",422)
@@ -98,7 +107,7 @@ def propose_schema(req:Request,b:dict):
     labels=sorted(LABELS-set(ROLES)-{"Table","Optional extra columns"}) if initial else []
     data={"request":request,"setup_labels":labels,"existing":cfg.get("service_tables",{}),
           "employee_fields":[f["key"] for f in cfg["fields"]]}
-    runtime=config("runtime")
+    runtime=RUNTIME
     from tools import providers
     try:
         profile=model_connection(providers()["default"],runtime)

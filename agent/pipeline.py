@@ -1,16 +1,16 @@
 """Assemble an in-process LangGraph workflow for an authenticated turn."""
 
-import json, threading, functools
+import threading, functools
 from fastapi import HTTPException
 import os
 import time
-from pathlib import Path
+from database import RUNTIME
 
 import httpx
 
 from pydantic import BaseModel, ConfigDict, Field
 
-ROOT = Path(__file__).resolve().parents[1]
+MAX_MESSAGE_LENGTH = 6000
 
 
 class Turn(BaseModel):
@@ -18,7 +18,7 @@ class Turn(BaseModel):
 
     action: str | None = None
     provider: str | None = None
-    request: str = Field(min_length=1, max_length=6000)
+    request: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)
     context: dict
     history: list[dict] = Field(default_factory=list, max_length=20)
 
@@ -48,7 +48,8 @@ def bounded(fn):
 @bounded
 @measure
 def run(turn, dispatch, transport=None, *, metrics):
-    settings = json.loads((ROOT / "config/runtime.json").read_text())
+    """Invoke the shared graph with a fresh HTTP client and per-turn limits."""
+    settings = RUNTIME
     connection = model_connection(turn.provider, settings)
     selected = connection[0]
     metrics["provider"] = selected or "default"

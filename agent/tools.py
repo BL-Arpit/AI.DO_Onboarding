@@ -8,7 +8,7 @@ import company_tables
 from sqlalchemy import select
 from fastapi import HTTPException
 from prompts import model_tools
-from database import log, config, jobs, require, rows, rules, scoped
+from database import log, RUNTIME, jobs, require, rows, rules, scoped
 from operations import permitted, propose
 from repository import Repository
 from auth import public
@@ -16,7 +16,7 @@ from policy import grant
 
 
 def providers():
-    profiles = config("runtime")["providers"]
+    profiles = RUNTIME["providers"]
     enabled = {
         "ollama": os.getenv("OLLAMA_BASE_URL"),
         "groq": os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY"),
@@ -35,7 +35,7 @@ def providers():
     )
 
 
-def catalog(repo):
+def catalog(repo, *, options=None):
     return {
         **{
             k: v
@@ -45,7 +45,7 @@ def catalog(repo):
         },
         "service_tables": company_tables.catalog(repo),
         "revision": repo.revision,
-        "model_providers": providers(),
+        "model_providers": options if options is not None else providers(),
         "operations": [
             dict(id=k, label=v["label"])
             for k, v in rules["operations"].items()

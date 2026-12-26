@@ -8,7 +8,7 @@ from repository import Repository
 import chat
 import telemetry as obs
 
-router = APIRouter()
+router = APIRouter(tags=["Sheets"])
 EXCEL = "application/vnd.ms-excel"
 
 

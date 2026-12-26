@@ -24,110 +24,235 @@ from history import recent
 from tools import call, catalog, providers, Repository
 from invitations import invitation
 from company_tables import direct_read
-from context_builder import EMPLOYEE_LIST
-from pipeline import Turn, run
+from context_builder import direct_intent
+from pipeline import MAX_MESSAGE_LENGTH, Turn, run
+from pydantic import BaseModel, Field
+from collections import OrderedDict
+from threading import Lock
+from time import monotonic
 from fastapi import APIRouter, Request
 from sqlalchemy.exc import IntegrityError
 
-router = APIRouter()
+router = APIRouter(tags=["Conversations"])
+PAGE_SIZE = 40
+HISTORY_LIMIT = PAGE_SIZE + 1
+LEASE_SECONDS = 630
+TURN_LIMIT = 30
+MODEL_HISTORY = 12
+UPLOAD_PREFIX = "Please review the file I uploaded: "
 
 
-def scoped_thread(c, a, key):
-    t = one(c, select(threads).where(scoped(threads, a), threads.c.id == key))
-    require(t, "Conversation unavailable.", 404)
-    return t
+class MessageRequest(BaseModel):
+    """Public input contract shared with the chat composer."""
+
+    text: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH, examples=["Who am I?"])
+    action: str | None = None
+    provider: str | None = None
+    sheet_id: str | None = None
+    review_sheet: bool = False
+
+
+class HistoryCache:
+    """Process-local LRU of serialized, committed messages. Never cache authorization."""
+
+    def __init__(self, capacity=16, ttl=120, max_bytes=32768):
+        self.capacity, self.ttl, self.max_bytes = capacity, ttl, max_bytes
+        self.entries = OrderedDict()
+        self.lock = Lock()
+
+    def get(self, key):
+        """Return a private thread snapshot until expiry."""
+        with self.lock:
+            item = self.entries.pop(key, None)
+            if item and item[0] > monotonic():
+                self.entries[key] = item
+                return item[1]
+        return ()
+
+    def put(self, key, records):
+        """Skip oversized pages, approvals, invitation state and structured records."""
+        with self.lock:
+            self.entries.pop(key, None)
+            if not records or sum(len(row.payload.encode("utf-8")) for row in records) > self.max_bytes:
+                return
+            for row in records:
+                payload = decode(row.payload)
+                if payload.get("invite_state") or any(
+                    card.get("type") not in ("employee_panel", "sheet")
+                    for card in payload.get("data", [])
+                ):
+                    return
+            self.entries[key] = (monotonic() + self.ttl, tuple(records))
+            while len(self.entries) > self.capacity:
+                self.entries.popitem(last=False)
+
+    def discard(self, user):
+        """Evict this principal's entries on logout."""
+        with self.lock:
+            for key in list(self.entries):
+                if key[:2] == (user["tenant"], user["id"]):
+                    del self.entries[key]
+
+
+def scoped_thread(connection, user, key, *, for_update=False):
+    """Require membership, optionally locking the thread while attaching a file."""
+    query = select(threads).where(scoped(threads, user), threads.c.id == key)
+    thread = one(connection, query.with_for_update() if for_update else query)
+    require(thread, "Conversation unavailable.", 404)
+    return thread
 
 
 @router.post("/api/conversations")
 @router.get("/api/conversation-home")
 @obs.traced("chat.home")
-def home(req: Request):
-    with req.app.state.db.engine.begin() as c:
-        a = actor(req, c)
-        t = one(
-            c,
+def home(req: Request) -> dict:
+    """GET finds the latest thread or creates the first. POST starts a new thread."""
+    with req.app.state.db.engine.begin() as connection:
+        user = actor(req, connection)
+        thread = one(
+            connection,
             select(threads)
-            .where(scoped(threads, a))
+            .where(scoped(threads, user))
             .order_by(threads.c.created.desc(), threads.c.id)
             .limit(1),
         )
-        if t and req.method == "GET":
-            return {"id": t.id}
-        throttle("threads" + a["id"], 10)
+        if thread and req.method == "GET":
+            return {"id": thread.id}
+        throttle("threads" + user["id"], 10)
         key = uid()
-        c.execute(threads.insert().values(id=key, actor=a["id"], tenant=a["tenant"]))
-        if not t:
-            for m in recent(req.app.state.db, c, a):
-                if m.get("role") in ("user", "assistant"):
-                    append(c, a, key, m["role"], str(m.get("content", ""))[:6000])
+        connection.execute(threads.insert().values(id=key, actor=user["id"], tenant=user["tenant"]))
+        if not thread:
+            for message in recent(req.app.state.db, connection, user):
+                if message.get("role") in ("user", "assistant"):
+                    append(
+                        connection,
+                        user,
+                        key,
+                        message["role"],
+                        str(message.get("content", ""))[:MAX_MESSAGE_LENGTH],
+                    )
         return dict(id=key, messages=[])
 
 
-def page(c, a, key, cursor=None, internal=False):
-    scoped_thread(c, a, key)
-    q = select(messages).where(scoped(messages, a), messages.c.thread == key)
-    if cursor:
-        q = q.where(messages.c.seq < cursor)
-    records = rows(c, q.order_by(messages.c.seq.desc()).limit(41))
-    data = []
-    decoded = [(r, decode(r["payload"])) for r in reversed(records[:40])]
-    keys = {
-        card["token"]
-        for _, m in decoded
-        for card in m.get("data", [])
-        if card.get("type") == "action_proposal"
-    }
-    decisions = (
-        {
-            r["id"]: r
-            for r in rows(
-                c, select(reviews).where(scoped(reviews, a), reviews.c.id.in_(keys))
+class ConversationRepository:
+    """Use the caller's transaction. Scope every query to the authenticated thread."""
+
+    def __init__(self, connection, user, key, cache):
+        self.connection, self.user, self.key = connection, user, key
+        self.cache = cache
+        self.scope = (user["tenant"], user["id"], key)
+
+    def read(self, cursor=None):
+        """Read only the new suffix of an append-only thread, checking its anchor."""
+        query = (
+            select(messages.c.seq, messages.c.role, messages.c.payload)
+            .where(scoped(messages, self.user), messages.c.thread == self.key)
+            .order_by(messages.c.seq.desc())
+            .limit(HISTORY_LIMIT)
+        )
+        if cursor is not None:
+            return self.connection.execute(query.where(messages.c.seq < cursor)).all()
+        cached = self.cache.get(self.scope)
+        if cached:
+            delta = self.connection.execute(query.where(messages.c.seq >= cached[0].seq)).all()
+            if delta and delta[-1] == cached[0]:
+                return (delta[:-1] + list(cached))[:HISTORY_LIMIT]
+        return self.connection.execute(query).all()
+
+    def save_pair(self, text, answer, cards, metadata):
+        """Insert both messages atomically and return newest first."""
+
+        def row(role, payload):
+            return dict(
+                actor=self.user["id"],
+                tenant=self.user["tenant"],
+                thread=self.key,
+                role=role,
+                payload=json.dumps(payload),
             )
+
+        statement = (
+            messages.insert()
+            .values(
+                [
+                    row("user", dict(text=text, data=[])),
+                    row("assistant", dict(text=answer, data=cards, **metadata)),
+                ]
+            )
+            .returning(messages.c.seq, messages.c.role, messages.c.payload)
+        )
+        return sorted(self.connection.execute(statement), key=lambda row: row.seq, reverse=True)
+
+    def render(self, records, *, internal=False):
+        """Refresh approval states from the database. Never expose invitation state."""
+        data = []
+        decoded = [(row, decode(row.payload)) for row in reversed(records[:PAGE_SIZE])]
+        keys = {
+            card["token"]
+            for _, message in decoded
+            for card in message.get("data", [])
+            if card.get("type") == "action_proposal"
         }
-        if keys
-        else {}
-    )
-    for r, m in decoded:
-        if not internal:
-            m.pop("invite_state", None)
-        cards = m.get("data", [])
-        for card in cards:
-            if card.get("type") == "action_proposal":
-                review = decisions.get(card["token"])
-                status = review["status"] if review else "expired"
-                if status == "pending" and review["expires"] <= now():
-                    status = "expired"
-                if status != "pending":
-                    invite = card.get("invite")
-                    card.clear()
-                    if invite:
-                        card["invite"] = invite
-                    card.update(type="action_result", status=status)
-                    if status == "completed" and review:
-                        artifact = decode(review["payload"]).get("artifact")
-                        if artifact:
-                            card["artifact"] = artifact
-        data.append(dict(id=str(r["seq"]), role=r["role"], **m))
-    return dict(
-        id=key,
-        messages=data,
-        has_more=len(records) > 40,
-        next_cursor=data[0]["id"] if len(records) > 40 else None,
-    )
+        decisions = (
+            {
+                row["id"]: row
+                for row in rows(
+                    self.connection,
+                    select(reviews).where(scoped(reviews, self.user), reviews.c.id.in_(keys)),
+                )
+            }
+            if keys
+            else {}
+        )
+        for row, message in decoded:
+            if not internal:
+                message.pop("invite_state", None)
+            cards = message.get("data", [])
+            for card in cards:
+                if card.get("type") == "action_proposal":
+                    review = decisions.get(card["token"])
+                    status = review["status"] if review else "expired"
+                    if status == "pending" and review["expires"] <= now():
+                        status = "expired"
+                    if status != "pending":
+                        invite = card.get("invite")
+                        card.clear()
+                        if invite:
+                            card["invite"] = invite
+                        card.update(type="action_result", status=status)
+                        if status == "completed" and review:
+                            artifact = decode(review["payload"]).get("artifact")
+                            if artifact:
+                                card["artifact"] = artifact
+            data.append(dict(id=str(row.seq), role=row.role, **message))
+        return dict(
+            id=self.key,
+            messages=data,
+            has_more=len(records) > PAGE_SIZE,
+            next_cursor=data[0]["id"] if len(records) > PAGE_SIZE else None,
+        )
 
 
 @router.get("/api/conversations/{key}")
 @obs.traced("chat.history")
-def conversation(req: Request, key: str, cursor: int | None = None):
-    with req.app.state.db.engine.connect() as c:
-        return page(c, actor(req, c), key, cursor)
+def conversation(req: Request, key: str, cursor: int | None = None) -> dict:
+    """Return an authorized page, newest page first and chronological within a page."""
+    with req.app.state.db.engine.connect() as connection:
+        user = actor(req, connection)
+        scoped_thread(connection, user, key)
+        repo = ConversationRepository(connection, user, key, req.app.state.conversation_cache)
+        records = repo.read(cursor)
+        if cursor is None:
+            repo.cache.put(repo.scope, records)
+        return repo.render(records)
 
 
-def append(c, a, key, role, text, cards=None, **metadata):
-    c.execute(
+def append(connection, user, key, role, text, cards=None, **metadata) -> None:
+    """Attach a single upload or imported message to an authorized conversation."""
+    connection.execute(
         messages.insert().values(
-            actor=a["id"],
-            tenant=a["tenant"],
+            actor=user["id"],
+            tenant=user["tenant"],
             thread=key,
             role=role,
             payload=json.dumps(dict(text=text, data=cards or [], **metadata)),
@@ -135,82 +260,152 @@ def append(c, a, key, role, text, cards=None, **metadata):
     )
 
 
-@router.post("/api/conversations/{key}/turn")
-@obs.traced("chat.turn")
-def turn(req: Request, key: str, b: dict):
-    db = req.app.state.db
-    token = uid()
-    text = b.get("text")
-    require(
-        isinstance(text, str) and 0 < len(text.strip()) <= 6000,
-        "Provide a message of up to 6,000 characters.",
-        422,
-    )
-    with db.engine.begin() as c:
-        a = actor(req, c)
-        throttle("chat" + a["id"], 30)
-        require(
-            c.execute(
-                threads.update()
-                .where(threads.c.id == key, scoped(threads, a), threads.c.lease < now())
-                .values(lease=now() + 630, run=token)
-            ).rowcount
-            == 1,
-            "Another message is processing.",
-            409,
-        )
-        history = page(c, a, key, internal=True)["messages"]
-        repo = Repository(db, c, a)
-        direct = None
-        if not b.get("action") and not b.get("sheet_id"):
-            if EMPLOYEE_LIST.fullmatch(" ".join(text.lower().split()).rstrip("?.!")):
-                repo.query("employees", limit=1)
-                direct = ("Employee directory", [{"type": "employee_panel"}], {})
-            else:
-                direct = direct_read(repo, text)
-        if direct is None:
-            direct = invitation(repo, text, b.get("action"), history[-1] if history else {})
-        if direct:
-            answer, cards, state = direct
-            append(c, a, key, "user", text)
-            append(c, a, key, "assistant", answer, cards, invite_state=state)
-            c.execute(
-                threads.update()
-                .where(threads.c.id == key, threads.c.run == token)
-                .values(lease=0, run=None)
+class ConversationService:
+    """One authenticated turn. Release the database before any network inference."""
+
+    def __init__(self, request: Request, key: str, message: MessageRequest):
+        self.request, self.key, self.message = request, key, message
+        self.db = request.app.state.db
+        self.cache = request.app.state.conversation_cache
+        self.token = uid()
+
+    def process(self) -> dict:
+        """Commit direct requests in one transaction. Revalidate model replies."""
+        with self.db.engine.begin() as connection:
+            preload = {}
+            self.user = actor(self.request, connection, preload=preload)
+            throttle("chat" + self.user["id"], TURN_LIMIT)
+            self.claim(connection)
+            store = ConversationRepository(connection, self.user, self.key, self.cache)
+            records = store.read()
+            history = store.render(records, internal=True)["messages"]
+            self.previous = next(
+                (
+                    card
+                    for item in reversed(history)
+                    for card in item["data"]
+                    if card.get("type") in ("sheet", "employee_panel")
+                ),
+                None,
             )
-            response = page(c, a, key)
-            if any(card.get("type") == "employee_panel" for card in cards):
-                response["open_sheet"] = "employees"
-            return response
+            repo = Repository(self.db, connection, self.user, preload=preload)
+            direct = self.direct(repo, history)
+            if direct:
+                answer, cards, state = direct
+                response, records = self.finish(store, records, answer, cards, invite_state=state)
+            else:
+                turn = self.model_input(repo, history)
+        if not direct:
+            response, records = self.model_reply(turn)
+        self.cache.put(store.scope, records)
+        return response
+
+    def claim(self, connection) -> None:
+        """A scoped update authorizes the thread and locks out overlapping turns."""
+        timestamp = now()
+        changed = connection.execute(
+            threads.update()
+            .where(threads.c.id == self.key, scoped(threads, self.user), threads.c.lease < timestamp)
+            .values(lease=timestamp + LEASE_SECONDS, run=self.token)
+        )
+        require(changed.rowcount == 1, "Another message is processing.", 409)
+
+    def release(self, connection) -> int:
+        """Only this turn may release its lease."""
+        return connection.execute(
+            threads.update()
+            .where(threads.c.id == self.key, scoped(threads, self.user), threads.c.run == self.token)
+            .values(lease=0, run=None)
+        ).rowcount
+
+    def finish(self, store, records, answer, cards, **metadata):
+        """Persist, release and construct the same paged response in one transaction."""
+        require(self.release(store.connection) == 1, "Conversation changed.", 409)
+        if records is None:
+            # The release UPDATE holds the lock until commit, including concurrent uploads.
+            records = store.read()
+        shown = self.message.text
+        if shown.startswith(UPLOAD_PREFIX):
+            try:
+                file_id = json.loads(shown[len(UPLOAD_PREFIX) :])["id"]
+                shown = (
+                    "Attached " + Repository(self.db, store.connection, self.user).blob(file_id).filename
+                )
+            except (KeyError, TypeError, ValueError):
+                obs.annotate(invalid_upload_message=True)
+        pair = store.save_pair(shown, answer, cards, metadata)
+        records = (pair + records)[:HISTORY_LIMIT]
+        result = store.render(records)
+        for card in cards:
+            if card.get("type") in ("employee_panel", "sheet"):
+                result["open_sheet"] = card.get("id", "employees")
+        return result, records
+
+    def panel(self, repo, previous):
+        """Check current access even when reusing a known panel reference."""
+        if not previous:
+            return {"error": "No previous table in this conversation."}
+        if previous["type"] == "employee_panel":
+            return call(self.db, repo.c, repo.a, "open_employee_table", {})
+        repo.blob(previous["id"])
+        return {"panel": "workbook", "ui": previous}
+
+    def direct(self, repo, history):
+        """Resolve explicit authenticated reads without sending private context to a model."""
+        message = self.message
+        if not message.action and not message.sheet_id:
+            intent = direct_intent(message.text)
+            if intent == "get_current_user":
+                return (
+                    f"Signed in as {self.user['name']} ({self.user['role'].replace('_', ' ')}).",
+                    [],
+                    {},
+                )
+            if intent in ("open_employee_table", "reopen_panel"):
+                previous = self.previous if intent == "reopen_panel" else {"type": "employee_panel"}
+                result = self.panel(repo, previous)
+                if "error" in result:
+                    return result["error"], [], {}
+                return (
+                    "Employee directory" if result["panel"] == "employees" else "Workbook preview",
+                    [result["ui"]],
+                    {},
+                )
+            result = direct_read(repo, message.text)
+            if result:
+                return result
+        return invitation(repo, message.text, message.action, history[-1] if history else {})
+
+    def model_input(self, repo, history) -> Turn:
+        """Build model context only when deterministic handlers cannot answer."""
         options = providers()
-        selected = b.get("provider") or options["default"]
+        selected = self.message.provider or options["default"]
         require(
             selected in [x["id"] for x in options["options"]],
             "Configure the selected model provider.",
             503,
         )
-        schema = catalog(repo)
+        schema = catalog(repo, options=options)
         context = dict(
-            user=public(a),
-            role=a["role"],
+            user=public(self.user),
+            role=self.user["role"],
             company=schema["company"],
             collections=schema["entities"],
-            service_tables=schema.get("service_tables",{}),
+            service_tables=schema.get("service_tables", {}),
             operation_ids=[item["id"] for item in schema["operations"]],
             uploads=rows(
-                c,
+                repo.c,
                 select(files.c.id, files.c.filename)
-                .where(scoped(files, a))
+                .where(scoped(files, self.user))
                 .order_by(files.c.created.desc())
                 .limit(5),
             ),
             pending=[
                 dict(id=r["id"], operation=decode(r["payload"])["name"])
                 for r in rows(
-                    c,
+                    repo.c,
                     select(reviews).where(
-                        scoped(reviews, a),
+                        scoped(reviews, self.user),
                         reviews.c.status == "pending",
                         reviews.c.expires > now(),
                     ),
@@ -218,20 +413,11 @@ def turn(req: Request, key: str, b: dict):
             ],
         )
 
-        previous = next(
-            (
-                card
-                for m in reversed(history)
-                for card in m.get("data", [])
-                if card.get("type") in ("sheet", "employee_panel")
-            ),
-            None,
-        )
-        if previous:
-            context["last_panel"] = previous["type"]
-        active = b.get("sheet_id")
+        if self.previous:
+            context["last_panel"] = self.previous["type"]
+        active = self.message.sheet_id
         if active:
-            f = Repository(db, c, a).blob(active)
+            f = repo.blob(active)
             require(f.mime == "application/vnd.ms-excel", "Invalid sheet.", 422)
             table = json.loads(f.text)
             context["active_sheet"] = {
@@ -241,17 +427,34 @@ def turn(req: Request, key: str, b: dict):
                 "columns": list(table[0])[:30] if table else [],
             }
             context["uploads"] = [{"id": active, "filename": f.filename}]
-            if b.get("review_sheet") is True:
+            if self.message.review_sheet:
                 from sheets import summary
 
                 context = {"sheet_review": summary(table, schema["fields"])}
                 history = []
 
-    def dispatch(name, args):
+        prior = [
+            dict(
+                role=m["role"],
+                content=m["text"] + " " + " ".join(i.get("status", "") for i in m["data"]),
+            )
+            for m in history[-MODEL_HISTORY:]
+        ]
+        return Turn(
+            request=self.message.text,
+            provider=selected,
+            history=prior,
+            context=context,
+            action=self.message.action,
+        )
+
+    def dispatch(self, name, args):
+        """Recheck the session, lease and file scope at each tool boundary."""
+        active = self.message.sheet_id
         try:
-            with db.engine.begin() as c:
-                current = actor(req, c)
-                require(scoped_thread(c, current, key).run == token)
+            with self.db.engine.begin() as connection:
+                current = actor(self.request, connection)
+                require(scoped_thread(connection, current, self.key).run == self.token)
                 if active and name == "read_file":
                     require(args.get("id") == active, "Read the active revision only.")
                 if active and name in ("propose_operation", "propose_plan"):
@@ -271,70 +474,38 @@ def turn(req: Request, key: str, b: dict):
 
                     verify(args)
                 if name == "reopen_panel":
-                    if not previous:
-                        return {"error": "No previous table in this conversation."}
-                    if previous["type"] == "employee_panel":
-                        return call(db, c, current, "open_employee_table", {})
-                    Repository(db, c, current).blob(previous["id"])
-                    return {"panel": "workbook", "ui": previous}
-                return call(db, c, current, name, args)
-        except HTTPException as e:
-            return {"error": e.detail}
+                    return self.panel(Repository(self.db, connection, current), self.previous)
+                return call(self.db, connection, current, name, args)
+        except HTTPException as error:
+            return {"error": error.detail}
         except IntegrityError:
             return {"error": "A conflicting record already exists."}
 
-    try:
-        prior = [
-            dict(
-                role=m["role"],
-                content=m["text"]
-                + " "
-                + " ".join(i.get("status", "") for i in m["data"]),
-            )
-            for m in history[-12:]
-        ]
+    def model_reply(self, turn):
+        """Only failures need a dedicated cleanup transaction."""
         try:
-            result = run(
-                Turn(
-                    request=text,
-                    provider=selected,
-                    history=prior,
-                    context=context,
-                    action=(
-                        b.get("action") if isinstance(b.get("action"), str) else None
-                    ),
-                ),
-                dispatch,
-                getattr(req.app.state, "transport", None),
-            )
-        except (ValueError, KeyError, IndexError, TypeError, AttributeError):
-            logging.exception("Chat turn failed")
-            result = {
-                "answer": "Model response or settings invalid. Check pending approvals before retrying.",
-                "cards": [],
-            }
-        with db.engine.begin() as c:
-            actor(req, c)
-            require(scoped_thread(c, a, key).run == token)
-            shown = text
-            if text.startswith("Please review the file I uploaded: "):
-                try:
-                    file_id = json.loads(text.split(": ", 1)[1])["id"]
-                    shown = "Attached " + Repository(db, c, a).blob(file_id).filename
-                except (KeyError, TypeError, ValueError):
-                    obs.annotate(invalid_upload_message=True)
-            append(c, a, key, "user", shown)
-            cards = result.get("cards", [])
-            append(c, a, key, "assistant", result["answer"], cards)
-            response = page(c, a, key)
-            for card in cards:
-                if card.get("type") in ("employee_panel", "sheet"):
-                    response["open_sheet"] = card.get("id", "employees")
-            return response
-    finally:
-        with db.engine.begin() as c:
-            c.execute(
-                threads.update()
-                .where(threads.c.id == key, threads.c.run == token)
-                .values(lease=0, run=None)
-            )
+            try:
+                result = run(turn, self.dispatch, getattr(self.request.app.state, "transport", None))
+            except (ValueError, KeyError, IndexError, TypeError, AttributeError):
+                logging.exception("Chat turn failed")
+                result = {
+                    "answer": "Model response or settings invalid. Check pending approvals before retrying."
+                }
+            with self.db.engine.begin() as connection:
+                current = actor(self.request, connection)
+                require((current["tenant"], current["id"]) == (self.user["tenant"], self.user["id"]))
+                store = ConversationRepository(connection, current, self.key, self.cache)
+                # File uploads may have appended messages during inference.
+                return self.finish(store, None, result["answer"], result.get("cards", []))
+        except BaseException:
+            with self.db.engine.begin() as connection:
+                self.release(connection)
+            raise
+
+
+@router.post("/api/conversations/{key}/turn")
+@obs.traced("chat.turn")
+def turn(req: Request, key: str, message: MessageRequest) -> dict:
+    """Send a message and return the latest authorized conversation page."""
+    require(message.text.strip(), "Enter a message.", 422)
+    return ConversationService(req, key, message).process()

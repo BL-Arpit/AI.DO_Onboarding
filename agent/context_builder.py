@@ -13,23 +13,26 @@ EMPLOYEE_LIST = re.compile(
 GREETING = re.compile(r"hi|hello|hey|good morning|good afternoon|good evening")
 
 
+DIRECT_PATTERNS = {
+    "reopen_panel": r"(?:(?:please|can you) )?(?:show|open|bring up|reopen)(?: me)? (?:it|that|(?:the |that |my )?(?:drawer|preview|table|sheet|spreadsheet|panel))(?: again)?",
+    "open_employee_table": EMPLOYEE_LIST.pattern,
+    "get_current_user": r"who am i|my account details",
+    "list_accounts": r"(?:show|list) (?:all )?(?:accounts|admins|approvers)",
+    "list_deliveries": r"(?:show|list) (?:all )?deliveries",
+}
+
+
+def direct_intent(request: str) -> str | None:
+    """Match only a complete request, never an incidental phrase."""
+    text = " ".join(request.lower().split()).rstrip("?.!")
+    return next((name for name, pattern in DIRECT_PATTERNS.items() if re.fullmatch(pattern, text)), None)
+
+
 def select_tools(request, tools):
-    text = request.strip().lower().rstrip("?.!")
-    if GREETING.fullmatch(text):
+    if GREETING.fullmatch(request.strip().lower().rstrip("?.!")):
         return []
-    patterns = {
-        "reopen_panel": r"(?:(?:please|can you) )?(?:show|open|bring up|reopen)(?: me)? (?:it|that|(?:the |that |my )?(?:drawer|preview|table|sheet|spreadsheet|panel))(?: again)?",
-        "open_employee_table": EMPLOYEE_LIST.pattern,
-        "get_current_user": r"who am i|my account details",
-        "list_accounts": r"(?:show|list) (?:all )?(?:accounts|admins|approvers)",
-        "list_deliveries": r"(?:show|list) (?:all )?deliveries",
-    }
-    selected = [
-        t
-        for t in tools
-        if re.fullmatch(patterns.get(t["function"]["name"], r"(?!)"), text)
-    ]
-    return selected or tools
+    intent = direct_intent(request)
+    return [tool for tool in tools if tool["function"]["name"] == intent] or tools
 
 
 def build_messages(turn, settings, functions=None):

@@ -14,7 +14,7 @@ from database import files, log, require, sha
 from repository import Repository
 import telemetry as obs
 
-router = APIRouter(prefix="/api/hr/documents")
+router = APIRouter(tags=["Documents"], prefix="/api/hr/documents")
 TYPES = ("application/pdf", "image/png", "image/jpeg")
 STATES = ("submitted", "onboarded")
 

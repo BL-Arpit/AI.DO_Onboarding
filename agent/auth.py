@@ -2,6 +2,7 @@
 
 import telemetry as obs
 import first_run
+from pydantic import BaseModel, Field
 
 
 import base64, hashlib, secrets, threading, urllib.parse
@@ -32,7 +33,7 @@ from database import (
     uid,
 )
 
-router = APIRouter()
+router = APIRouter(tags=["Authentication"])
 ph = PasswordHasher(memory_cost=19456, time_cost=2, parallelism=1)
 origin = (
     os.getenv("APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:8000"
@@ -146,17 +147,29 @@ def features():
     return {"FEATURE_GOOGLE_LOGIN": google}
 
 
+class LoginRequest(BaseModel):
+    """Credentials for an existing user."""
+    email: str = Field(examples=["admin@example.com"])
+    password: str = Field(repr=False, json_schema_extra={"format": "password"})
+
+
+class PasswordChange(BaseModel):
+    old_password: str = Field(repr=False)
+    new_password: str = Field(min_length=12, max_length=256, repr=False)
+
+
 @router.post("/api/auth/login")
 @obs.traced("auth.login")
-def login(req: Request, res: Response, b: dict):
-    email = str(b.get("email", "")).strip().lower()
+def login(req: Request, res: Response, credentials: LoginRequest):
+    """Start a session and return its CSRF token."""
+    email = credentials.email.strip().lower()
     throttle("ip" + req.client.host, 45)
     throttle("email" + sha(email))
     db = req.app.state.db
     with db.engine.begin() as c:
         r = one(c, select(db.users).where(sa.func.lower(db.users.c.email) == email))
         valid = check(
-            b.get("password", ""),
+            credentials.password,
             (
                 r.password
                 if r and r.password and r.password != "!google-only!"
@@ -175,7 +188,7 @@ def login(req: Request, res: Response, b: dict):
                 c.execute(
                     db.users.update()
                     .where(db.users.c.id == r.id, db.users.c.password == r.password)
-                    .values(password=ph.hash(b["password"]))
+                    .values(password=ph.hash(credentials.password))
                 )
             return issue(c, db.identity(r), res)
         obs.annotate(login_failed=True)
@@ -204,25 +217,27 @@ def session(req: Request):
 @obs.traced("auth.logout")
 def logout(req: Request, res: Response):
     with req.app.state.db.engine.begin() as c:
-        actor(req, c, True)
+        user = actor(req, c, True)
         c.execute(sessions.delete().where(sessions.c.id == sha(req.cookies["session"])))
+    req.app.state.conversation_cache.discard(user)
     res.delete_cookie("session")
     return {"ok": True}
 
 
 @router.post("/api/auth/password")
 @obs.traced("auth.password")
-def password(req: Request, b: dict):
+def password(req: Request, change: PasswordChange):
+    """Verify the previous password and invalidate outstanding sessions."""
     db = req.app.state.db
     with db.engine.begin() as c:
         a = actor(req, c, True)
         require(
-            check(b.get("old_password", ""), a["password"]),
+            check(change.old_password, a["password"]),
             "Incorrect current password.",
         )
-        p = b.get("new_password", "")
+        p = change.new_password
         require(
-            isinstance(p, str) and 12 <= len(p) <= 256 and p != b.get("old_password"),
+            p != change.old_password,
             "Choose a different 12–256 character password.",
             422,
         )

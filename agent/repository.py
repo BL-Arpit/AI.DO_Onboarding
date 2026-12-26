@@ -11,6 +11,8 @@ from policy import grant
 
 
 class Repository:
+    """Read and persist records within one authorized tenant transaction."""
+
     def __init__(self, db, c, a, *, preload=None):
         self.db, self.c, self.a = db, c, a
         self.tenant = a["tenant"]
@@ -30,6 +32,7 @@ class Repository:
 
     @obs.traced("record.query")
     def query(self, entity, where=None, archived=False, limit=100):
+        """Apply row visibility and filters consistently to both storage layouts."""
         spec = rules["entities"].get(entity, {})
         scope = spec.get("read", {}).get(self.a["role"])
         require(scope in ("tenant", "self"))
@@ -53,11 +56,7 @@ class Repository:
         if where and "id" in where:
             q = q.where(t.c.id == where["id"])
         for field, value in (where or {}).items():
-            if (
-                native
-                and field in {"name", "email", "phone", "status"}
-                and field in t.c
-            ):
+            if native and field in {"name", "email", "phone", "status"} and field in t.c:
                 q = q.where(t.c[field] == value)
             elif (
                 not native
@@ -81,7 +80,20 @@ class Repository:
         ):
             q = q.limit(limit)
         out = []
-        for r in self.c.execute(q.order_by(t.c.id)).mappings():
+        for item in self._candidates(
+            q.order_by(t.c.id), native, extension, entity, scope, archived, where
+        ):
+            if not grant(self.db, self.c, self.a, resource, action, item["owner"]):
+                continue
+            if all(item.get(k) == v for k, v in (where or {}).items()):
+                out.append(item)
+            if len(out) >= limit:
+                return out
+        return out
+
+    def _candidates(self, q, native, extension, entity, scope, archived, where):
+        """Yield current records before eligible legacy rows, stopping at the caller's limit."""
+        for r in self.c.execute(q).mappings():
             if native:
                 item = {
                     **decode(r.fields),
@@ -117,13 +129,8 @@ class Repository:
                 for key in self.cfg["employee_columns"]:
                     if r["custom_" + key] is not None:
                         item[key] = r["custom_" + key]
-            if not grant(self.db, self.c, self.a, resource, action, item["owner"]):
-                continue
-            if all(item.get(k) == v for k, v in (where or {}).items()):
-                out.append(item)
-            if len(out) >= limit:
-                break
-        if not native and self.db.prior_records is not None and len(out) < limit:
+            yield item
+        if not native and self.db.prior_records is not None:
             old = self.db.prior_records
             prior = select(old).where(
                 old.c.tenant == self.tenant,
@@ -137,9 +144,7 @@ class Repository:
             if where and "id" in where:
                 prior = prior.where(old.c.id == where["id"])
             for row in self.c.execute(prior).mappings():
-                if not grant(self.db, self.c, self.a, resource, action, row.owner):
-                    continue
-                item = {
+                yield {
                     **decode(row.data),
                     "entity": entity,
                     "owner": row.owner,
@@ -147,27 +152,20 @@ class Repository:
                     "version": row.version,
                     "archived": bool(row.archived),
                 }
-                if all(item.get(k) == v for k, v in (where or {}).items()):
-                    out.append(item)
-                if len(out) >= limit:
-                    break
-        return out
 
     def get(self, entity, key, archived=False):
+        """Find exactly one visible record without disclosing hidden IDs."""
         found = self.query(entity, {"id": key}, archived, 1)
         require(found, "Record unavailable.", 404)
         return found[0]
 
     @obs.traced("record.save")
     def save(self, r):
+        """Write the record and its extension under the same version check."""
         native = r["entity"] == "employees" and self.db.employees is not None
         t = self.db.employees if native else records
         version = r["version"]
-        data = {
-            k: v
-            for k, v in r.items()
-            if k not in ("entity", "owner", "id", "version", "archived")
-        }
+        data = {k: v for k, v in r.items() if k not in ("entity", "owner", "id", "version", "archived")}
         extension = employee_table(self) if r["entity"] == "employees" else None
         if extension is not None:
             save_fields(self.c, extension, r["id"], data)
@@ -188,7 +186,7 @@ class Repository:
                 **direct,
                 fields=json.dumps(data),
                 verification=json.dumps(data.get("verification", {})),
-                deleted_at=now() if r.get("archived") else None
+                deleted_at=now() if r.get("archived") else None,
             )
             if not version:
                 values.update(
@@ -281,8 +279,7 @@ class Repository:
             return {
                 "evidence": list(
                     {
-                        x["kind"]: x
-                        for x in sorted(evidence, key=lambda i: i.get("uploaded_at", 0))
+                        x["kind"]: x for x in sorted(evidence, key=lambda i: i.get("uploaded_at", 0))
                     }.values()
                 )
             }
