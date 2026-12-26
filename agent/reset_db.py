@@ -3,7 +3,7 @@
 import os
 import re
 import sqlalchemy as sa
-from database import connect, now
+from aido.storage.database import connect, now
 
 CONFIRM = "PURGE_KEEP_SUPER_ADMIN"
 ledger = sa.Table(
@@ -134,8 +134,8 @@ def reset(conn, *, preview=False):
         remove("aido_py_" + key, "tenant", tenant)
     # Drop only the generated tables registered by this company's approved setup.
     if "aido_py_settings" in names:
-        from company_tables import prefix, identifier, ordered
-        from database import decode
+        from aido.company.company_tables import prefix, identifier, ordered
+        from aido.storage.database import decode
 
         saved = table("aido_py_settings")
         cfg = decode(

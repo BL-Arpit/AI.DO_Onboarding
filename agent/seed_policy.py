@@ -2,8 +2,8 @@
 
 import argparse, json, os
 from sqlalchemy import select
-from database import Database, rules, one, uid
-from policy import bindings
+from aido.storage.database import Database, rules, one, uid
+from aido.identity.policy import bindings
 
 
 def baseline():

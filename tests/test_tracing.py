@@ -90,8 +90,8 @@ def test_graph_trace(client, capsys, monkeypatch):
 
 def test_rate_limit_safe(client, monkeypatch, capsys):
     import httpx
-    from providers import provider_failure
-    from telemetry import span
+    from aido.intelligence.providers import provider_failure
+    from aido.observability.telemetry import span
 
     monkeypatch.setenv("TELEMETRY_ENABLED", "true")
     events(capsys)

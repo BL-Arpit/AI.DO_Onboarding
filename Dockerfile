@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr p
 COPY agent/requirements.lock ./agent/
 RUN pip install --no-cache-dir -r agent/requirements.lock
 COPY agent/*.py ./agent/
+COPY agent/aido ./agent/aido
 COPY agent/migrations ./agent/migrations
 COPY config/ ./config/
 COPY --from=ui /ui/dist ./frontend/dist

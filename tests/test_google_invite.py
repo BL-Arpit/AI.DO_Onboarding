@@ -1,7 +1,8 @@
 """First Google login for an invited owner, using synthetic claims and a disposable DB."""
 
 from urllib.parse import urlparse, parse_qs
-import auth, httpx
+from aido.identity import auth
+import httpx
 from main import app
 from test_api import client, login
 

@@ -9,7 +9,7 @@ Read [Operations](docs/OPERATIONS.md) for deployment, database migration and tro
 
 Use the root Dockerfile. Clear any Docker command override. Set health check path to /health. Use a staging copy of the existing PostgreSQL database for the first deployment. Keep DATABASE_LAYOUT=existing and DATABASE_URL. Existing mode requires populated AI.DO users and employees tables. It adds aido_py_* support tables and updates native users and employees when reviewed operations are committed. The database role needs table-creation permissions. Sessions are new. Sign in again.
 
-Set APP_URL to the HTTPS service origin or rely on RENDER_EXTERNAL_URL. In Google OAuth allow the exact callback https://YOUR-SERVICE.onrender.com/api/auth/google/callback and provide GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. See agent/auth.py for account and invitation eligibility. SMTP invitations use a temporary password followed by a mandatory password change. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM before inviting users. Use a TLS-capable mail server. A failed delivery must be checked manually.
+Set APP_URL to the HTTPS service origin or rely on RENDER_EXTERNAL_URL. In Google OAuth allow the exact callback https://YOUR-SERVICE.onrender.com/api/auth/google/callback and provide GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET. See agent/aido/identity/auth.py for account and invitation eligibility. SMTP invitations use a temporary password followed by a mandatory password change. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and SMTP_FROM before inviting users. Use a TLS-capable mail server. A failed delivery must be checked manually.
 
 For Ollama supply LLM_PROVIDER=ollama, OLLAMA_MODEL=qwen2.5:7b and OLLAMA_BASE_URL ending in /v1. Set the verified current endpoint directly on Render. Leave OLLAMA_API_KEY unset for a keyless deployment. Never reuse an expired tunnel address. Model requests contain workspace context and may include document content. For Groq set LLM_PROVIDER=groq, GROQ_API_KEY and GROQ_MODEL. No service secret or agent URL is required. TELEMETRY_ENABLED=false disables workflow and request counters.
 
@@ -18,15 +18,15 @@ For Ollama supply LLM_PROVIDER=ollama, OLLAMA_MODEL=qwen2.5:7b and OLLAMA_BASE_U
 | Python module under agent/ | Responsibility |
 |---|---|
 | main.py | FastAPI startup, middleware, uploads, review endpoints and React delivery |
-| auth.py, accounts.py | Session checks, Google OAuth, account changes and SMTP |
-| database.py, repository.py | SQLAlchemy tables, database reflection, record scopes and versions |
-| history.py, chat.py | Private thread history, per-turn lease and chat response |
-| pipeline.py, workflow.py | Run a shared compiled graph with request-local context |
-| providers.py, context_builder.py | Model connection, bounded history and tool selection |
-| tools.py, policy.py | Tool dispatch, blueprint checks and authorization |
-| operations.py | Preview through rollback, single-use approval and atomic commit |
-| documents.py | PDF, images, Word and Excel processing |
-| telemetry.py | Workflow timing, token estimates and retry counts |
+| aido/identity/auth.py, aido/identity/accounts.py | Session checks, Google OAuth, account changes and SMTP |
+| aido/storage/database.py, aido/storage/repository.py | SQLAlchemy tables, database reflection, record scopes and versions |
+| aido/conversation/history.py, aido/conversation/chat.py | Private thread history, per-turn lease and chat response |
+| aido/intelligence/pipeline.py, aido/workflows/workflow.py | Run a shared compiled graph with request-local context |
+| aido/intelligence/providers.py, aido/intelligence/context_builder.py | Model connection, bounded history and tool selection |
+| aido/intelligence/tools.py, aido/identity/policy.py | Tool dispatch, blueprint checks and authorization |
+| aido/workflows/operations.py | Preview through rollback, single-use approval and atomic commit |
+| aido/files/documents.py | PDF, images, Word and Excel processing |
+| aido/observability/telemetry.py | Workflow timing, token estimates and retry counts |
 
 config/first-run.md defines the five company setup sections. config/PROMPTS.md contains system prompts and tool instructions. config/tools.json contains the tool schemas. config/blueprint.json contains role and operation definitions. config/company.json holds the default organization settings. config/runtime.json defines model budgets. frontend/ contains the React client.
 

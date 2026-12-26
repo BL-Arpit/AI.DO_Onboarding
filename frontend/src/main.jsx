@@ -1,8 +1,8 @@
 // Coordinate the chat workspace, session and conversation controls.
-import FirstRun from "./FirstRun";
-import DocumentPanel from "./DocumentPanel";
-import SheetPanel from "./SheetPanel";
-import { useAttachment } from "./useAttachment";
+import FirstRun from "./company/FirstRun";
+import DocumentPanel from "./documents/DocumentPanel";
+import SheetPanel from "./documents/SheetPanel";
+import { useAttachment } from "./chat/useAttachment";
 import React from "react";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -23,14 +23,14 @@ import {
   CheckCheck,
   Settings2,
 } from "lucide-react";
-import { TYPES, ROLES, formValues, Mark, Btn, ErrorLine } from "./ui";
-import { Access } from "./login";
-import { Message } from "./messages";
-import { RuntimeResult as Result } from "./vision-results";
-import { runtimeRequest as request, workspace } from "./api";
+import { TYPES, ROLES, formValues, Mark, Btn, ErrorLine } from "./shared/ui";
+import { Access } from "./auth/login";
+import { Message } from "./chat/messages";
+import { RuntimeResult as Result } from "./chat/vision-results";
+import { runtimeRequest as request, workspace } from "./shared/api";
 import { createRoot } from "react-dom/client";
-import "./style.css";
-import "./stitch.css";
+import "./styles/style.css";
+import "./styles/stitch.css";
 /** Coordinate the signed-in workspace, conversation and preview panels. */
 export function App() {
   const [documentsOpen, showDocuments] = useState(false);

@@ -2,7 +2,7 @@
 
 import sqlalchemy as sa
 from alembic import op
-from database import meta
+from aido.storage.database import meta
 
 revision = "001"
 down_revision = None

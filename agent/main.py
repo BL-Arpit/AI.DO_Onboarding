@@ -1,6 +1,6 @@
 """Serve React and all HTTP endpoints in one FastAPI process."""
 
-import telemetry as obs
+from aido.observability import telemetry as obs
 
 
 from contextlib import asynccontextmanager
@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 import os
 import json
 from sqlalchemy import select
-from database import (
+from aido.storage.database import (
     Database,
     log,
     ROOT,
@@ -29,13 +29,16 @@ from database import (
     scoped,
     uid,
 )
-import auth, chat, sheets
-import document_preview, schema_agent
-from auth import actor
-from accounts import deliver
-from documents import stage, prepare
-from operations import decide, propose
-from tools import Repository, catalog
+from aido.identity import auth
+from aido.conversation import chat
+from aido.files import sheets
+from aido.files import document_preview
+from aido.company import schema_agent
+from aido.identity.auth import actor
+from aido.identity.accounts import deliver
+from aido.files.documents import stage, prepare
+from aido.workflows.operations import decide, propose
+from aido.intelligence.tools import Repository, catalog
 
 
 @asynccontextmanager
@@ -54,13 +57,13 @@ async def startup(app):
         raise RuntimeError("Set APP_URL to the HTTPS service origin.")
     db = Database(url or "sqlite:///development.db", existing)
     from jsonschema import Draft202012Validator
-    from database import rules
+    from aido.storage.database import rules
 
     for operation in rules["operations"].values():
         Draft202012Validator.check_schema(operation["schema"])
     if os.getenv("POLICY_MODE", "shadow") not in {"shadow", "enforce"}:
         raise RuntimeError("Invalid POLICY_MODE")
-    from hr_profiles import backfill
+    from aido.identity.hr_profiles import backfill
     app.state.db = db
     app.state.conversation_cache = chat.HistoryCache()
     with db.engine.begin() as c:
@@ -161,7 +164,7 @@ class ProposalRequest(BaseModel):
 @app.get("/api/setup", tags=["Company"])
 def read_setup(req: Request, history: bool = False):
     """Reconstruct the editable setup form and revision for an authorized administrator."""
-    from company_setup import contents
+    from aido.company.company_setup import contents
     db = req.app.state.db
     with db.engine.connect() as c:
         a = actor(req, c)
@@ -179,7 +182,7 @@ def read_setup(req: Request, history: bool = False):
 @obs.traced("workspace.setup")
 def setup(req: Request, draft: SetupRequest, background: BackgroundTasks):
     """Preview optional model edits or commit only the explicitly approved Markdown."""
-    import first_run
+    from aido.company import first_run
     db = req.app.state.db
     proposal = {}
     if draft.request is not None:

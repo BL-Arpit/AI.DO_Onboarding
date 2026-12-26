@@ -2,7 +2,7 @@
 
 from test_api import client, login
 from main import app
-from database import select, reviews, jobs
+from aido.storage.database import select, reviews, jobs
 import pytest
 
 
@@ -17,7 +17,7 @@ def owner_chat(client, monkeypatch):
         )
     login(client, "super_admin")
     monkeypatch.setattr(
-        "chat.run", lambda *a, **k: pytest.fail("unexpected model call")
+        "aido.conversation.chat.run", lambda *a, **k: pytest.fail("unexpected model call")
     )
     path = (
         "/api/chat?conversation_id="

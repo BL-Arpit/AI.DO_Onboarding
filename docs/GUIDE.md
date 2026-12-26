@@ -2,7 +2,7 @@
 
 ## Request flow
 
-The React client uses frontend/src/api.js. FastAPI validates request bodies before entering the relevant service. Production documentation routes remain disabled. A local Swagger wrapper can use app.openapi() to expose the grouped routes and request models. Login returns a session cookie and CSRF token. Use the same browser origin for API and UI.
+The React client uses frontend/src/shared/api.js. FastAPI validates request bodies before entering the relevant service. Production documentation routes remain disabled. A local Swagger wrapper can use app.openapi() to expose the grouped routes and request models. Login returns a session cookie and CSRF token. Use the same browser origin for API and UI.
 
 ConversationService claims the private thread, then routes explicit identity and panel reads without inference. ConversationRepository persists a user and assistant pair in one insert. If inference is needed the service closes the transaction before the network request. Each tool dispatch checks the authenticated principal and thread lease again. The final transaction conditionally releases the lease and writes both messages. Failure rolls back and attempts a separate token-scoped release.
 

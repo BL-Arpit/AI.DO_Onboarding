@@ -3,8 +3,8 @@
 import sqlite3, base64, json, httpx, pytest
 from fastapi.testclient import TestClient
 from main import app
-from auth import ph, buckets
-from database import select, rows, jobs
+from aido.identity.auth import ph, buckets
+from aido.storage.database import select, rows, jobs
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def client(tmp_path, monkeypatch):
     upgrade("sqlite:///" + str(path))
     with TestClient(app) as cl:
         login(cl, "owner")
-        from first_run import TEMPLATE
+        from aido.company.first_run import TEMPLATE
         import re
         values = iter(["Test Company","Test Road","Test Owner","Remote","HR","Lead","Lead to HR",
                        "owner","owner@example.org","hr_admin","hr_admin@example.org",
@@ -384,7 +384,7 @@ def test_duplicate_workflow(client):
 
 def test_policy_and_queries(client, monkeypatch):
     from sqlalchemy import event
-    from policy import grant
+    from aido.identity.policy import grant
 
     db = app.state.db
     count = []
@@ -444,9 +444,9 @@ def test_reopen_without_tool_call(client, monkeypatch):
 
 def test_policy_rollout(client, monkeypatch):
     from seed_policy import seed
-    from tools import catalog
-    from repository import Repository
-    from database import rules
+    from aido.intelligence.tools import catalog
+    from aido.storage.repository import Repository
+    from aido.storage.database import rules
 
     db = app.state.db
 
@@ -515,7 +515,7 @@ def test_owner_hr_setup(client):
 
 
 def test_cache_page_and_logout(client):
-    from database import messages
+    from aido.storage.database import messages
     db = app.state.db
     cache = app.state.conversation_cache
     key = client.get("/api/chat").json()["id"]
@@ -538,7 +538,7 @@ def test_cache_page_and_logout(client):
 
 
 def test_cache_bounds():
-    from chat import HistoryCache
+    from aido.conversation.chat import HistoryCache
     from types import SimpleNamespace
     cache = HistoryCache(capacity=1, max_bytes=128)
     data = [SimpleNamespace(payload='{"text":"hello","data":[]}')]
@@ -555,8 +555,8 @@ def test_cache_bounds():
 
 
 def test_registered_commands_and_swagger():
-    from operations import Plan
-    from database import rules
+    from aido.workflows.operations import Plan
+    from aido.storage.database import rules
     declared = {step["command"] for spec in rules["operations"].values() for step in spec["steps"]}
     assert declared == set(Plan.COMMANDS) | {"operation.sequence"}
     schema = app.openapi()
@@ -567,10 +567,10 @@ def test_registered_commands_and_swagger():
 
 
 def test_failed_inference_releases_lease(client, monkeypatch):
-    from database import threads
+    from aido.storage.database import threads
     def fail(*args):
         raise RuntimeError("unavailable")
-    monkeypatch.setattr("chat.run",fail)
+    monkeypatch.setattr("aido.conversation.chat.run",fail)
     key = client.get("/api/chat").json()["id"]
     with pytest.raises(RuntimeError,match="unavailable"):
         client.post(f"/api/chat?conversation_id={key}",json={"text":"Hello"})
@@ -597,7 +597,7 @@ def test_setup_review_boundary(client, monkeypatch):
     assert isinstance(history, list)
     body = dict(markdown=editor["template"], revision=editor["revision"], request="Add a field")
     assert client.post("/api/setup", json={**body, "confirm": True}).status_code == 422
-    monkeypatch.setattr("schema_agent.propose_schema", lambda req, draft: {"markdown": draft.markdown})
+    monkeypatch.setattr("aido.company.schema_agent.propose_schema", lambda req, draft: {"markdown": draft.markdown})
     preview = client.post("/api/setup", json=body).json()
     assert preview["markdown"] == body["markdown"] and "invites" in preview
     assert client.get("/api/setup?history=true").json() == history

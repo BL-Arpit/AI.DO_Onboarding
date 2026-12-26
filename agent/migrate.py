@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 from alembic import command
 from alembic.config import Config
-from database import connect
+from aido.storage.database import connect
 
 
 def upgrade(url):

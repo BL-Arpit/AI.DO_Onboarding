@@ -1,9 +1,9 @@
 """Check HR preview access and raster conversion on disposable records."""
 import io
 from PIL import Image
-from database import files, sha
+from aido.storage.database import files, sha
 from main import app
-from repository import Repository
+from aido.storage.repository import Repository
 from test_api import client, login  # noqa: F401
 
 

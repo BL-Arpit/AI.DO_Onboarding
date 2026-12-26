@@ -2,8 +2,8 @@
 import base64
 from email import message_from_bytes
 import httpx
-import accounts
-from database import jobs, select
+from aido.identity import accounts
+from aido.storage.database import jobs, select
 from main import app
 from test_api import client, login
 

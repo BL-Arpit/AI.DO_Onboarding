@@ -3,12 +3,12 @@
 import sqlite3
 import pytest
 from fastapi.testclient import TestClient
-from auth import ph, buckets
-from database import jobs, settings, select
+from aido.identity.auth import ph, buckets
+from aido.storage.database import jobs, settings, select
 from main import app
 from migrate import upgrade
 from reset_db import reset
-from first_run import complete
+from aido.company.first_run import complete
 
 
 @pytest.mark.parametrize("legacy", [True, False])
@@ -98,13 +98,13 @@ def test_first_run(tmp_path, monkeypatch, legacy):
         assert send(md).status_code == 409
         assert cl.get("/api/schema").json()["company"]["name"] == "Acme"
         assert "setup" not in cl.get("/api/auth/session").json()
-        from company_tables import prefix
+        from aido.company.company_tables import prefix
         from sqlalchemy import inspect
 
         tables = inspect(db.engine).get_table_names()
         assert prefix("one") + "equipment" in tables
         assert prefix("one") + "employees" in tables
-        from repository import Repository
+        from aido.storage.repository import Repository
 
         with db.engine.begin() as c:
             repo = Repository(db, c, dict(tenant="one", id="one", role="super_admin"))

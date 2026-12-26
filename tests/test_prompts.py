@@ -1,4 +1,4 @@
-from prompts import PROMPTS, model_tools, parse_prompts
+from aido.intelligence.prompts import PROMPTS, model_tools, parse_prompts
 import pytest
 
 
