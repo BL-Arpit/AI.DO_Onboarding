@@ -9,14 +9,8 @@ from dotenv import load_dotenv
 from fastapi import HTTPException
 import sqlalchemy as sa
 from sqlalchemy import (
-    Table,
-    Column as C,
-    String as S,
-    Text as T,
-    Integer as I,
-    BigInteger as B,
-    LargeBinary as Bytes,
-    select,
+    Table, Column as C, String as S, Text as T, Integer as I, BigInteger as B, LargeBinary as
+    Bytes, select,
 )
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -50,9 +44,7 @@ def uid():
 
 def sha(value):
     """Return the SHA-256 hex digest of a byte string or encoded text."""
-    return hashlib.sha256(
-        value if isinstance(value, bytes) else value.encode()
-    ).hexdigest()
+    return hashlib.sha256(value if isinstance(value, bytes) else value.encode()).hexdigest()
 
 
 def now():
@@ -113,75 +105,31 @@ def table(name, *cols):
     return Table("aido_py_" + name, meta, *cols)
 
 
-sessions = table(
-    "sessions", key(), tenant(), actor(), C("version", I), C("csrf", S), expires()
-)
+def actor_table(name, *columns):
+    """Give each actor-owned table a fresh primary key and tenant and actor columns."""
+    return table(name, key(), tenant(), actor(), *columns)
+
+
+sessions = actor_table("sessions", C("version", I), C("csrf", S), expires())
 states = table("oauth", key(), C("nonce", S), C("verifier", S), expires())
 links = table("identities", key(), C("subject", S, unique=True))
-threads = table(
-    "threads",
-    key(),
-    tenant(),
-    actor(),
-    C("created", B, default=now),
-    C("lease", B, default=0),
-    C("run", S),
-)
+threads = actor_table("threads", C("created", B, default=now), C("lease", B, default=0), C("run", S))
 messages = table(
-    "messages",
-    C("seq", I, primary_key=True),
-    tenant(),
-    actor(),
-    C("thread", S, index=True),
-    C("role", S),
-    payload(),
+    "messages", C("seq", I, primary_key=True), tenant(), actor(),
+    C("thread", S, index=True), C("role", S), payload(),
 )
-files = table(
-    "files",
-    key(),
-    tenant(),
-    actor(),
-    C("filename", T),
-    C("mime", S),
-    C("content", Bytes),
-    C("text", T),
-    C("digest", S),
-    C("created", B),
+files = actor_table(
+    "files", C("filename", T), C("mime", S), C("content", Bytes),
+    C("text", T), C("digest", S), C("created", B),
 )
 records = table(
-    "records",
-    key(),
-    tenant(),
-    C("entity", S),
-    C("owner", S),
-    C("version", I),
-    C("archived", I),
-    payload(),
+    "records", key(), tenant(), C("entity", S), C("owner", S),
+    C("version", I), C("archived", I), payload(),
 )
 settings = table("settings", key(), C("version", I), payload())
-reviews = table(
-    "reviews",
-    key(),
-    tenant(),
-    actor(),
-    C("status", S),
-    C("revision", I),
-    payload(),
-    expires(),
-)
-audit = table(
-    "audit", key(), tenant(), actor(), C("event", S), C("created", B), payload()
-)
-jobs = table(
-    "jobs",
-    key(),
-    tenant(),
-    actor(),
-    C("recipient", S),
-    C("status", S),
-    C("created", B),
-    payload(),
-)
+reviews = actor_table("reviews", C("status", S), C("revision", I), payload(), expires())
+audit = actor_table("audit", C("event", S), C("created", B), payload())
+jobs = actor_table("jobs", C("recipient", S), C("status", S), C("created", B), payload())
 
 
 for table_, keys in [
@@ -239,9 +187,7 @@ class Database:
                 if {"id", "tenant"} <= set(candidate.c.keys()):
                     self.reset_runs = candidate
                     break
-        self.previous = (
-            reflect("aido_agent_messages") if "aido_agent_messages" in names else None
-        )
+        self.previous = (reflect("aido_agent_messages") if "aido_agent_messages" in names else None)
         self.earlier = reflect("chat_messages") if "chat_messages" in names else None
         self.prior_records = (
             reflect("aido_agent_records")
@@ -251,9 +197,7 @@ class Database:
         self.users = reflect("users")
         self.employees = reflect("employees") if "employees" in names else None
         self.policy = reflect("policy_rules") if "policy_rules" in names else None
-        self.identities = (
-            reflect("user_identities") if "user_identities" in names else None
-        )
+        self.identities = (reflect("user_identities") if "user_identities" in names else None)
         self.company = (
             reflect("aido_agent_company_settings")
             if "aido_agent_company_settings" in names
@@ -273,9 +217,7 @@ class Database:
             "id",
             "name",
         } <= set(u.keys()):
-            raise RuntimeError(
-                "Unsupported user schema. Existing tables were preserved."
-            )
+            raise RuntimeError("Unsupported user schema. Existing tables were preserved.")
         if self.employees is not None and not {
             "tenant_id",
             "version",
@@ -285,13 +227,8 @@ class Database:
         } <= set(self.employees.c.keys()):
             raise RuntimeError("Unsupported employee schema.")
         if existing:
-            if (
-                "aido_py_threads" not in names
-                or "created" not in reflect("aido_py_threads").c
-            ):
-                raise RuntimeError(
-                    "Run python agent/migrate.py before starting the service."
-                )
+            if ("aido_py_threads" not in names or "created" not in reflect("aido_py_threads").c):
+                raise RuntimeError("Run python agent/migrate.py before starting the service.")
         else:
             meta.create_all(self.engine)
 

@@ -14,19 +14,7 @@ import os
 import json
 from sqlalchemy import select
 from aido.storage.database import (
-    Database,
-    log,
-    ROOT,
-    jobs,
-    audit,
-    decode,
-    files,
-    now,
-    one,
-    require,
-    reviews,
-    rows,
-    scoped,
+    Database, log, ROOT, jobs, audit, decode, files, now, one, require, reviews, rows, scoped,
     uid,
 )
 from aido.identity import auth
@@ -69,8 +57,7 @@ async def startup(app):
     with db.engine.begin() as c:
         backfill(db, c)
         c.execute(
-            jobs.update()
-            .where(jobs.c.status == "pending", jobs.c.created < now() - 900)
+            jobs.update().where(jobs.c.status == "pending", jobs.c.created < now() - 900)
             .values(status="delivery_unknown")
         )
     if not existing and os.getenv("BOOTSTRAP_EMAIL"):
@@ -103,10 +90,7 @@ app.include_router(document_preview.router)
 @app.middleware("http")
 async def protect(request: Request, call_next):
     """Check request origin and size before adding response security headers."""
-    if request.method == "POST" and request.headers.get("origin") not in (
-        None,
-        auth.origin,
-    ):
+    if request.method == "POST" and request.headers.get("origin") not in (None, auth.origin):
         return JSONResponse({"detail": "Invalid origin."}, 403)
     if request.method == "POST":
         maximum = 15000000 if request.url.path == "/api/uploads" else 256000
@@ -264,17 +248,8 @@ def upload(req: Request, upload_data: FileUpload):
         if b.get("thread_id"):
             if result["mime"] == sheets.EXCEL:
                 sheets.attach(c, a, b["thread_id"], result)
-                if any(
-                    row.get("access") == "Google Workspace"
-                    for row in json.loads(prepared[3])
-                ):
-                    review = propose(
-                        db,
-                        c,
-                        current,
-                        "employee.bulk_create",
-                        {"blob_id": result["id"]},
-                    )
+                if any(row.get("access") == "Google Workspace" for row in json.loads(prepared[3])):
+                    review = propose(db, c, current, "employee.bulk_create", {"blob_id": result["id"]})
                     chat.append(
                         c,
                         current,
@@ -284,9 +259,7 @@ def upload(req: Request, upload_data: FileUpload):
                         [review["ui"]],
                     )
             else:
-                chat.append(
-                    c, a, b["thread_id"], "user", "Attached " + result["filename"]
-                )
+                chat.append(c, a, b["thread_id"], "user", "Attached " + result["filename"])
         return result
 
 
@@ -298,20 +271,12 @@ def download(req: Request, key: str):
     with db.engine.begin() as c:
         a = actor(req, c)
         repo = Repository(db, c, a)
-        f = one(
-            c, select(files).where(files.c.tenant == a["tenant"], files.c.id == key)
-        )
+        f = one(c, select(files).where(files.c.tenant == a["tenant"], files.c.id == key))
         require(f, "File unavailable.", 404)
         # Only application-generated offer artifacts are eligible for download.
-        require(
-            repo.offer_for_file(key),
-            "Uploads are private and cannot be downloaded.",
-            403,
-        )
+        require(repo.offer_for_file(key), "Uploads are private and cannot be downloaded.", 403)
         log(c, a, "offer.download", {"id": key})
-        return Response(
-            f.content, media_type=f.mime, headers={"Content-Disposition": "attachment"}
-        )
+        return Response(f.content, media_type=f.mime, headers={"Content-Disposition": "attachment"})
 
 
 @app.post("/api/proposals", tags=["Approvals"])
@@ -346,6 +311,4 @@ def index():
     return FileResponse(dist / "index.html")
 
 
-app.mount(
-    "/assets", StaticFiles(directory=dist / "assets", check_dir=False), name="assets"
-)
+app.mount("/assets", StaticFiles(directory=dist / "assets", check_dir=False), name="assets")

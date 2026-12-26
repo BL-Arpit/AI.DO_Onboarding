@@ -10,9 +10,7 @@ import httpx
 
 def provider_failure(exc, cards, stage="model", provider=None):
     """Convert a provider failure into a user-facing response while preserving existing cards."""
-    status = (
-        exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None
-    )
+    status = (exc.response.status_code if isinstance(exc, httpx.HTTPStatusError) else None)
     if isinstance(exc, httpx.TimeoutException):
         code, answer = (
             "model_timeout",
@@ -43,11 +41,7 @@ def provider_failure(exc, cards, stage="model", provider=None):
             "model_connection",
             "The model provider could not be reached. Check the server network and provider endpoint.",
         )
-    if (
-        provider == "ollama"
-        and stage == "model"
-        and isinstance(exc, httpx.TimeoutException)
-    ):
+    if (provider == "ollama" and stage == "model" and isinstance(exc, httpx.TimeoutException)):
         if isinstance(exc, httpx.ConnectTimeout):
             code, answer = (
                 "model_connect_timeout",
@@ -76,14 +70,9 @@ def model_connection(provider, settings):
         url = os.getenv("OLLAMA_BASE_URL", "").strip().rstrip("/").removesuffix("/chat/completions")
         if url and not urlparse(url).path:
             url += "/v1"
-        model = (
-            os.getenv("OLLAMA_MODEL")
-            or settings["providers"]["ollama"]["default_model"]
-        )
+        model = (os.getenv("OLLAMA_MODEL") or settings["providers"]["ollama"]["default_model"])
         if model not in settings["providers"]["ollama"]["allowed_models"]:
-            raise ValueError(
-                "Local model is not enabled in the configured Qwen model list."
-            )
+            raise ValueError("Local model is not enabled in the configured Qwen model list.")
         key = os.getenv("OLLAMA_API_KEY")
         effort = os.getenv("OLLAMA_REASONING_EFFORT") or settings["providers"][
             "ollama"
@@ -101,18 +90,10 @@ def model_connection(provider, settings):
         effort = (
             os.getenv("LLM_REASONING_EFFORT")
             or os.getenv("GROQ_REASONING_EFFORT")
-            or settings.get("model_parameters", {})
-            .get(model, {})
-            .get("reasoning_effort")
+            or settings.get("model_parameters", {}).get(model, {}).get("reasoning_effort")
         )
     parsed = urlparse(url)
-    if (
-        not parsed.hostname
-        or parsed.username
-        or parsed.password
-        or parsed.query
-        or parsed.fragment
-    ):
+    if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment):
         raise ValueError("Invalid configured provider URL.")
     local_http = False
     if selected == "ollama" and os.getenv("OLLAMA_ALLOW_PRIVATE_HTTP") == "1":
@@ -121,13 +102,7 @@ def model_connection(provider, settings):
             local_http = any(
                 ip in ipaddress.ip_network(net)
                 for net in (
-                    [
-                        "10.0.0.0/8",
-                        "172.16.0.0/12",
-                        "192.168.0.0/16",
-                        "127.0.0.0/8",
-                        "100.64.0.0/10",
-                    ]
+                    ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "100.64.0.0/10"]
                     if ip.version == 4
                     else ["::1/128", "fc00::/7"]
                 )
@@ -137,9 +112,7 @@ def model_connection(provider, settings):
     loopback = parsed.hostname in ("localhost", "127.0.0.1") and (
         settings["allow_local_http"] or os.getenv("LLM_ALLOW_LOCAL_HTTP") == "1"
     )
-    if parsed.scheme != "https" and not (
-        parsed.scheme == "http" and (local_http or loopback)
-    ):
+    if parsed.scheme != "https" and not (parsed.scheme == "http" and (local_http or loopback)):
         raise ValueError("Use HTTPS or explicitly allow private Ollama HTTP.")
     return selected, model, key, url, effort
 

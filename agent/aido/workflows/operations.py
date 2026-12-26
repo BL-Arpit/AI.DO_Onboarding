@@ -9,21 +9,8 @@ import time
 from sqlalchemy import select
 from fastapi import HTTPException
 from aido.storage.database import (
-    audit,
-    decode,
-    defaults,
-    files,
-    jobs,
-    log,
-    now,
-    one,
-    require,
-    reviews,
-    rules,
-    scoped,
-    settings,
-    sha,
-    uid,
+    audit, decode, defaults, files, jobs, log, now, one, require, reviews, rules, scoped,
+    settings, sha, uid,
 )
 from aido.identity.policy import grant, validate, checks, evaluate, bindings, path
 from aido.storage.repository import Repository
@@ -114,11 +101,7 @@ class Plan(Repository):
         record = None
         if target:
             record = self.get(target["entity"], target["id"], name == "employee.restore")
-            require(
-                record["version"] == target["version"],
-                "Record changed. Refresh and retry.",
-                409,
-            )
+            require(record["version"] == target["version"], "Record changed. Refresh and retry.", 409)
             if name in bindings:
                 require(
                     grant(
@@ -287,11 +270,7 @@ class Plan(Repository):
             "archived": False,
         }
         if obj["entity"] == "evidence":
-            require(
-                not self.query("evidence", {"sha": obj["sha"]}),
-                "Document already attached.",
-                409,
-            )
+            require(not self.query("evidence", {"sha": obj["sha"]}), "Document already attached.", 409)
         return self.save(obj)
 
     def _change_record(self, step, context, depth):
@@ -367,11 +346,7 @@ class Plan(Repository):
         """Verify recipient and file ownership before deferring delivery."""
         record = context["record"]
         connection = self.c
-        require(
-            mail_ready(),
-            "Configure SMTP before sending.",
-            503,
-        )
+        require(mail_ready(), "Configure SMTP before sending.", 503)
         users = self.db.users
         recipient = one(
             connection,
@@ -389,11 +364,7 @@ class Plan(Repository):
     def _start_workflow(self, step, context, depth):
         """Create the first task once per employee and workflow."""
         record = context["record"]
-        require(
-            step["definition"] in self.cfg.get("workflows", {}),
-            "Unknown workflow.",
-            422,
-        )
+        require(step["definition"] in self.cfg.get("workflows", {}), "Unknown workflow.", 422)
         definition = step["definition"]
         require(
             not self.query(
@@ -469,11 +440,7 @@ class Plan(Repository):
         """Validate the revision and retain a snapshot before replacing settings."""
         command = step["command"]
         connection = self.c
-        require(
-            self.revision == context["input"]["expected_revision"],
-            "Configuration changed.",
-            409,
-        )
+        require(self.revision == context["input"]["expected_revision"], "Configuration changed.", 409)
         cfg = step.get("value")
         if command == "config.restore":
             entry = one(

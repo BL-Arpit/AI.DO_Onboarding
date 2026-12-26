@@ -27,7 +27,7 @@ import { TYPES, ROLES, formValues, Mark, Btn, ErrorLine } from "./shared/ui";
 import { Access } from "./auth/login";
 import { Message } from "./chat/messages";
 import { RuntimeResult as Result } from "./chat/vision-results";
-import { runtimeRequest as request, workspace } from "./shared/api";
+import { runtimeRequest as request, workspace, chatPath } from "./shared/api";
 import { createRoot } from "react-dom/client";
 import "./styles/style.css";
 import "./styles/stitch.css";
@@ -115,7 +115,7 @@ export function App() {
       details.user.role === "employee" &&
       !current.messages?.length
     ) {
-      current = await request("/api/chat?conversation_id=" + current.id, {
+      current = await request(chatPath(current.id), {
         ...opt,
         method: "POST",
         body: { text: "Get started", action: "profile" },
@@ -191,7 +191,7 @@ export function App() {
       textarea.current?.focus({ preventScroll: true });
       if (textarea.current) textarea.current.style.height = "auto";
       setRequestForm(false);
-      const result = await api("/api/chat?conversation_id=" + thread.id, {
+      const result = await api(chatPath(thread.id), {
         method: "POST",
         body: {
           ...(provider ? { provider } : {}),
@@ -234,10 +234,7 @@ export function App() {
   async function older() {
     await perform(async () => {
       const page = await api(
-        "/api/chat?conversation_id=" +
-          encodeURIComponent(thread.id) +
-          "&cursor=" +
-          encodeURIComponent(thread.next_cursor),
+        chatPath(thread.id, thread.next_cursor),
       );
       nearBottom.current = false;
       setThread({
@@ -249,101 +246,47 @@ export function App() {
       setFresh(-1);
     });
   }
+  const documentTypes = documentPolicy?.documentTypes || [];
+  /** Bind a menu item to the same message and action as the chat composer. */
+  function command(label, icon, action, message = label) {
+    return [label, icon, () => send(message, { action })];
+  }
   const oversight = [
-    [
-      "View submissions",
-      Users,
-      () => send("Show submissions", { action: "submissions" }),
-    ],
-    [
-      "Employee requests",
-      CheckCheck,
-      () => send("Show requests", { action: "requests" }),
-    ],
+    command("View submissions", Users, "submissions", "Show submissions"),
+    command("Employee requests", CheckCheck, "requests", "Show requests"),
   ];
-  const documentTypes = [
-    ...new Set([
-      ...(documentPolicy?.government_types || []),
-      ...(documentPolicy?.bank_types || []),
-    ]),
-  ];
-  const roleActions =
-    role === "super_admin"
-      ? [
-          ["Invite owner", UserPlus, () => send("Invite owner")],
-          [
-            "Company accounts",
-            Users,
-            () => send("Show accounts", { action: "accounts" }),
-          ],
-        ]
-      : role === "owner"
-        ? [
-            [
-              "Appoint HR admin",
-              UserPlus,
-              () => send("Appoint HR", { action: "appoint" }),
-            ],
-            [
-              "HR team",
-              Users,
-              () => send("Show HR list", { action: "hr_list" }),
-            ],
-            [
-              "Manage HR accounts",
-              Settings2,
-              () => send("Show accounts", { action: "accounts" }),
-            ],
-            ...(documentPolicy?.capabilities?.includes("invite.hr_approver")
-              ? [
-                  [
-                    "Invite approver",
-                    UserPlus,
-                    () => send("Invite an approver"),
-                  ],
-                ]
-              : []),
-            ...oversight,
-          ]
-        : ["hr_approver", "operation"].includes(role)
-          ? oversight
-          : employee
-            ? [
-                [
-                  "My profile & checklist",
-                  ShieldCheck,
-                  () => send("My checklist", { action: "profile" }),
-                ],
-                [
-                  "Request HR permission",
-                  CheckCheck,
-                  () => setRequestForm(true),
-                ],
-                [
-                  "My requests",
-                  FileText,
-                  () => send("My requests", { action: "requests" }),
-                ],
-                [
-                  "Submit for review",
-                  CheckCheck,
-                  () => send("Submit for review", { action: "submit" }),
-                ],
-              ]
-            : [
-                [
-                  "Add employee",
-                  UserPlus,
-                  () => send("Add employee", { action: "add" }),
-                ],
-                ["Upload employee list", Upload, () => input.current.click()],
-                [
-                  "Manage employee accounts",
-                  Settings2,
-                  () => send("Show accounts", { action: "accounts" }),
-                ],
-                ...oversight,
-              ];
+  /** Open the upload picker from either document or employee actions. */
+  const pickFile = () => input.current.click();
+  /** Build only the current user's shortcuts, including optional owner capabilities. */
+  function shortcuts() {
+    if (role === "super_admin") return [
+      command("Invite owner", UserPlus),
+      command("Company accounts", Users, "accounts", "Show accounts"),
+    ];
+    if (role === "owner") {
+      const items = [
+        command("Appoint HR admin", UserPlus, "appoint", "Appoint HR"),
+        command("HR team", Users, "hr_list", "Show HR list"),
+        command("Manage HR accounts", Settings2, "accounts", "Show accounts"),
+      ];
+      if (documentPolicy?.capabilities?.includes("invite.hr_approver"))
+        items.push(command("Invite approver", UserPlus, undefined, "Invite an approver"));
+      return [...items, ...oversight];
+    }
+    if (["hr_approver", "operation"].includes(role)) return oversight;
+    if (employee) return [
+      command("My profile & checklist", ShieldCheck, "profile", "My checklist"),
+      ["Request HR permission", CheckCheck, () => setRequestForm(true)],
+      command("My requests", FileText, "requests"),
+      command("Submit for review", CheckCheck, "submit"),
+    ];
+    return [
+      command("Add employee", UserPlus, "add"),
+      ["Upload employee list", Upload, pickFile],
+      command("Manage employee accounts", Settings2, "accounts", "Show accounts"),
+      ...oversight,
+    ];
+  }
   const canReview = ["hr_admin", "hr_approver"].includes(role) || (role === "owner" && documentPolicy?.owner_hr);
   /** Toggle the document preview panel. */
   function toggleDocuments() {
@@ -353,13 +296,13 @@ export function App() {
   }
   const actions = [
     ...(canReview ? [["Review documents", FileText, toggleDocuments]] : []),
-    ["Upload document", Paperclip, () => input.current.click()],
+    ["Upload document", Paperclip, pickFile],
     ...(["owner", "super_admin"].includes(role) ? [["Company setup", Settings2, () =>
       perform(async () => {
         setMenu(false);
         setEditor(await api("/api/setup"));
       })]] : []),
-    ...roleActions,
+    ...shortcuts(),
   ];
   if (loading)
     return (
@@ -563,7 +506,7 @@ export function App() {
                       setThread(null);
                     }}
                     onSaved={async (changed) => {
-                      reveal(await api("/api/chat?conversation_id=" + thread.id));
+                      reveal(await api(chatPath(thread.id)));
                       if (changed)
                         setDocumentPolicy(
                           await workspace({ csrf: session.csrf_token }),

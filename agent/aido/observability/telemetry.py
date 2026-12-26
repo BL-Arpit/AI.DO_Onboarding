@@ -128,11 +128,7 @@ class RequestTrace:
 
     async def __call__(self, scope, receive, send):
         """Collect request-local spans and emit a report when the HTTP request ends."""
-        if (
-            scope["type"] != "http"
-            or not enabled()
-            or not scope["path"].startswith("/api/")
-        ):
+        if (scope["type"] != "http" or not enabled() or not scope["path"].startswith("/api/")):
             return await self.app(scope, receive, send)
         with span("http.request") as fields:
             fields.update(
@@ -177,9 +173,7 @@ def instrument_sql(engine):
             return
         ctx._aido_start = None
         fields["db_count"] = fields.get("db_count", 0) + 1
-        fields["db_ms"] = round(
-            fields.get("db_ms", 0) + (time.perf_counter() - began) * 1000, 3
-        )
+        fields["db_ms"] = round(fields.get("db_ms", 0) + (time.perf_counter() - began) * 1000, 3)
         if failed:
             fields["db_errors"] = fields.get("db_errors", 0) + 1
 

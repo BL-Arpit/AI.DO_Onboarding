@@ -83,9 +83,7 @@ def contents(db, c, a):
         label = line.partition(":")[0]
         val = values.get(label)
         if val:
-            lines.extend(
-                f"{label}: {item}" for item in (val if isinstance(val, list) else [val])
-            )
+            lines.extend(f"{label}: {item}" for item in (val if isinstance(val, list) else [val]))
         else:
             lines.append(line)
     return dict(template="\n".join(lines), revision=version)
@@ -127,9 +125,7 @@ def configure(original, data):
 
     def yes(label):
         """Require an explicit yes or no before changing a policy or template."""
-        require(
-            data[label].lower() in ("yes", "no"), f"Answer Yes or No for {label}.", 422
-        )
+        require(data[label].lower() in ("yes", "no"), f"Answer Yes or No for {label}.", 422)
         return data[label].lower() == "yes"
 
     cfg["company"].update({key: data[label] for label, key in FIELDS.items()})
@@ -172,32 +168,20 @@ def configure(original, data):
             extra.add(key)
             fields.setdefault(
                 key,
-                dict(
-                    key=key,
-                    label=title.replace("_", " ").title(),
-                    type="string",
-                    archived=False,
-                ),
+                dict(key=key, label=title.replace("_", " ").title(), type="string", archived=False),
             )["required"] = label == "Required"
     missing = {k for k, f in fields.items() if not f.get("archived")} - BASE - extra
-    require(
-        not missing, "Keep existing columns listed: " + ", ".join(sorted(missing)), 422
-    )
+    require(not missing, "Keep existing columns listed: " + ", ".join(sorted(missing)), 422)
     require(len(fields) <= 256, "Maximum 256 employee fields.", 422)
     cfg["fields"] = list(fields.values())
     for view in cfg["views"]:
         if view["id"] == "employees":
-            view["columns"] = list(
-                dict.fromkeys(view["columns"] + [k for k in fields if k in extra])
-            )
+            view["columns"] = list(dict.fromkeys(view["columns"] + [k for k in fields if k in extra]))
     used = set()
     for group in ("government", "bank"):
         doc = next((d for d in cfg["documents"] if d["id"] == group), None)
         require(doc is not None, "Missing document group: " + group, 422)
-        codes = [
-            v.upper().replace(" ", "_")
-            for v in items(group.title() + " document types")
-        ]
+        codes = [v.upper().replace(" ", "_") for v in items(group.title() + " document types")]
         require(
             codes
             and len(set(codes)) == len(codes)
@@ -207,9 +191,7 @@ def configure(original, data):
             422,
         )
         used.update(codes)
-        doc.update(
-            types=codes, minimum=number(f"Minimum {group} documents", len(codes))
-        )
+        doc.update(types=codes, minimum=number(f"Minimum {group} documents", len(codes)))
     steps = {s["id"]: s for s in cfg["workflows"]["onboarding"]["steps"]}
     for key, label in (
         ("documents", "Days to submit documents"),
@@ -217,9 +199,7 @@ def configure(original, data):
     ):
         require(key in steps, "Missing workflow step: " + key, 422)
         steps[key]["due_days"] = number(label, 365)
-    cfg["access"]["require_different_maker"] = yes(
-        "Require a different person to approve"
-    )
+    cfg["access"]["require_different_maker"] = yes("Require a different person to approve")
     for kind, generic in GENERIC.items():
         custom = yes(f"Use a custom {kind} letter")
         text = data[kind.title() + " letter text"]

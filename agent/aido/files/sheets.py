@@ -62,20 +62,11 @@ def summary(rows, fields):
     seen = set()
     problems = []
     for index, row in enumerate(rows, 1):
-        missing = [
-            k
-            for k in required
-            if not str(row.get(k) if row.get(k) is not None else "").strip()
-        ]
+        missing = [k for k in required if not str(row.get(k) if row.get(k) is not None else "").strip()]
         email = str(row.get("email") or "").strip().casefold()
         duplicate = bool(email and email in seen)
         if missing or duplicate:
             problems.append(dict(row=index, missing=missing, duplicate_email=duplicate))
         if email:
             seen.add(email)
-    return dict(
-        checked=len(rows),
-        issue_rows=len(problems),
-        examples=problems[:12],
-        import_limit=100,
-    )
+    return dict(checked=len(rows), issue_rows=len(problems), examples=problems[:12], import_limit=100)

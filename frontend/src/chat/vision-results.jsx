@@ -9,8 +9,23 @@ const internal = (key, value) =>
 /** Format a result value for display. */
 const text = (v) =>
   typeof v === "object" ? JSON.stringify(v) : String(v ?? "");
+/** Hide internal identifiers in both record cards and generic field lists. */
+function VisibleFields({ fields, humanize = false }) {
+  return (
+    <dl>
+      {Object.entries(fields).filter(([key, value]) => !internal(key, value)).map(([key, value]) => (
+        <div key={key}>
+          <dt>{humanize ? key.replaceAll("_", " ") : key}</dt>
+          <dd>{text(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Present structured results and available review actions. */
-export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
+export function RuntimeResult({ data, ...options }) {
+  const { csrf, onSaved, openSheet, onExpired } = options;
   const [done, setDone] = useState(data?.status || null),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -23,21 +38,9 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
     );
     return () => clearTimeout(timer);
   }, [data?.expires, done]);
-  if (Array.isArray(data))
-    return (
-      <>
-        {data.map((card, i) => (
-          <RuntimeResult
-            key={card.token || card.id || i}
-            data={card}
-            csrf={csrf}
-            onSaved={onSaved}
-            openSheet={openSheet}
-            onExpired={onExpired}
-          />
-        ))}
-      </>
-    );
+  if (Array.isArray(data)) return data.map((card, index) => (
+    <RuntimeResult key={card.token || card.id || index} data={card} {...options} />
+  ));
   if (!data) return null;
   if (data.type === "sheet" || data.type === "employee_panel")
     return (
@@ -113,20 +116,12 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
               </small>
             )}
             <div className="card-actions">
-              <button
-                className="btn primary"
-                disabled={busy || expired}
-                onClick={() => apply("confirm")}
-              >
-                Confirm
-              </button>
-              <button
-                className="btn"
-                disabled={busy || expired}
-                onClick={() => apply("cancel")}
-              >
-                Cancel
-              </button>
+              {["confirm", "cancel"].map((verb) => (
+                <button key={verb} className={verb === "confirm" ? "btn primary" : "btn"}
+                  disabled={busy || expired} onClick={() => apply(verb)}>
+                  {verb === "confirm" ? "Confirm" : "Cancel"}
+                </button>
+              ))}
             </div>
           </>
         )}
@@ -169,16 +164,7 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
     return (
       <section className="result-card vision-runtime-result">
         <h3>{data.record?.name || "Record"}</h3>
-        <dl>
-          {Object.entries(data.record || {})
-            .filter(([k, v]) => !internal(k, v))
-            .map(([k, v]) => (
-              <div key={k}>
-                <dt>{k.replaceAll("_", " ")}</dt>
-                <dd>{text(v)}</dd>
-              </div>
-            ))}
-        </dl>
+        <VisibleFields fields={data.record || {}} humanize />
       </section>
     );
   if (data.type === "runtime_artifact")
@@ -210,16 +196,7 @@ export function RuntimeResult({ data, csrf, onSaved, openSheet, onExpired }) {
     <section className="result-card">
       <h3>{data.title || "Result"}</h3>
       {data.message && <p>{data.message}</p>}
-      {data.fields && (
-        <dl>
-          {Object.entries(data.fields).filter(([k, v]) => !internal(k, v)).map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd>{text(v)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {data.fields && <VisibleFields fields={data.fields} />}
     </section>
   );
 }

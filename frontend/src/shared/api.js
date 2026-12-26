@@ -28,6 +28,13 @@ export async function runtimeRequest(
   return data;
 }
 
+/** Use the same encoded thread identifier for turns, refreshes and older pages. */
+export function chatPath(id, cursor) {
+  const query = new URLSearchParams({ conversation_id: id });
+  if (cursor != null) query.set("cursor", cursor);
+  return "/api/chat?" + query;
+}
+
 /** Load the workspace and group document types for the interface. */
 export async function workspace(options) {
   const c = await runtimeRequest("/api/schema", options);
@@ -37,8 +44,7 @@ export async function workspace(options) {
     ...c.company,
     owner_hr: c.access?.owner_hr === true,
     model_providers: c.model_providers,
-    government_types: types("government"),
-    bank_types: types("bank"),
+    documentTypes: [...new Set([...types("government"), ...types("bank")])],
     capabilities: c.operations.map((o) => o.id),
   };
 }
@@ -57,7 +63,7 @@ export async function uploadFile(api, id, file, kind, provider) {
     body: { filename: file.name, base64, thread_id: id },
   });
   if (staged.mime === "application/vnd.ms-excel") return { sheet: staged };
-  return api("/api/chat?conversation_id=" + encodeURIComponent(id), {
+  return api(chatPath(id), {
     method: "POST",
     body: {
       ...(provider ? { provider } : {}),

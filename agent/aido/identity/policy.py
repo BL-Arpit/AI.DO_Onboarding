@@ -13,10 +13,7 @@ bindings = config("legacy-bindings")
 
 def validate(schema, data):
     """Reject the first input that violates the supplied JSON schema."""
-    err = next(
-        Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(data),
-        None,
-    )
+    err = next(Draft202012Validator(schema, format_checker=FormatChecker()).iter_errors(data), None)
     if err:
         raise HTTPException(422, err.message[:200])
 
@@ -70,9 +67,7 @@ def evaluate(x, ctx):
         "gte": lambda: a is not None and b is not None and a >= b,
         "len": lambda: len(a or []),
         "flatten": lambda: [v for row in a for v in row],
-        "distinct": lambda: list(
-            dict.fromkeys(path(i, x["key"]) if "key" in x else i for i in a)
-        ),
+        "distinct": lambda: list(dict.fromkeys(path(i, x["key"]) if "key" in x else i for i in a)),
         "pick": lambda: {k: a[k] for k in x["keys"] if k in a},
     }[op]()
 
@@ -90,16 +85,12 @@ def grant(db, c, a, resource, action, owner=None, target_role=None):
     tx = c.get_transaction()
     cached = getattr(c, "_policy_snapshot", None)
     if not cached or cached[:2] != (tx, a["tenant"]):
-        entries = (
-            [] if t is None else rows(c, select(t).where(t.c.tenant_id == a["tenant"]))
-        )
+        entries = ([] if t is None else rows(c, select(t).where(t.c.tenant_id == a["tenant"])))
         c._policy_snapshot = (c.get_transaction(), a["tenant"], entries)
     else:
         entries = cached[2]
     if not entries:
-        obs.annotate(
-            policy_missing=True, policy_resource=resource, policy_action=action
-        )
+        obs.annotate(policy_missing=True, policy_resource=resource, policy_action=action)
         deadline = int(os.getenv("POLICY_ENFORCE_AT", "0"))
         return os.getenv("POLICY_MODE", "shadow") == "shadow" and (
             not deadline or time.time() < deadline
@@ -125,11 +116,7 @@ def grant(db, c, a, resource, action, owner=None, target_role=None):
             return False
         if rule.get("target_roles") and target_role not in rule["target_roles"]:
             continue
-        if (
-            target_role
-            and rule.get("protected_target_self") == target_role
-            and owner != a["id"]
-        ):
+        if (target_role and rule.get("protected_target_self") == target_role and owner != a["id"]):
             continue
         scope = rule.get("scope", "tenant")
         allowed |= scope in ("tenant", "all") or (scope == "self" and owner == a["id"])

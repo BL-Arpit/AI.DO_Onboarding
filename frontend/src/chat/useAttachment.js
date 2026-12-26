@@ -1,6 +1,6 @@
 // Validate file selection and stage attachments in the active thread.
 import { useState } from "react";
-import { uploadFile } from "../shared/api";
+import { uploadFile, chatPath } from "../shared/api";
 /** Manage file selection and upload state for the composer. */
 export function useAttachment({
   provider,
@@ -41,7 +41,7 @@ export function useAttachment({
       const current = await uploadFile(api, thread.id, file, kind, provider);
       if (current.sheet) {
         openSheet(current.sheet.id);
-        reveal(await api("/api/chat?conversation_id=" + thread.id));
+        reveal(await api(chatPath(thread.id)));
       } else reveal(current);
       setFile(null);
     });

@@ -131,9 +131,7 @@ def prepare(db, c, a, text, expected=None):
     initial_hr = a["role"] == "super_admin" and (not editing or "employee_columns" not in previous)
     invites = []
     for person in people:
-        existing = one(
-            c, select(db.users).where(func.lower(db.users.c.email) == person["email"])
-        )
+        existing = one(c, select(db.users).where(func.lower(db.users.c.email) == person["email"]))
         if existing:
             require(
                 existing[db.tenant] == tenant
@@ -187,17 +185,14 @@ def create(db, c, a, text, expected=None):
         steps.append(dict(operation="invite." + person["role"], input=person))
     # Serialize schema changes with the version check before adding any columns.
     if editing:
-        current = c.scalar(
-            select(settings.c.version).where(settings.c.id == tenant).with_for_update()
-        )
+        current = c.scalar(select(settings.c.version).where(settings.c.id == tenant).with_for_update())
         require(current == revision, "Settings changed. Reload and review again.", 409)
     build(c, tenant, cfg, db.employees is not None, previous)
     values = dict(version=revision + 1, payload=json.dumps(cfg))
     if c.scalar(select(settings.c.id).where(settings.c.id == tenant)):
         require(
             c.execute(
-                settings.update()
-                .where(settings.c.id == tenant, settings.c.version == revision)
+                settings.update().where(settings.c.id == tenant, settings.c.version == revision)
                 .values(**values)
             ).rowcount
             == 1,
@@ -209,11 +204,7 @@ def create(db, c, a, text, expected=None):
     # Preserve the tenant ID, policy data and foreign keys on legacy installations.
     if inspect(c).has_table("tenants"):
         tenants = table("tenants", column("id"), column("name"))
-        c.execute(
-            tenants.update()
-            .where(tenants.c.id == tenant)
-            .values(name=cfg["company"]["name"])
-        )
+        c.execute(tenants.update().where(tenants.c.id == tenant).values(name=cfg["company"]["name"]))
     for delivery in deliveries:
         job = uid()
         c.execute(
@@ -229,8 +220,7 @@ def create(db, c, a, text, expected=None):
         )
         batch.append((job, delivery))
     c.execute(
-        reviews.update()
-        .where(reviews.c.id == key)
+        reviews.update().where(reviews.c.id == key)
         .values(
             status="completed",
             payload=json.dumps(dict(name="plan.execute", input=dict(steps=steps))),

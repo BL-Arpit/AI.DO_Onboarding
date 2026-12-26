@@ -19,13 +19,7 @@ from aido.storage.database import files, log, now, require, sha, uid
 def command(*args):
     """Run a document extraction utility with bounded execution time."""
     return (
-        subprocess.run(
-            args,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            timeout=35,
-            check=True,
-        )
+        subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=35, check=True)
         .stdout.decode(errors="replace")
         .strip()
     )
@@ -37,8 +31,7 @@ MAX_COLUMNS = 256
 def check_sheet_size(rows, columns):
     """Reject workbooks outside the supported row and column limits."""
     require(rows <= 2001, "Workbook exceeds 2,000 data rows.", 422)
-    require(columns <= MAX_COLUMNS,
-            f"Workbook has {columns} columns. Maximum is {MAX_COLUMNS}.", 422)
+    require(columns <= MAX_COLUMNS, f"Workbook has {columns} columns. Maximum is {MAX_COLUMNS}.", 422)
     require(rows * columns <= 200100,
             "Workbook exceeds 200,100 cells. Split it into smaller batches.", 422)
 
@@ -85,9 +78,7 @@ def extract(name, raw):
             "Use unique, nonempty column names.",
             422,
         )
-        data = [data[0]] + [
-            row for row in data[1:] if any(v is not None and v != "" for v in row)
-        ]
+        data = [data[0]] + [row for row in data[1:] if any(v is not None and v != "" for v in row)]
         require(len(data) > 1, "Workbook has no data rows.", 422)
         return "application/vnd.ms-excel", json.dumps(
             [dict(zip(keys, row)) for row in data[1:]], default=str, allow_nan=False
@@ -98,16 +89,7 @@ def extract(name, raw):
         if ext == ".pdf" and raw.startswith(b"%PDF-"):
             text = command("pdftotext", "-l", "10", str(f), "-")
             if not text:
-                command(
-                    "pdftoppm",
-                    "-l",
-                    "10",
-                    "-scale-to",
-                    "1800",
-                    "-png",
-                    str(f),
-                    tmp + "/page",
-                )
+                command("pdftoppm", "-l", "10", "-scale-to", "1800", "-png", str(f), tmp + "/page")
                 text = "\n".join(
                     command("tesseract", str(p), "stdout")
                     for p in sorted(Path(tmp).glob("page*.png"))
@@ -169,18 +151,12 @@ def offer_file(c, a, r, cfg):
         "record": r,
         "company": cfg["company"],
         "annual_total": sum(Decimal(str(v["annual_amount"])) for v in amounts),
-        "compensation": "\n".join(
-            f"{v['label']}: {v['annual_amount']}" for v in amounts
-        ),
+        "compensation": "\n".join(f"{v['label']}: {v['annual_amount']}" for v in amounts),
     }
     template = cfg.get("templates", {}).get("offer")
     if template:
         doc.add_paragraph(
-            re.sub(
-                r"{{([a-zA-Z0-9_.]+)}}",
-                lambda m: str(path(context, m[1]) or ""),
-                template,
-            )
+            re.sub(r"{{([a-zA-Z0-9_.]+)}}", lambda m: str(path(context, m[1]) or ""), template)
         )
     else:
         doc.add_heading("Offer letter", 0)
@@ -193,11 +169,6 @@ def offer_file(c, a, r, cfg):
         stage(
             c,
             a,
-            prepare(
-                {
-                    "filename": "offer.docx",
-                    "base64": base64.b64encode(stream.getvalue()),
-                }
-            ),
+            prepare({"filename": "offer.docx", "base64": base64.b64encode(stream.getvalue())}),
         )["id"]
     ]

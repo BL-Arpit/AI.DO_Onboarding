@@ -33,9 +33,7 @@ def sender():
 
 def mail_ready():
     """Check sender and transport settings without contacting the mail server."""
-    oauth = all(os.getenv(k) for k in (
-        "GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"
-    ))
+    oauth = all(os.getenv(k) for k in ("GMAIL_CLIENT_ID", "GMAIL_CLIENT_SECRET", "GMAIL_REFRESH_TOKEN"))
     return bool(sender() and (oauth or (not gmail_api() and os.getenv("SMTP_HOST"))))
 
 
@@ -122,9 +120,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
         )
         fields[db.version] = u[db.version] + 1
         if cmd == "update":
-            fields.update(
-                {k: v for k, v in step["changes"].items() if k in ("name", "email")}
-            )
+            fields.update({k: v for k, v in step["changes"].items() if k in ("name", "email")})
         elif cmd == "assign_tenant":
             fields[db.tenant] = step["tenant"]
         elif cmd in ("disable", "enable", "status"):
@@ -135,11 +131,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
         cmd in ("resend", "update") and auth.pending_invite(c, db, u)
     )
     if cmd == "invite" and step.get("google_only"):
-        require(
-            auth.google and auth.secure,
-            "Configure Google login and the HTTPS app URL first.",
-            503,
-        )
+        require(auth.google and auth.secure, "Configure Google login and the HTTPS app URL first.", 503)
         require(mail_ready(), "Configure SMTP first.", 503)
         fields.update(password="!google-only!", must_change=0)
         deliveries.append(
@@ -152,11 +144,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
             )
         )
     elif cmd in ("invite", "reset", "resend"):
-        require(
-            mail_ready(),
-            "Configure the email sender and SMTP or Gmail API credentials.",
-            503,
-        )
+        require(mail_ready(), "Configure the email sender and SMTP or Gmail API credentials.", 503)
         if cmd == "resend":
             require(u.must_change, "Account already activated.", 409)
         temp = secrets.token_urlsafe(18)
@@ -181,9 +169,7 @@ def account(repo, step, deliveries, *, initial_setup=False):
     else:
         require(
             c.execute(
-                t.update()
-                .where(t.c.id == key, t.c[db.version] == u[db.version])
-                .values(**fields)
+                t.update().where(t.c.id == key, t.c[db.version] == u[db.version]).values(**fields)
             ).rowcount
             == 1,
             "Account changed.",
@@ -237,9 +223,7 @@ def deliver(db, batch):
                 else:
                     port = int(os.getenv("SMTP_PORT", "587"))
                     factory = smtplib.SMTP_SSL if port == 465 else smtplib.SMTP
-                    with factory(
-                        os.getenv("SMTP_HOST") or "smtp.gmail.com", port, timeout=20
-                    ) as smtp:
+                    with factory(os.getenv("SMTP_HOST") or "smtp.gmail.com", port, timeout=20) as smtp:
                         if port != 465:
                             smtp.starttls(context=ssl.create_default_context())
                         if gmail:
@@ -269,12 +253,9 @@ def deliver(db, batch):
                 delivery_span.update(failure)
             with db.engine.begin() as c:
                 c.execute(
-                    jobs.update()
-                    .where(jobs.c.id == key)
+                    jobs.update().where(jobs.c.id == key)
                     .values(status=status, payload=json.dumps(failure))
                 )
-            delivery_span.update(
-                delivery=status, outcome="ok" if status == "sent" else "error"
-            )
+            delivery_span.update(delivery=status, outcome="ok" if status == "sent" else "error")
     if failed:
         obs.annotate(outcome="error", reason="mail_delivery_unknown", failed=failed)

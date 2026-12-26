@@ -59,9 +59,7 @@ def build_messages(turn, settings, functions=None):
     recent = min(4, max(1, settings["history_turns"]))
     previous = turn.history[:-recent]
     # Earlier user text remains user data. Never promote it into system instructions.
-    excerpts = [
-        str(m.get("content", ""))[:100] for m in previous if m.get("role") == "user"
-    ][-3:]
+    excerpts = [str(m.get("content", ""))[:100] for m in previous if m.get("role") == "user"][-3:]
     context = dict(turn.context)
     operations = context.pop("operation_ids", [])
     if operations and "discover" in names:
@@ -75,10 +73,7 @@ def build_messages(turn, settings, functions=None):
     return [
         {"role": "system", "content": PROMPTS["workspace"]},
         *[
-            {
-                "role": m["role"],
-                "content": str(m["content"])[: min(800, settings["history_chars"])],
-            }
+            {"role": m["role"], "content": str(m["content"])[: min(800, settings["history_chars"])]}
             for m in turn.history[-recent:]
             if m.get("role") in ("user", "assistant")
         ],

@@ -22,9 +22,7 @@ def providers():
         "ollama": os.getenv("OLLAMA_BASE_URL"),
         "groq": os.getenv("LLM_API_KEY") or os.getenv("GROQ_API_KEY"),
     }
-    options = [
-        dict(id=k, label=p["label"]) for k, p in profiles.items() if enabled.get(k)
-    ]
+    options = [dict(id=k, label=p["label"]) for k, p in profiles.items() if enabled.get(k)]
     preferred = os.getenv("LLM_PROVIDER")
     return dict(
         options=options,
@@ -102,23 +100,17 @@ def call(db, c, a, name, b):
         return result
     if name == "query_records":
         entity = b["entity"]
-        records = repo.query(
-            entity, b.get("where"), b.get("archived", False), b.get("limit", 20)
-        )
+        records = repo.query(entity, b.get("where"), b.get("archived", False), b.get("limit", 20))
         result = table_result(entity, records)
         if entity == "employees":
             keys = {"id", "name", "status", "version", "employment_status"}
-            result["rows"] = [
-                {k: v for k, v in row.items() if k in keys} for row in records
-            ]
+            result["rows"] = [{k: v for k, v in row.items() if k in keys} for row in records]
         return result
     if name == "open_view":
         view = next((v for v in repo.cfg["views"] if v["id"] == b["view"]), None)
         require(view)
         data = repo.query(view["entity"], view.get("where"))
-        return table_result(
-            view["label"], [{k: r.get(k) for k in view["columns"]} for r in data]
-        )
+        return table_result(view["label"], [{k: r.get(k) for k in view["columns"]} for r in data])
     if name == "search_context":
         text = b["text"].casefold()
         return dict(
@@ -155,8 +147,7 @@ def call(db, c, a, name, b):
             "Deliveries",
             rows(
                 c,
-                select(jobs.c.id, jobs.c.status, jobs.c.created)
-                .where(scoped(jobs, a))
+                select(jobs.c.id, jobs.c.status, jobs.c.created).where(scoped(jobs, a))
                 .order_by(jobs.c.created.desc())
                 .limit(50),
             ),

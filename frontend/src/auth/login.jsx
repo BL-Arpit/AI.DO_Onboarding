@@ -48,42 +48,15 @@ export function Access({ change, error, busy, onSubmit }) {
           }}
         >
           {change ? (
-            <>
-              <Field
-                label="Temporary password"
-                name="old_password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-              <Field
-                label="New password"
-                name="new_password"
-                type="password"
-                autoComplete="new-password"
-                minLength={12}
-                required
-              />
-            </>
+            <Field label="Temporary password" name="old_password" type="password"
+              autoComplete="current-password" required />
           ) : (
-            <>
-              <Field
-                label="Email address"
-                name="email"
-                type="email"
-                placeholder="you@company.com"
-                autoComplete="username"
-                required
-              />
-              <Field
-                label="Password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-              />
-            </>
+            <Field label="Email address" name="email" type="email"
+              placeholder="you@company.com" autoComplete="username" required />
           )}
+          <Field label={change ? "New password" : "Password"} name="password" type="password"
+            autoComplete={change ? "new-password" : "current-password"}
+            minLength={change ? 12 : undefined} required />
           <ErrorLine text={error} />
           <button className="btn primary" disabled={busy}>
             {busy ? "Please wait…" : change ? "Set password" : "Sign in"}

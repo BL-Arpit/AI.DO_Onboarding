@@ -20,8 +20,7 @@ def recent(db, c, a):
         t = db.previous
         result = rows(
             c,
-            select(t.c.role, t.c.content)
-            .where(t.c.tenant == a["tenant"], t.c.actor == a["id"])
+            select(t.c.role, t.c.content).where(t.c.tenant == a["tenant"], t.c.actor == a["id"])
             .order_by(t.c.created.desc())
             .limit(60),
         )
@@ -33,29 +32,18 @@ def recent(db, c, a):
         from pymongo.errors import PyMongoError
 
         try:
-            with MongoClient(
-                uri, serverSelectionTimeoutMS=3000, socketTimeoutMS=4000
-            ) as client:
+            with MongoClient(uri, serverSelectionTimeoutMS=3000, socketTimeoutMS=4000) as client:
                 coll = client[os.getenv("MONGODB_DATABASE", "aido")][
-                    os.getenv(
-                        "MONGODB_CONVERSATION_COLLECTION", "agent_private_threads_v2"
-                    )
+                    os.getenv("MONGODB_CONVERSATION_COLLECTION", "agent_private_threads_v2")
                 ]
                 record = coll.find_one(
-                    dict(
-                        user_id=a["id"],
-                        agent="onboarding",
-                        namespace="private_agent_v2",
-                    ),
+                    dict(user_id=a["id"], agent="onboarding", namespace="private_agent_v2"),
                     {"messages": {"$slice": -60}},
                     sort=[("updated", -1)],
                 )
                 if record:
                     return [
-                        dict(
-                            role=m.get("role"),
-                            content=m.get("text", m.get("content", "")),
-                        )
+                        dict(role=m.get("role"), content=m.get("text", m.get("content", "")))
                         for m in record.get("messages", [])
                     ]
         except PyMongoError:
@@ -64,8 +52,7 @@ def recent(db, c, a):
         t = db.earlier
         return rows(
             c,
-            select(t.c.role, t.c.content)
-            .where(t.c.user_id == a["id"])
+            select(t.c.role, t.c.content).where(t.c.user_id == a["id"])
             .order_by(t.c.created.desc(), t.c.id.desc())
             .limit(60),
         )[::-1]

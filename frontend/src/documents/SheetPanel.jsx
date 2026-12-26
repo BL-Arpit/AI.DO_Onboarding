@@ -36,21 +36,15 @@ export default function SheetPanel({ id, api, busy, close, review }) {
   }, [id]);
   const rows = sheet?.rows || [],
     columns = sheet?.columns || Object.keys(rows[0] || {});
-  const indices = React.useMemo(
-    () =>
-      rows
-        .map((_, i) => i)
-        .filter(
-          (i) =>
-            !filter ||
-            Object.values(rows[i]).some((v) =>
-              String(v ?? "")
-                .toLowerCase()
-                .includes(filter.toLowerCase()),
-            ),
-        ),
-    [sheet, filter],
-  );
+  const indices = React.useMemo(() => {
+    const query = filter.toLowerCase();
+    const matches = [];
+    rows.forEach((row, index) => {
+      if (!query || Object.values(row).some(value => String(value ?? "").toLowerCase().includes(query)))
+        matches.push(index);
+    });
+    return matches;
+  }, [sheet, filter]);
   const pages = Math.max(1, Math.ceil(indices.length / size));
   /** Scroll the grid to the top when switching pages. */
   function changePage(n) {

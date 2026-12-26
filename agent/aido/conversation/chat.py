@@ -7,17 +7,7 @@ import json, logging
 from sqlalchemy import select
 from fastapi import HTTPException
 from aido.storage.database import (
-    decode,
-    files,
-    messages,
-    now,
-    one,
-    require,
-    reviews,
-    rows,
-    scoped,
-    threads,
-    uid,
+    decode, files, messages, now, one, require, reviews, rows, scoped, threads, uid,
 )
 from aido.identity.auth import actor, public, throttle
 from aido.conversation.history import recent
@@ -108,9 +98,7 @@ def resolve_thread(req, connection, user, *, new=False):
     """Reuse the latest private thread or create one and import history on first use."""
     thread = one(
         connection,
-        select(threads)
-        .where(scoped(threads, user))
-        .order_by(threads.c.created.desc(), threads.c.id)
+        select(threads).where(scoped(threads, user)).order_by(threads.c.created.desc(), threads.c.id)
         .limit(1),
     )
     if thread and not new:
@@ -398,8 +386,7 @@ class ConversationService:
             operation_ids=[item["id"] for item in schema["operations"]],
             uploads=rows(
                 repo.c,
-                select(files.c.id, files.c.filename)
-                .where(scoped(files, self.user))
+                select(files.c.id, files.c.filename).where(scoped(files, self.user))
                 .order_by(files.c.created.desc())
                 .limit(5),
             ),

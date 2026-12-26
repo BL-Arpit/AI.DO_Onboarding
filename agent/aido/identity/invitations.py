@@ -33,14 +33,7 @@ CONTROL = {
     "send",
     "send it",
 }
-CANCEL = {
-    "cancel",
-    "stop",
-    "never mind",
-    "nevermind",
-    "cancel invitation",
-    "start over",
-}
+CANCEL = {"cancel", "stop", "never mind", "nevermind", "cancel invitation", "start over"}
 
 
 def details(text):
@@ -130,8 +123,7 @@ def invitation(repo, text, action, last):
     token = state.get("token")
     if token:
         status = repo.c.scalar(
-            reviews.select()
-            .with_only_columns(reviews.c.status)
+            reviews.select().with_only_columns(reviews.c.status)
             .where(
                 scoped(reviews, repo.a),
                 reviews.c.id == token,
@@ -201,15 +193,9 @@ def invitation(repo, text, action, last):
     if not email:
         return (f"What’s {name}’s email?", [], state)
     try:
-        card = propose(
-            repo.db, repo.c, repo.a, operation, dict(name=name, email=email)
-        )["ui"]
+        card = propose(repo.db, repo.c, repo.a, operation, dict(name=name, email=email))["ui"]
     except HTTPException as exc:
         return (str(exc.detail), [], {} if exc.status_code != 422 else state)
     state.update(token=card["token"], until=card["expires"])
     card["invite"] = {"name": name, "email": email, "role": label}
-    return (
-        f"Review {name}’s invitation for {repo.cfg['company']['name']}.",
-        [card],
-        state,
-    )
+    return (f"Review {name}’s invitation for {repo.cfg['company']['name']}.", [card], state)

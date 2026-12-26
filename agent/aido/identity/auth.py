@@ -19,21 +19,11 @@ import sqlalchemy as sa
 from sqlalchemy import select
 from fastapi import HTTPException
 from aido.storage.database import (
-    audit,
-    decode,
-    reviews,
-    log,
-    links,
-    now,
-    one,
-    require,
-    sessions,
-    sha,
-    states,
-    uid,
+    audit, decode, reviews, log, links, now, one, require, sessions, sha, states, uid,
 )
 
 router = APIRouter(tags=["Authentication"])
+SESSION_SECONDS = 8 * 60 * 60
 ph = PasswordHasher(memory_cost=19456, time_cost=2, parallelism=1)
 origin = (
     os.getenv("APP_URL") or os.getenv("RENDER_EXTERNAL_URL") or "http://localhost:8000"
@@ -76,9 +66,7 @@ def check(p, h):
             return bcrypt.checkpw(p.encode(), h.encode())
         salt, digest = h.split(":")
         return secrets.compare_digest(
-            hashlib.scrypt(
-                p.encode(), salt=salt.encode(), n=16384, r=8, p=1, dklen=64
-            ).hex(),
+            hashlib.scrypt(p.encode(), salt=salt.encode(), n=16384, r=8, p=1, dklen=64).hex(),
             digest,
         )
     except (ValueError, VerificationError, InvalidHashError, AttributeError, TypeError):
@@ -105,11 +93,11 @@ def issue(c, a, response):
             actor=a["id"],
             csrf=csrf,
             version=a["version"],
-            expires=now() + 28800,
+            expires=now() + SESSION_SECONDS,
         )
     )
     response.set_cookie(
-        "session", token, httponly=True, secure=secure, samesite="lax", max_age=28800
+        "session", token, httponly=True, secure=secure, samesite="lax", max_age=SESSION_SECONDS
     )
     return dict(user=public(a), csrf_token=csrf)
 
@@ -130,18 +118,13 @@ def actor(req, c, allow_change=False, *, preload=None):
         ),
     )
     require(s, "Please sign in.", 401)
-    row = s
     if req.method != "GET":
         require(
-            secrets.compare_digest(
-                req.headers.get("x-csrf-token", "").encode(), s._csrf.encode()
-            ),
+            secrets.compare_digest(req.headers.get("x-csrf-token", "").encode(), s._csrf.encode()),
             "Invalid CSRF token.",
         )
-    require(
-        allow_change or not row.must_change, "Change your temporary password first."
-    )
-    a = dict(db.identity(row), csrf=s._csrf)
+    require(allow_change or not s.must_change, "Change your temporary password first.")
+    a = dict(db.identity(s), csrf=s._csrf)
     if not allow_change:
         require(first_run.complete(c, a["tenant"], preload=preload), "Complete company setup first.", 409)
     return a
@@ -192,18 +175,12 @@ def login(req: Request, res: Response, credentials: LoginRequest):
         ):
             if not r.password.startswith("$argon2"):
                 c.execute(
-                    db.users.update()
-                    .where(db.users.c.id == r.id, db.users.c.password == r.password)
+                    db.users.update().where(db.users.c.id == r.id, db.users.c.password == r.password)
                     .values(password=ph.hash(credentials.password))
                 )
             return issue(c, db.identity(r), res)
         obs.annotate(login_failed=True)
-        log(
-            c,
-            db.identity(r) if r else {"id": "unknown", "tenant": "unknown"},
-            "login.failed",
-            {},
-        )
+        log(c, db.identity(r) if r else {"id": "unknown", "tenant": "unknown"}, "login.failed", {})
     raise HTTPException(401, "Invalid credentials.")
 
 
@@ -239,26 +216,15 @@ def password(req: Request, change: PasswordChange):
     db = req.app.state.db
     with db.engine.begin() as c:
         a = actor(req, c, True)
-        require(
-            check(change.old_password, a["password"]),
-            "Incorrect current password.",
-        )
+        require(check(change.old_password, a["password"]), "Incorrect current password.")
         p = change.new_password
-        require(
-            p != change.old_password,
-            "Choose a different 12–256 character password.",
-            422,
-        )
+        require(p != change.old_password, "Choose a different 12–256 character password.", 422)
         require(
             c.execute(
                 db.users.update()
                 .where(db.users.c.id == a["id"], db.users.c[db.version] == a["version"])
                 .values(
-                    **{
-                        "password": ph.hash(p),
-                        "must_change": 0,
-                        db.version: a["version"] + 1,
-                    }
+                    **{"password": ph.hash(p), "must_change": 0, db.version: a["version"] + 1}
                 )
             ).rowcount
             == 1,
@@ -278,14 +244,10 @@ def start(req: Request):
     with req.app.state.db.engine.begin() as c:
         c.execute(states.delete().where(states.c.expires < now()))
         c.execute(
-            states.insert().values(
-                id=sha(state), nonce=nonce, verifier=verifier, expires=now() + 300
-            )
+            states.insert().values(id=sha(state), nonce=nonce, verifier=verifier, expires=now() + 300)
         )
     challenge = (
-        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
-        .decode()
-        .rstrip("=")
+        base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     )
     params = dict(
         client_id=client,
@@ -300,9 +262,7 @@ def start(req: Request):
     res = RedirectResponse(
         "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode(params)
     )
-    res.set_cookie(
-        "oauth", state, max_age=300, secure=secure, httponly=True, samesite="lax"
-    )
+    res.set_cookie("oauth", state, max_age=300, secure=secure, httponly=True, samesite="lax")
     return res
 
 
@@ -384,8 +344,7 @@ def finish(req: Request, state: str, code: str = "", error: str = ""):
     with db.engine.begin() as c:
         r = one(
             c,
-            states.delete()
-            .where(states.c.id == sha(state), states.c.expires > now())
+            states.delete().where(states.c.id == sha(state), states.c.expires > now())
             .returning(states),
         )
         require(r)
@@ -418,23 +377,10 @@ def finish(req: Request, state: str, code: str = "", error: str = ""):
     res = RedirectResponse("/", 303)
     res.delete_cookie("oauth")
     with db.engine.begin() as c:
-        u = one(
-            c,
-            select(db.users).where(
-                sa.func.lower(db.users.c.email) == g["email"].lower()
-            ),
-        )
-        require(
-            u and not u.disabled,
-            "An invited, enabled account is required.",
-        )
-        if u.password == "!google-only!" and u.email.lower().endswith(
-            "@bridgelabz.com"
-        ):
-            require(
-                g.get("hd") == "bridgelabz.com",
-                "Use your managed BridgeLabz Google account.",
-            )
+        u = one(c, select(db.users).where(sa.func.lower(db.users.c.email) == g["email"].lower()))
+        require(u and not u.disabled, "An invited, enabled account is required.")
+        if u.password == "!google-only!" and u.email.lower().endswith("@bridgelabz.com"):
+            require(g.get("hd") == "bridgelabz.com", "Use your managed BridgeLabz Google account.")
         require(not u.get("google_sub") or u.google_sub == g["sub"])
         if db.identities is not None:
             t = db.identities
@@ -460,11 +406,7 @@ def finish(req: Request, state: str, code: str = "", error: str = ""):
                 first_google_login(c, db, u, g),
                 "No eligible invitation for this Google account. Ask your administrator to check the invitation.",
             )
-            changes = {
-                "password": "!google-only!",
-                "must_change": 0,
-                db.version: u[db.version] + 1,
-            }
+            changes = {"password": "!google-only!", "must_change": 0, db.version: u[db.version] + 1}
             if "temp_expires" in db.users.c:
                 changes["temp_expires"] = None
             activated = one(

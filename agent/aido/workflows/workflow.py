@@ -65,10 +65,7 @@ def run_graph(
 
     def limit():
         """Return the bounded-turn response when time, token or step limits are reached."""
-        return stop(
-            "turn_limit",
-            "The agent reached its limit. Narrow the request and try again.",
-        )
+        return stop("turn_limit", "The agent reached its limit. Narrow the request and try again.")
 
     @obs.traced("graph.infer")
     def model_step(state):
@@ -133,10 +130,7 @@ def run_graph(
                         "The model used its response budget before producing an answer.",
                     ),
                 }
-            return {
-                **update,
-                **stop("model_empty_response", "The model returned an empty answer."),
-            }
+            return {**update, **stop("model_empty_response", "The model returned an empty answer.")}
         if (
             not isinstance(calls, list)
             or len(calls) > settings["max_steps"]
